@@ -1,0 +1,86 @@
+// Small modelling kit: every solid in the harbour is built from these, merged by material with vertex colours.
+import * as THREE from 'three';
+
+// Shared atmosphere: haze above water, absorption below it. Every material reads the same uniforms.
+export const AIR = {
+  uHaze: { value: new THREE.Color(0.6, 0.7, 0.8) }, uHazeK: { value: 0.0012 }, uSunGlow: { value: new THREE.Color(1, 0.9, 0.7) }, uSunDir: { value: new THREE.Vector3(0.4, 0.6, 0.3) },
+  uScatter: { value: new THREE.Color(0.01, 0.16, 0.2) }, uAbs: { value: new THREE.Vector3(0.42, 0.11, 0.09) }, uTime: { value: 0 },
+};
+export const AIR_GLSL = `
+uniform vec3 uHaze, uSunGlow, uSunDir, uScatter, uAbs; uniform float uHazeK; varying vec3 vWP;
+vec3 airy(vec3 c){
+  vec3 d = vWP - cameraPosition; float L = length(d);
+  if (vWP.y < -0.005 && cameraPosition.y > 0.0) { float p = L * (-vWP.y) / max(cameraPosition.y - vWP.y, 0.05); vec3 T = exp(-uAbs * (p + 0.7 * -vWP.y)); c = c * T + uScatter * (1.0 - T); }
+  float s = pow(max(dot(d / L, uSunDir), 0.0), 6.0); vec3 hz = mix(uHaze, uSunGlow, s * 0.55);
+  return mix(c, hz, (1.0 - exp(-L * uHazeK * 0.62)) * 0.92);
+}`;
+export function patch(m, extra) {
+  m.fog = false;
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, AIR);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <fog_vertex>', '{ vec3 q = mvPosition.xyz - viewMatrix[3].xyz; vWP = q * mat3(viewMatrix); }');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + AIR_GLSL).replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb = airy(gl_FragColor.rgb);');
+    if (extra) extra(s);
+  };
+  m.customProgramCacheKey = () => 'air' + (extra ? extra.toString().length + (extra.key || '') : '');
+  return m;
+}
+export const std = (o, extra) => patch(new THREE.MeshStandardMaterial(o), extra);
+
+const C = new THREE.Color(), V = (x, y, z) => new THREE.Vector3(x, y, z);
+export const mats = {};
+export function initMats() {
+  mats.matte = std({ vertexColors: true, roughness: 0.82 });
+  mats.gloss = std({ vertexColors: true, roughness: 0.28, metalness: 0.0, envMapIntensity: 1.1 });
+  mats.hull = std({ vertexColors: true, roughness: 0.22, metalness: 0.0, envMapIntensity: 1.1 });
+  mats.metal = std({ vertexColors: true, roughness: 0.3, metalness: 0.92 });
+  mats.rope = std({ vertexColors: true, roughness: 0.95 });
+  mats.glass = std({ color: '#10181d', roughness: 0.08, metalness: 0.4 });
+}
+
+export class Builder {
+  constructor() { this.parts = {}; }
+  _p(m) { return this.parts[m] || (this.parts[m] = { pos: [], nor: [], col: [] }); }
+  geo(g, mat, color, mx) {
+    if (g.index) g = g.toNonIndexed(); else g = g.clone(); if (mx) g.applyMatrix4(mx); if (!g.attributes.normal) g.computeVertexNormals();
+    const p = this._p(mat), P = g.attributes.position.array, N = g.attributes.normal.array; C.set(color);
+    for (let i = 0; i < P.length; i++) { p.pos.push(P[i]); p.nor.push(N[i]); } for (let i = 0; i < P.length / 3; i++) p.col.push(C.r, C.g, C.b); return this;
+  }
+  box(mat, color, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0) { const m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V(1, 1, 1)); return this.geo(new THREE.BoxGeometry(w, h, d), mat, color, m); }
+  // round bar between two points
+  bar(mat, color, a, b, r0, r1 = r0, seg = 6) {
+    const A = V(...a), B = V(...b), L = A.distanceTo(B); if (L < 1e-5) return this; const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), B.clone().sub(A).normalize());
+    return this.geo(new THREE.CylinderGeometry(r1, r0, L, seg, 1), mat, color, new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, V(1, 1, 1)));
+  }
+  cap(mat, color, a, b, r, seg = 7) { const A = V(...a), B = V(...b), L = Math.max(0.001, A.distanceTo(B)); const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), B.clone().sub(A).normalize()); return this.geo(new THREE.CapsuleGeometry(r, L, 3, seg), mat, color, new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, V(1, 1, 1))); }
+  tube(mat, color, pts, r, seg = 24, rs = 6, closed = false) { return this.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p)), closed), seg, r, rs, closed), mat, color); }
+  ball(mat, color, x, y, z, r, sy = 1, seg = 10) { return this.geo(new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.7)), mat, color, new THREE.Matrix4().makeScale(1, sy, 1).setPosition(x, y, z)); }
+  disc(mat, color, a, b, r, seg = 14) { return this.bar(mat, color, a, b, r, r, seg); }
+  // surface through a grid of points rows[i][j]; smooth normals
+  sheet(mat, color, rows, flip = false) { return this.geo(sheetGeo(rows, flip), mat, color); }
+  // one smooth skin through many rings, with a colour per segment
+  skin(mat, rows, cols, sub = 1) {
+    const g = sheetGeo(rows, 'ring').toNonIndexed(), m = rows[0].length - 1, p = this._p(mat), P = g.attributes.position.array, N = g.attributes.normal.array;
+    // close the seam of the ring so the normals match
+    for (let i = 0; i < P.length; i++) { p.pos.push(P[i]); p.nor.push(N[i]); }
+    for (let i = 0; i < rows.length - 1; i++) { C.set(cols[Math.min(cols.length - 1, Math.floor(i / sub))]); for (let q = 0; q < m * 6; q++) p.col.push(C.r, C.g, C.b); } return this;
+  }
+  quad(mat, color, a, b, c, d, ref) { if (ref) { const e = b.map((v, i) => v - a[i]), f = c.map((v, i) => v - a[i]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; if (n[0] * (a[0] - ref[0]) + n[1] * (a[1] - ref[1]) + n[2] * (a[2] - ref[2]) < 0) [b, d] = [d, b]; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)); g.computeVertexNormals(); return this.geo(g, mat, color); }
+  geometry(m) { const p = this.parts[m], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3)); return g; }
+  mesh({ cast = true, receive = true } = {}) { const G = new THREE.Group(); for (const m in this.parts) { const me = new THREE.Mesh(this.geometry(m), mats[m]); me.castShadow = cast; me.receiveShadow = receive; G.add(me); } return G; }
+}
+export function sheetGeo(rows, flip = false, uv = null) {
+  const n = rows.length, m = rows[0].length, pos = [], idx = [], uvs = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { pos.push(...rows[i][j]); if (uv) uvs.push(...uv(rows[i][j], i, j)); }
+  if (flip === 'ring' || Array.isArray(flip)) { // orient outwards from each row's centre, or from a reference point
+    let sum = 0; const cs = flip === 'ring' ? rows.map(r => r.reduce((q, v) => [q[0] + v[0] / m, q[1] + v[1] / m, q[2] + v[2] / m], [0, 0, 0])) : null;
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < m - 1; j++) { const a = rows[i][j], b = rows[i + 1][j], c = rows[i][j + 1], r = cs ? cs[i] : flip, e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; sum += (e[1] * f[2] - e[2] * f[1]) * (a[0] - r[0]) + (e[2] * f[0] - e[0] * f[2]) * (a[1] - r[1]) + (e[0] * f[1] - e[1] * f[0]) * (a[2] - r[2]); }
+    flip = sum < 0;
+  }
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, b = a + 1, c = a + m, d = c + 1; flip ? idx.push(a, b, c, b, d, c) : idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+export function canvasTex(w, h, draw, { srgb = true, repeat = false, aniso = 8 } = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t;
+}

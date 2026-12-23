@@ -1,0 +1,10 @@
+{
+  "name": "dead-slow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node test/serve.mjs",
+    "test": "sh test/all.sh"
+  }
+}

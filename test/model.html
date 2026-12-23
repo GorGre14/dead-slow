@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Model check</title><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"><style>body{margin:0;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script></head><body><script type="module">
+import * as THREE from 'three'; import { initMats, AIR, std } from '../js/kit.js'; import { PI702 } from '../js/pi702.js'; import { BOATS } from '../js/boats.js'; import { Person, CREW } from '../js/people.js';
+await document.fonts.load('600 40px "Barlow Condensed"'); await document.fonts.load('700 40px "Barlow Condensed"');
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(1.5); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; document.body.append(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color('#8fb9dc'); initMats(); AIR.uHazeK.value = 0; AIR.uAbs.value.set(0, 0, 0); AIR.uScatter.value.set(0, 0, 0); AIR.uSunDir.value.set(0.5, 0.6, 0.45).normalize();
+const pm = new THREE.PMREMGenerator(r), es = new THREE.Scene(); es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({ side: 1, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;void main(){float y=normalize(p).y;gl_FragColor=vec4(y>0.?mix(vec3(.75,.85,.95),vec3(.16,.36,.72),pow(y,.6)):vec3(.05,.16,.22),1.);}' }))); sc.environment = pm.fromScene(es).texture; sc.environmentIntensity = .75;
+const sun = new THREE.DirectionalLight('#fff1dc', 3.2); sun.position.set(10, 12, 9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 12, bottom: -6 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sc.add(sun);
+const b = new PI702(BOATS.pi702); sc.add(b.group); const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, .05, 400);
+const people = {}; for (const k in CREW) { people[k] = new Person(CREW[k]); b.group.add(people[k].g); }
+const st = { s: { rudder: 0, ob: 0, gear: 0, rpm: 0, main: 1, jib: 1, boom: -12, clew: -14, mainAoa: 14, jibAoa: 14, side: -1, aws: 6, awa: -.6 }, sog: 0, engineOk: true };
+window.V = { b, people, st, cam, THREE, r, sc };
+window.shot = (px, py, pz, tx, ty, tz, fov = 35) => { cam.fov = fov; cam.position.set(px, py, pz); cam.lookAt(tx, ty, tz); cam.updateProjectionMatrix(); };
+people.tony.place(b.spot.helmS); people.tony.pose = 'tillerL'; people.iris.place(b.spot.sideS2); people.iris.pose = 'kneesUp'; people.vida.place(b.spot.stem); people.vida.pose = 'stand';
+shot(16, 3.4, 0, 0, 4.2, 0, 42); let t = 0; r.setAnimationLoop(() => { t += 1 / 60; b.update(st, 1 / 60, t); for (const k in people) people[k].update(1 / 60, t); if (people.tony.pose.startsWith('tiller')) b.steerHand(people.tony, people.tony.pose.slice(-1)); r.render(sc, cam); }); window.ready = true;
+</script></body></html>

@@ -1,0 +1,41 @@
+// Puts a scenario together: harbour, wind, boat, crew and goal. No graphics here, so it runs in Node for testing.
+import { BOATS } from './boats.js';
+import { Env } from './env.js';
+import { Sim } from './physics.js';
+import { buildHarbour } from './harbour.js';
+import { Crew, Goal } from './crew.js';
+
+export const DT = 1 / 120;
+const norm = a => (a % 360 + 360) % 360;
+export class Round {
+  // wind: { true: compass degrees or from: local degrees, wind, gust, shift, stream } overrides the scenario's weather, any part of it.
+  constructor(sc, { boat = 'pi702', wind = null, t0 = 20, from = null } = {}) {
+    this.sc = sc; this.b = BOATS[boat]; const venue = (from && sc.startVenue?.[from]) || sc.venue; this.from = from;
+    this.H = buildHarbour(this.b, 5 + sc.id.length * 7, venue, !!sc.far); const rot = this.rot = this.H.frame.rot;
+    const w = { ...sc.wind, stream: sc.stream || 0, race: sc.race || null, ...(wind || {}) }; if (wind?.from == null) w.from = norm((wind?.true ?? sc.wind.true) - rot);
+    const o = sc.setup(this.H, this.b, { from, wind: w.from }); this.o = o; const g = o.goal, L = this.b.loa;
+    this.H.finish([[o.start.x, o.start.z, L * 0.9], ...(g.x != null ? [[g.x, g.z, L * 0.7]] : []), ...(o.clear || [])], { far: !!sc.far });
+    this.env = new Env({ ...w, t0 }); for (let i = 0; i < 200; i++) this.env.step(0.1);
+    this.sim = new Sim({ boat: this.b, world: this.H, env: this.env, start: o.start });
+    if (sc.noEngine) { this.sim.engineOk = false; this.sim.s.rpm = 0; }
+    this.crew = new Crew(this.sim, this.H, o.rig, { lazyX: o.lazyX }); if (o.lines) this.crew.setup(o.lines);
+    this.goal = new Goal(g); this.time = 0; this.done = false; this.track = []; this.trackT = 0; this.maxSog = 0; this.moves = 0; this._g = 0; this._c = 0; this.autoTrim = !!sc.trim;
+  }
+  get heading() { return norm(this.sim.s.h * 57.29578 + this.rot); } // true
+  get windFrom() { return norm(this.env.dirNow() + this.rot); }
+  step(dt = DT) {
+    if (this.autoTrim) this.trim(dt);
+    this.env.step(dt); this.sim.step(dt); this.crew.step(dt); this.time += dt; this.maxSog = Math.max(this.maxSog, this.sim.sog);
+    if (this.sim.s.gear !== this._g) { if (this.sim.s.gear) this.moves++; this._g = this.sim.s.gear; }
+    this.trackT -= dt; if (this.trackT <= 0) { this.trackT = this.sc.far ? 1 : 0.5; const s = this.sim.s; this.track.push([this.time, s.x, s.z, s.h, this.sim.sog]); }
+    this._c += dt; if (this._c > 0.045) { if (!this.done && this.goal.check(this.sim, this.crew, this._c)) this.done = true; this._c = 0; }
+  }
+  // The crew on the sheets: keep the sails just past luffing
+  trim(dt) { const s = this.sim.s, c = this.sim.ctl; if (s.main + s.jib < 0.2) return; const A = Math.abs(s.awa) * 57.2958; if (A < 26 && s.stw < 0.75 && this.sim.time > 2 && s.gear === 0) c.backJib = true; else if (A > 40 || s.stw > 1.3 || s.gear) c.backJib = false; const want = Math.min(1, Math.max(0, 1 - (A - 21 - 5) / 77)); c.sheet += Math.max(-0.28 * dt, Math.min(0.2 * dt, want - c.sheet)); }
+  score() {
+    const s = this.sim, bill = Math.round(s.damage / 10) * 10, par = this.sc.par || 120;
+    const hull = s.hits.filter(h => h.hull && h.v > 0.05).length, over = this.time / par;
+    let stars = 3; if (bill > 60 || s.maxImpact > 0.42 || over > 1.6) stars = 2; if (bill > 700 || s.maxImpact > 0.9) stars = 1; if (bill > 6000) stars = 0;
+    return { stars, bill, time: this.time, par, maxImpact: s.maxImpact, hull, shifts: this.moves, maxSog: this.maxSog, worstLine: s.worstLine, hits: s.hits };
+  }
+}

@@ -1,0 +1,17 @@
+// Free sailing: from every starting place there must be a way out to open water. Finds one on a grid and then motors it: node test/leave.mjs [boat]
+import { SCENARIOS } from '../js/scenarios.js'; import { Round, DT } from '../js/game.js'; import { Pilot } from '../js/pilot.js'; import { pointPoly } from '../js/physics.js'; import { openness } from '../js/harbour.js';
+const sc = SCENARIOS.find(s => s.free), boats = process.argv[2] ? [process.argv[2]] : ['pi702', 'galeb', 'burin', 'maestral'], G = 4;
+for (const from of Object.keys(sc.starts)) for (const boat of boats) {
+  const r = new Round(sc, { boat, from }), H = r.H, b = r.b, s = r.sim.s, q = {}, memo = new Map(), X = s.x, Z = s.z;
+  const gap = (i, j) => { const k = i * 8192 + j; let v = memo.get(k); if (v == null) { const x = X + i * G, z = Z + j * G; v = H.depth(x, z) < b.draft + 0.4 ? -1 : 12; if (v > 0) for (const o of H.near(x, z, 12)) v = Math.min(v, o.pts ? pointPoly(x, z, o.pts, q).d : Math.hypot(o.x - x, o.z - z) - o.r); memo.set(k, v); } return v; };
+  const need = b.beam / 2 + 1.5, open = (i, j) => { const x = X + i * G, z = Z + j * G; return H.offshore(x, z) > 160 && openness(x, z) > 0.95; };
+  // cheapest way: prefers the middle of the channel
+  const D = new Map([[0, 0]]), P = new Map(), Q = [[0, 0, 0]], key = (i, j) => i * 8192 + j; let end = null, n = 0;
+  while (Q.length && n++ < 90000) { let m = 0; if (Q.length > 1) { for (let k = 1; k < Q.length; k++) if (Q[k][0] < Q[m][0]) m = k; } const [d, i, j] = Q.splice(m, 1)[0]; if (d > D.get(key(i, j)) + 1e-9) continue; if (open(i, j)) { end = [i, j]; break; }
+    for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const u = i + a, v = j + c, g = gap(u, v); if (g < need) continue; const e = d + Math.hypot(a, c) * (1 + 3 * Math.max(0, 1 - g / 10)); if (e < (D.get(key(u, v)) ?? 1e9)) { D.set(key(u, v), e); P.set(key(u, v), [i, j]); Q.push([e, u, v]); } } }
+  if (!end) { console.log('BLOCKED', from, boat, 'cells', D.size); continue; }
+  const way = []; let tight = 99; for (let c = end; c; c = P.get(key(...c))) { way.unshift(c); if (c[0] || c[1]) tight = Math.min(tight, gap(...c)); } const pts = way.filter((_, k) => k && (k % 3 === 0 || k === way.length - 1)).map(([i, j]) => [X + i * G, Z + j * G]);
+  const p = new Pilot(r); function* go() { if (r.sim.lines.length) { r.crew.letGoAll(); yield* p.until(() => s.z < Z - b.loa, 30, () => { p.head(9 * Math.PI / 180, 2, 2); p.speed(0.9); }); } p.c.mainUp = p.c.jibOut = false; let k = 0; for (let i = 0; i < 1500 * 120 && k < pts.length; i++) { while (k < pts.length && Math.hypot(pts[k][0] - s.x, pts[k][1] - s.z) < b.loa * 0.9 + 3) k++; if (k >= pts.length) return; const [x, z] = pts[k], h = Math.atan2(x - s.x, s.z - z), e = Math.abs(Math.atan2(Math.sin(h - s.h), Math.cos(h - s.h))); p.head(h - Math.atan2(s.v, Math.max(0.6, s.u)) * 0.7); p.speed(e > 1 ? 0.7 : 1.5); yield; } }
+  const it = go(); let i = 0; r.autoTrim = false; for (; i < 1500 / DT; i++) { if (it.next().done) break; p.gearHold -= DT; r.step(); r.sim.events.length = 0; }
+  const ok = openness(s.x, s.z) > 0.9 && H.offshore(s.x, s.z) > 130; console.log(ok ? 'OUT    ' : 'NOT OUT', from.padEnd(6), boat.padEnd(9), `${(way.length * G)} m, narrowest ${tight.toFixed(1)} m each side, ${r.time.toFixed(0)} s, bill ${r.score().bill}, worst touch ${r.sim.maxImpact.toFixed(2)}`, r.sim.hits.filter(h => h.hull).slice(0, 3).map(h => `${h.time.toFixed(0)}s ${h.kind} (${h.x.toFixed(0)},${h.z.toFixed(0)})`).join(' '));
+}

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<title>Dead Slow</title>
+<meta name="claude:search" content="A 3D sailboat docking and sailing simulator set in the real harbours of Koper, Izola, Strunjan and Piran on the Slovenian coast. You drive a small sport boat with tiller and outboard, or a larger yacht, through eighteen berthing and sailing exercises with wind, gusts, mooring lines, anchor and sails, or sail the whole coast freely. Also described as a boat parking game, yacht mooring trainer or sailing simulator.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Barlow+Condensed:wght@600;700&family=Libre+Caslon+Text:ital@1&display=swap">
+<link rel="stylesheet" href="css/game.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js" } }</script>
+<main id="app">
+  <canvas id="scene" aria-label="Three-dimensional view of the boat and the harbour"></canvas>
+  <div id="ui"></div>
+  <div id="loading" role="status">
+    <div>
+      <h1>Dead Slow</h1>
+      <p id="loading-step">Fetching the chart</p>
+      <progress id="loading-bar" max="100" aria-label="Loading"></progress>
+      <noscript><p>This game needs JavaScript.</p></noscript>
+    </div>
+  </div>
+</main>
+<script>
+{ document.documentElement.lang = 'en';
+  // Real progress while the files arrive, and a plain answer when something the game needs is missing
+  const step = document.getElementById('loading-step'), bar = document.getElementById('loading-bar'), stop = t => { step.textContent = t; bar.hidden = true; window.dsStopped = true; };
+  let ok = false; try { ok = !!document.createElement('canvas').getContext('webgl2'); } catch { /* counts as missing */ }
+  if (!ok) stop('This game draws the harbour with WebGL 2, and this browser does not offer it. Try a current version of Chrome, Edge, Safari or Firefox, with hardware acceleration switched on.');
+  else if (!HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) stop('This browser is too old for the game. Any browser from 2023 or later will do.');
+  else {
+    const files = 30, seen = () => performance.getEntriesByType('resource').filter(r => /\.js(\?|$)/.test(r.name)); let last = '';
+    const tick = () => { if (window.dsStopped || !document.getElementById('loading')) return; const r = seen(), kb = Math.round(r.reduce((s, q) => s + (q.decodedBodySize || q.encodedBodySize || 0), 0) / 1024); if (last === '' || step.textContent === last) { last = r.length ? `Fetching the chart, ${r.length} files${kb ? `, ${kb} kB` : ''}` : 'Fetching the chart'; step.textContent = last; bar.value = Math.min(80, r.length / files * 80); } else bar.value = Math.min(97, bar.value + 3.5); setTimeout(tick, 200); }; tick();
+    addEventListener('error', e => { const f = e.target && e.target.src; if (f) stop('A file did not arrive: ' + f.split('/').pop() + '. Check the connection and reload the page.'); }, true);
+    addEventListener('unhandledrejection', e => { if (document.getElementById('loading') && /import|module|fetch/i.test(String(e.reason))) stop('A part of the game did not arrive. Check the connection and reload the page.'); });
+  }
+}
+</script>
+<script type="module" src="js/main.js"></script>

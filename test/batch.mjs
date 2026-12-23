@@ -1,0 +1,10 @@
+// Run one demo with many gust seeds, and optionally over a grid of pilot settings: node test/batch.mjs id seeds '{"v0":[1,1.2]}' part/of boat
+// Set WHY=1 to list what went wrong for each bad seed, SEED0=71 to start from other gusts than the ones the settings were chosen on.
+import { SCENARIOS } from '../js/scenarios.js'; import { Round, DT } from '../js/game.js'; import { Pilot } from '../js/pilot.js';
+const [,, id, n = 8, grid = '{}', part = '0/1', boat = 'pi702'] = process.argv, sc = SCENARIOS.find(s => s.id === id), G = JSON.parse(grid), [p0, of] = part.split('/').map(Number); let sets = [{}];
+for (const k in G) sets = sets.flatMap(s => G[k].map(v => ({ ...s, [k]: v })));
+sets.forEach((T, i) => { if (i % of !== p0) return; globalThis.TUNE = T; const c = [0, 0, 0, 0]; let fail = 0, bill = 0, imp = 0, avg = 0; const bad = [], ts = [], why = [];
+  for (let k = 0; k < n; k++) { const t0 = +(process.env.SEED0 || 20) + k * 117, r = new Round(sc, { t0, boat }), p = new Pilot(r); for (let j = 0; j < (sc.par * 2.2 + 60) / DT && !r.done; j++) { p.step(); r.step(); r.sim.events.length = 0; }
+    const q = r.score(); if (!r.done) fail++; else c[q.stars]++; bill = Math.max(bill, q.bill); imp = Math.max(imp, q.maxImpact); avg += q.maxImpact / n; ts.push(q.time);
+    if (!r.done || q.stars < 3) { bad.push(t0); why.push(`   ${t0} ${r.done ? q.stars + ' stars' : 'NOT DONE: ' + r.goal.items.filter(x => !x.ok).map(x => x.label).join('; ') + ` lon ${r.goal.lon?.toFixed(1)} lat ${r.goal.lat?.toFixed(1)} dh ${(r.goal.dh * 57.3).toFixed(0)}`} t ${q.time.toFixed(0)} bill ${q.bill} ` + q.hits.filter(h => h.v > 0.3 || h.hull).map(h => `${h.time.toFixed(0)}s ${h.hull ? 'HULL' : 'fender'} ${h.v.toFixed(2)} ${h.kind} (${h.x.toFixed(1)},${h.z.toFixed(1)})`).join(' | ')); } }
+  ts.sort((a, b) => a - b); console.log(`${fail} fail ${c[3]}/${n} three-star  worst bill ${bill} imp ${imp.toFixed(2)} mean ${avg.toFixed(2)} time ${ts[ts.length >> 1].toFixed(0)} (max ${ts.at(-1).toFixed(0)}, par ${sc.par}) ${of > 1 || sets.length > 1 ? JSON.stringify(T) : ''} ${bad.length ? 'bad t0 ' + bad.join() : ''}${process.env.WHY && why.length ? '\n' + why.join('\n') : ''}`); });

@@ -1,0 +1,107 @@
+// Dead Slow: joins physics, scenery, crew, sound and controls into one game.
+import * as THREE from 'three';
+import { initMats, AIR, canvasTex } from './kit.js';
+import { BOATS } from './boats.js';
+import { Round, DT } from './game.js';
+import { SCENARIOS } from './scenarios.js';
+import { Pilot } from './pilot.js';
+import { ground, openness } from './geo.js';
+import { Sky } from './sky.js';
+import { Water } from './water.js';
+import { Post } from './post.js';
+import { Land } from './land.js';
+import { Town } from './town.js';
+import { Basin } from './world.js';
+import { PI702 } from './pi702.js';
+import { Yacht } from './yachts.js';
+import { Company } from './company.js';
+import { Coach } from './coach.js';
+import { Aids } from './fx.js';
+import { Cams } from './cams.js';
+import { Sound } from './audio.js';
+import { UI } from './ui.js';
+import { Input } from './input.js';
+import { preload } from './human.js';
+
+const $ = id => document.getElementById(id), wait = () => new Promise(r => { let n = 0; const go = () => n++ ? 0 : r(); requestAnimationFrame(go); setTimeout(go, 60); });
+const KEY = 'deadslow.v1', store = (() => { let d = {}; try { d = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* private window */ } return { best: d.best || {}, settings: { quality: 'auto', sound: true, ghost: true, vectors: false, clean: false, ...d.settings }, boat: d.boat || 'pi702', last: d.last || null, save() { try { localStorage.setItem(KEY, JSON.stringify({ best: this.best, settings: this.settings, boat: this.boat, last: this.last })); } catch { /* nothing to keep it in */ } } }; })();
+const TIERS = [{ pr: 2, mirror: 0.6, shadow: 4096, msaa: 4 }, { pr: 1.5, mirror: 0.5, shadow: 2048, msaa: 4 }, { pr: 1.25, mirror: 0.4, shadow: 2048, msaa: 4 }, { pr: 1, mirror: 0.35, shadow: 1024, msaa: 2 }, { pr: 0.8, mirror: 0.25, shadow: 1024, msaa: 0 }];
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+class Game {
+  async boot() {
+    const people = preload(), step = async s => { const e = $('loading-step'); if (e) e.textContent = s; await wait(); }, canvas = this.canvas = $('scene');
+    await step('Rigging the renderer'); await Promise.race([Promise.all(['600 40px "Barlow Condensed"', '700 40px "Barlow Condensed"', '700 40px Archivo', 'italic 400 20px "Libre Caslon Text"'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.setPixelRatio(1); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = false; r.debug.checkShaderErrors = /[?&]check/.test(location.search); initMats();
+    this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; /* done once a frame in tick */ this.sky = new Sky(r, this.scene); this.water = new Water(r, this.scene, {}); this.post = new Post(r); this.cams = new Cams(canvas); this.sound = new Sound();
+    await step('Surveying the coast from Koper to Piran'); this.land = new Land(); this.scene.add(this.land.group);
+    await step('Putting 9,560 roofs on'); this.town = new Town(); this.scene.add(this.town.group);
+    await step('Waking the crew'); await Promise.race([people, new Promise(r => setTimeout(r, 12000))]); this.models = {}; this.input = new Input(canvas);
+    const ui = this.ui = new UI({ scenarios: SCENARIOS, boats: BOATS, best: store.best, settings: store.settings, boat: store.boat });
+    ui.on = { select: (id, o) => this.preview(id, o), start: o => this.start(o), restart: () => this.start(this.opts), menu: () => this.menu(), next: () => this.next(), pause: v => this.pause(v), camera: n => { n ? this.cams.set(n) : this.cams.next(); }, option: (k, v) => this.option(k, v), takeOver: () => this.takeOver() };
+    addEventListener('resize', () => this.size()); new ResizeObserver(() => this.size()).observe(canvas.parentElement || canvas);
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play' && !this.paused) this.pause(true); this.sound.hush(document.hidden || this.paused); });
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; ui.toast('The graphics driver dropped out. Reload the page to carry on.'); });
+    this.tier = store.settings.quality === 'auto' ? (Math.min(innerWidth, innerHeight) < 620 ? 2 : 1) : store.settings.quality; this.quality(); this.mode = 'menu'; this.acc = 0; this.last = performance.now(); this.slow = 0; this.seen = 0; this.ft = 16;
+    let first = store.last && SCENARIOS.some(s => s.id === store.last) ? store.last : SCENARIOS[0].id; const hot = window.claude?.hot; try { const d = hot?.data; if (d?.id) first = d.id; hot?.snapshot?.(() => ({ id: this.sc?.id })); } catch { /* not in a live page */ }
+    await step('Filling the harbour'); this.build({ id: first, boat: store.boat }); try { r.setRenderTarget(this.post.main); await r.compileAsync(this.scene, this.cams.cam); } catch { /* compiles on first use */ }
+    ui.show('menu', first); this.tick(performance.now()); r.setAnimationLoop(t => this.tick(t)); const l = $('loading'); if (l) { l.classList.add('gone'); setTimeout(() => l.remove(), 700); }
+  }
+
+  // ---- rounds
+  fit(boat, b) { const m = boat === 'pi702' ? new PI702(b) : new Yacht(b); m.group.traverse(o => { if (o.isMesh && o.layers.mask === 1) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius < 0.3) o.layers.set(1); if (g.boundingSphere.radius < 0.12) o.castShadow = false; } }); /* small fittings are not worth a place in the mirror */ this.water.lid(b, m.body); m.lights = this.navLights(b); m.body.add(m.lights); return m; }
+  // red to port, green to starboard, white astern, lit after dark
+  navLights(b) { const g = new THREE.Group(), t = this.glowTex ||= canvasTex(64, 64, c => { const q = c.createRadialGradient(32, 32, 1, 32, 32, 31); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.14, 'rgba(255,255,255,.75)'); q.addColorStop(0.35, 'rgba(255,255,255,.14)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(0, 0, 64, 64); }), k = Math.sqrt(b.loa / 8); for (const [c, x, y, z] of [['#ff3a2c', -0.16, b.freeBow + 0.26, -b.loa / 2 + 0.55], ['#2cff8a', 0.16, b.freeBow + 0.26, -b.loa / 2 + 0.55], ['#fff2d8', 0, b.freeStern + 0.5, b.loa / 2 - 0.12]]) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, color: new THREE.Color(c).multiplyScalar(1.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.position.set(x * k, y, z); s.scale.setScalar(0.4 * k); g.add(s); } g.visible = false; return g; }
+  build({ id, boat, wind = null, time = null, from = null }) {
+    const sc = this.sc = SCENARIOS.find(s => s.id === id) || SCENARIOS[0]; boat = BOATS[boat] ? boat : 'pi702'; const w = wind && { from: wind.from, wind: wind.wind, gust: wind.gust, ...(wind.stream != null ? { stream: wind.stream } : {}) };
+    for (const k of ['aids', 'company', 'basin']) { if (this[k]) { if (this[k].group) this.scene.remove(this[k].group); this[k].dispose?.(); this[k] = null; } } if (this.model) this.scene.remove(this.model.group);
+    const R = this.round = new Round(sc, { boat, wind: w, from, t0: 20 + (wind ? 0 : 0) }), H = R.H, m = this.model = this.models[boat] || (this.models[boat] = this.fit(boat, R.b)); this.boat = boat; this.custom = !!wind || !!time;
+    this.sky.set(time || sc.time, H.frame.rot); this.land.place(H.frame); this.town.place(H.frame); this.land.fleet(H); this.land.time(this.sky); this.town.time(this.sky); m.lights.visible = !!this.sky.t.night; this.basin = new Basin(H); this.scene.add(this.basin.group, m.group);
+    const W = this.water; W.setSky(this.sky); W.setBoat(R.b); W.setFrame(); W.setWind(R.env); W.clear(); this.company = new Company(R, m); if (this.company.group && !this.company.group.parent) m.group.add(this.company.group); this.aids = new Aids(R, m); this.scene.add(this.aids.group); this.coach = new Coach(R);
+    this.pilot = null; this.ghostT = 0; this.ghost = null; this.acc = 0; this.doneT = 0; this.ended = false; this.cams.begin(R); this.fresh = 3;
+  }
+  preview(id, o = {}) { if (this.mode !== 'menu') return; clearTimeout(this.pv); this.pv = setTimeout(() => { if (this.mode === 'menu') this.build({ id, boat: o.boat || store.boat, time: o.time, wind: o.wind, from: o.from }); }, this.round ? 90 : 0); }
+  start(o) {
+    clearTimeout(this.pv); this.opts = o; store.boat = o.boat || store.boat; store.last = o.id; store.save(); this.build({ ...o, boat: o.demo ? 'pi702' : o.boat }); if (o.demo) this.pilot = new Pilot(this.round); this.mode = 'play'; this.paused = false; this.sound.hush(false); if (store.settings.sound) this.sound.start();
+    this.input.enabled = !o.demo; this.input.attach(this.round, (n, v) => this.act(n, v)); this.ui.show('play', { round: this.round, demo: !!o.demo, model: this.model }); const line = this.coach.intro(); if (line) { this.ui.say(line); this.company.talk(line.who); }
+  }
+  menu() { this.mode = 'menu'; this.paused = false; this.input.enabled = false; this.sound.hush(true); const id = this.sc.id; this.build({ id, boat: store.boat }); this.ui.show('menu', id); }
+  next() { const i = SCENARIOS.findIndex(s => s.id === this.sc.id); this.start({ id: SCENARIOS[(i + 1) % SCENARIOS.length].id, boat: store.boat }); }
+  pause(v = !this.paused) { if (this.mode !== 'play') return; this.paused = v; this.input.enabled = !v && !this.pilot; this.sound.hush(v); this.ui.paused(v); }
+  takeOver() { this.pilot = null; this.opts = { ...this.opts, demo: false }; this.custom = true; this.input.enabled = true; this.input.attach(this.round, (n, v) => this.act(n, v)); this.ui.show('play', { round: this.round, demo: false, model: this.model, keep: true }); this.ui.toast('She is yours'); }
+  act(n, v) { ({ camera: () => { const m = v ? (this.cams.set(v), v) : this.cams.next(); this.ui.toast({ chase: 'Chase camera', helm: 'At the helm', above: 'From above', mast: 'Masthead' }[m]); }, pause: () => this.pause(), restart: () => this.start(this.opts), vectors: () => this.option('vectors', !store.settings.vectors), ghost: () => this.option('ghost', !store.settings.ghost) }[n] || (() => {}))(); }
+  option(k, v) { store.settings[k] = v; store.save(); if (k === 'quality') { this.tier = v === 'auto' ? 1 : v; this.quality(); } if (k === 'sound') v ? this.sound.start() : this.sound.stop(); this.ui.settings?.(store.settings); }
+
+  // ---- drawing size and quality
+  quality() { const q = TIERS[this.tier]; this.water.mirrorScale = q.mirror; const s = this.sky.sun.shadow; if (s.mapSize.x !== q.shadow) { s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; } this.size(true); this.slow = 0; }
+  size() { const q = TIERS[this.tier], e = this.canvas.parentElement || this.canvas, w = Math.max(1, e.clientWidth), h = Math.max(1, e.clientHeight), pr = Math.min(devicePixelRatio || 1, q.pr) * (q.pr < 1 ? 1 : 1), k = q.pr < 1 ? q.pr : pr; this.w = w; this.h = h; this.pw = Math.max(2, Math.round(w * k)); this.ph = Math.max(2, Math.round(h * k)); this.r.setSize(this.pw, this.ph, false); this.post.size(this.pw, this.ph, q.msaa); }
+  govern(ms) { if (store.settings.quality !== 'auto' || document.hidden || this.fresh > 0) return; this.ft += (ms - this.ft) * 0.05; this.slow = this.ft > 22 ? this.slow + ms : Math.max(0, this.slow - ms * 2); if (this.slow > 2500 && this.tier < TIERS.length - 1) { this.tier++; this.quality(); this.ft = 16; this.fresh = 30; } }
+
+  // ---- every frame
+  tick(now) {
+    if (this.lost) return; const ms = now - this.last; this.last = now; let dt = ms / 1000; if (!(dt > 0)) dt = 1 / 60; if (dt > 0.1) dt = 1 / 60; else this.govern(ms); if (this.fresh > 0) this.fresh--;
+    const R = this.round, sim = R.sim, s = sim.s, play = this.mode === 'play', run = play && !this.paused, fast = run && !R.done ? this.input.state?.fast || 1 : 1, ev = this.ev || (this.ev = []); ev.length = 0;
+    if (run) { if (!this.pilot) this.input.step(dt); this.acc = Math.min(this.acc + dt * fast, 0.1 * fast); while (this.acc >= DT) { this.acc -= DT; if (this.pilot && !R.done) this.pilot.step(); R.step(); } if (sim.events.length) { ev.push(...sim.events); sim.events.length = 0; } } else if (!play) { for (let i = 0; i < Math.round(dt * 120); i++) R.env.step(DT); }
+    const t = R.env.t, W = this.water, m = this.model, wdt = this.paused ? 0 : dt; AIR.uTime.value = t; if (wdt) W.ride(sim, wdt, t);
+    m.group.position.set(s.x, W.h, s.z); m.group.rotation.set(0, -s.h, 0); m.body.rotation.set(W.pt, 0, -(s.roll + W.rl), 'YXZ'); if (wdt) { m.update(sim, dt, t); { const q = this.cams.pos, dn = Math.hypot(q.x - s.x, q.y - 1.5, q.z - s.z), lim = this.tier < 2 ? 19 : 12; this.nearCrew = dn < lim + (this.nearCrew ? 2 : 0); this.company.detail(this.nearCrew); } this.company.update(dt, t, ev); } for (const e of ev) { this.sound.event(e); if ((e.t || e.type) === 'hull') this.cams.bump(e.v || 0.2); }
+    const C = this.cams, cam = C.cam, v = this.ui.viewport?.(); if (v) Object.assign(C.inset, v); C.frame(this.w, this.h, dt); C.update(dt, { model: m, sim, water: W, floor: (x, z) => this.under(x, z), menu: !play, reduced: calm.matches }); cam.updateMatrixWorld();
+    if (run) this.judge(dt, ev); const set = store.settings; if (run && set.ghost && !this.pilot && !R.done && Math.abs(s.main + s.jib) < 0.3) { this.ghostT -= dt; if (this.ghostT <= 0) { this.ghostT = 0.2; this.ghost = sim.predict(9, 0.06, 0.75); } } else if (!set.ghost || R.done || this.pilot) this.ghost = null;
+    this.land.update(t, wdt, R.env, cam); this.town.update(t, wdt, cam); this.basin.update(t, W, cam); this.aids.update(wdt, t, { vectors: set.vectors && play, ghost: play ? this.ghost : null, hands: id => this.company.hand?.(id), wind: s.aws || 0, far: !!this.sc.far, clean: !play || set.clean, cam });
+    this.sound.frame(dt, sim, { paused: this.paused || !play, helm: C.mode === 'helm', open: openness(s.x, s.z), sea: W.sea, night: !!this.sky.t.night });
+    if (play) this.ui.frame(dt, { round: R, input: this.input, cam: C.mode, heading: ((s.h * 57.29578 + R.H.frame.rot) % 360 + 360) % 360, project: (x, y, z) => this.project(x, y, z), ghost: this.ghost, pilot: this.pilot, fps: 1000 / this.ft });
+    const r = this.r; r.info.reset(); this.sky.follow(s.x, s.z, C.mode === 'above' ? 60 : 45); if (wdt) W.step(sim, dt, R.env); W.frame(t, R.env); this.scene.updateMatrixWorld(); this.halve(cam); r.setRenderTarget(this.post.main); r.clear(); r.render(this.scene, cam); this.post.finish(this.sky.t.exp); this.cpu = performance.now() - now;
+  }
+  // what the camera must stay above: the ground, and the decks of the boats next door
+  under(x, z) { const H = this.round.H; let y = ground(...H.frame.world(x, z)); for (const b of H.boats) { const dx = x - b.x, dz = z - b.z, S = Math.sin(b.h), C = Math.cos(b.h); if (Math.abs(dx * S - dz * C) < b.loa / 2 + 0.6 && Math.abs(dx * C + dz * S) < b.beam / 2 + 0.6) y = Math.max(y, 1.1 + b.loa * 0.09); } return y; }
+  // Mirror and shadows take turns, one per frame, unless the view swings quickly or something just changed
+  halve(cam) { const c = this.was || (this.was = { q: new THREE.Quaternion(), p: new THREE.Vector3(), n: 0 }), swing = 1 - Math.abs(c.q.dot(cam.quaternion)) > 1e-5 || c.p.distanceToSquared(cam.position) > 0.04, all = this.fresh > 0 || this.pw !== c.w || this.ph !== c.h || this.mode !== c.m || this.cams.mode !== c.v, r = this.r; c.q.copy(cam.quaternion); c.p.copy(cam.position); c.w = this.pw; c.h = this.ph; c.m = this.mode; c.v = this.cams.mode; c.n++;
+    this.water.reflect(cam, this.pw, this.ph, !(all || swing || c.n & 1)); r.shadowMap.needsUpdate = all || !(c.n & 1); }
+  project(x, y, z) { const v = (this._v ||= new THREE.Vector3()); if (typeof x === 'object') v.set(x.x ?? x[0], x.y ?? x[1], x.z ?? x[2]); else v.set(x, y, z); v.applyMatrix4(this.cams.cam.matrixWorldInverse); const behind = v.z > 0; v.applyMatrix4(this.cams.cam.projectionMatrix); return { x: (v.x * 0.5 + 0.5) * this.w, y: (0.5 - v.y * 0.5) * this.h, behind }; }
+  judge(dt, ev) {
+    const R = this.round, line = this.coach.step(dt, ev); if (line && !this.ended) { this.ui.say(line); this.company.talk(line.who); } if (!R.done || this.ended) return; this.doneT += dt; if (this.doneT < 1.6) return; this.ended = true; const score = R.score(), id = this.sc.id, old = store.best[id], fair = !this.pilot && !this.custom; let record = false;
+    if (fair && (!old || score.stars > old.stars || score.stars === old.stars && score.time < old.time)) { store.best[id] = { stars: score.stars, time: Math.round(score.time * 10) / 10 }; store.save(); record = !!old; } this.sound.finish(score.stars); const say = this.coach.end(score); if (say) this.ui.say(say); this.input.enabled = false; this.ui.done({ score, best: store.best[id], old, record, round: R, demo: !!this.pilot, say, custom: this.custom });
+  }
+}
+
+const game = new Game(); game.Pilot = Pilot; window.DS = game;
+if (!window.dsStopped) game.boot().catch(e => { console.error(e); const s = $('loading-step'); if (s) s.textContent = 'Could not start: ' + String(e?.message || e).replace(/\.$/, '') + '. The game needs WebGL 2; try another browser or reload.'; });

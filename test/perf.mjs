@@ -1,0 +1,6 @@
+// Microseconds per physics step in each scenario, with the parts split out
+import { SCENARIOS } from '../js/scenarios.js'; import { Round, DT } from '../js/game.js'; import { Pilot } from '../js/pilot.js';
+const only = process.argv[2];
+for (const sc of SCENARIOS) { if (only && only !== sc.id) continue; let t = performance.now(); const r = new Round(sc, {}), b = performance.now() - t, p = new Pilot(r), N = 40 / DT | 0; let T = {}; const wrap = (o, k) => { const f = o[k].bind(o); T[k] = 0; o[k] = (...a) => { const q = performance.now(), v = f(...a); T[k] += performance.now() - q; return v; }; };
+  if (process.argv[3]) { wrap(r.sim, 'doContacts'); wrap(r.sim, 'sound'); wrap(r.crew, 'step'); wrap(r.goal, 'check'); wrap(r.H, 'near'); wrap(r.H, 'depth'); }
+  t = performance.now(); for (let i = 0; i < N; i++) { p.step(); r.step(); r.sim.events.length = 0; } const us = (performance.now() - t) / N * 1000; t = performance.now(); for (let i = 0; i < 20; i++) r.sim.predict(9, 0.06, 0.75); console.log(sc.id.padEnd(9), 'build', b.toFixed(0) + 'ms', 'step', us.toFixed(1) + 'us', 'predict', ((performance.now() - t) / 20).toFixed(2) + 'ms', Object.entries(T).map(([k, v]) => `${k} ${(v / N * 1000).toFixed(1)}`).join(' ')); }
