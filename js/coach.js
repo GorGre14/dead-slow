@@ -1,6 +1,6 @@
 // What is said on board. Tony watches the real numbers and speaks up when something matters; when nothing does, there is time for the view and for each other.
 // Order: danger, then what to do next, then praise, then the sights, then the joke. One line at a time, with air between them, and never the same line twice in a visit.
-import { BANTER } from './banter.js';
+import { BANTER, BLUE, LADS, GIRLS } from './banter.js';
 const T = 'Tony', KN = 1.94384;
 export const LINES = {
   intro: {
@@ -8,6 +8,7 @@ export const LINES = {
     gap: 'A boat length and a half. We have fitted into less.', sternto: 'Stern to the quay, half of Piran watching. No pressure.', anchor: 'The hook goes down well out. Drop it early, not late.', raft: 'They are having dinner over there. Let us not join them through the hull.',
     ferry: 'Point her into the stream and let the water do the work.', pinned: 'Wind on the beam, boats at both ends. The spring line is our friend.', lunch: 'Sand is what we want under the anchor. Then lunch.', buoy: 'No engine today. The wind is the brake.', dead: 'The outboard has stopped talking to me. We sail her in.',
     daysail: 'Nice breeze, nothing in the diary. Lines off when you are ready.', cans: 'Three marks, one lap. Do not hit any of them.', coasthop: 'Next stop Piran. The burja is behind us and so is my reputation.', bora: 'Cold wind, short gusts. If it looks wrong, we go round again.', open: 'Where to, skipper? The whole coast is open.',
+    lads: 'Look at us. Five handsome men and one empty guest list.',
     any: 'Everybody ready? Then we go.',
   },
   end: {
@@ -52,14 +53,18 @@ const said = new Set(), pick = L => { const f = L.filter(l => !said.has(typeof l
 
 export class Coach {
   constructor(round) { this.R = round; this.t = 0; this.wait = 0; this.queue = []; this.cool = {}; this.scan = 0; this.quiet = 0; this.calm = 0; this.n = 0; this.last = {}; this.flags = {}; this.ev = []; this.seen = new Set(); }
+  // with only dudes on board, what Iris and Vida would say comes from the two who took their places
+  called(l) { if (l && this.lads && LADS[l.who]) l.who = LADS[l.who]; return l; }
+  aboard(l) { return !this.lads || !GIRLS.includes(l[0]); }
+  pool(k) { return this.lads && BLUE[k].some(c => !said.has(c[0][1])) ? BLUE[k] : LINES[k].filter(c => c.every(l => this.aboard(l))); }
   intro() { const l = LINES.intro[this.R.sc.id] || LINES.intro.any; this.wait = 7; return { who: T, text: l, tone: 'calm' }; }
-  end(score) { const E = LINES.end, L = score.stars >= 3 ? E.three : score.stars === 0 || score.bill > 700 ? E.bad : score.bill > 60 ? E.bill : E.two, l = pick(L) || L[0]; said.add(l[1]); this.queue = []; return { who: l[0], text: l[1], tone: score.stars === 0 ? 'bad' : 'calm', keep: true }; }
+  end(score) { const E = LINES.end, L = this.R.sc.social ? BLUE.end : score.stars >= 3 ? E.three : score.stars === 0 || score.bill > 700 ? E.bad : score.bill > 60 ? E.bill : E.two, l = pick(L) || L[0]; said.add(l[1]); this.queue = []; return { who: l[0], text: l[1], tone: score.stars === 0 ? 'bad' : 'calm', keep: true }; }
   // one line of kind k, unless it was said lately; hot lines may repeat after a while
   say(k, L, o = {}) {
     if ((this.cool[k] || 0) > this.t) return null; let l = pick(L); if (!l && o.hot) l = L[Math.floor(Math.random() * L.length)]; if (!l) return null; const who = Array.isArray(l) ? l[0] : o.who || T, text = Array.isArray(l) ? l[1] : l; said.add(text); this.cool[k] = this.t + (o.cool ?? 25); this.wait = o.hot ? 4.5 : 6.5; this.quiet = 0; this.n++; return { who, text, tone: o.tone || 'calm' };
   }
   // somebody else (party.js) has something to say: next, unless there is danger
-  cue(L) { if (this.cued && this.t - this.cueT < 2.5) return; const l = pick(L) || L[Math.floor(Math.random() * L.length)]; said.add(l[1]); this.cued = l; this.cueT = this.t; }
+  cue(L) { if (this.cued && this.t - this.cueT < 2.5) return; L = L.filter(l => this.aboard(l)); if (!L.length) return; const l = pick(L) || L[Math.floor(Math.random() * L.length)]; said.add(l[1]); this.cued = l; this.cueT = this.t; }
   talk(kind, L) { const f = L.filter(c => !said.has(c[0][1])); if (!f.length) return null; const c = f[Math.floor(Math.random() * f.length)]; for (const l of c) said.add(l[1]); this.queue = c.slice(1); this.wait = 3.4; this.quiet = 0; this.cool[kind] = this.t + (kind === 'joke' ? 95 : 55); this.kind = kind; return { who: c[0][0], text: c[0][1], tone: 'calm' }; }
 
   step(dt, ev = []) {
@@ -103,6 +108,6 @@ export class Coach {
   pastime(q) { // nothing is going on: what we pass, who says what, and now and then the joke
     if (q.busy || this.R.done) return null; const cruise = !q.near && this.R.sc.far; if (!q.relaxed && !cruise) return null; if (this.quiet < 9) return null; const w = this.R.H.frame.world(this.R.sim.s.x, this.R.sim.s.z);
     for (const [k, x, z, r, L] of LINES.sights) if (Math.hypot(w[0] - x, w[1] - z) < r) for (const [i, l] of L.entries()) if (!this.seen.has(k + i) && !said.has(l[1])) { if ((this.cool[k] || 0) > this.t) continue; this.seen.add(k + i); this.cool[k] = this.t + 90; return this.say('sight', [l], { cool: 20 }); }
-    if (this.quiet < 17 || this.calm < 14 && !cruise) return null; if (q.relaxed && this.calm > 16 && !this.flags.rel) { this.flags.rel = 1; const l = this.say('relax', LINES.relax); if (l) return l; } if ((this.jokes || 0) * 5 <= this.n) { const l = (this.cool.joke || 0) > this.t ? null : this.talk('joke', LINES.joke); if (l) { this.jokes = (this.jokes || 0) + 1; return l; } } return (this.cool.chat || 0) > this.t ? null : this.talk('chat', LINES.chat);
+    if (this.quiet < 17 || this.calm < 14 && !cruise) return null; if (q.relaxed && this.calm > 16 && !this.flags.rel) { this.flags.rel = 1; const l = this.say('relax', LINES.relax); if (l) return l; } if ((this.jokes || 0) * 5 <= this.n) { const l = (this.cool.joke || 0) > this.t ? null : this.talk('joke', this.pool('joke')); if (l) { this.jokes = (this.jokes || 0) + 1; return l; } } return (this.cool.chat || 0) > this.t ? null : this.talk('chat', this.pool('chat'));
   }
 }
