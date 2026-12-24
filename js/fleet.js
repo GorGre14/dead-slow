@@ -6,7 +6,7 @@ import { PIERS, JETTIES, shore } from './geo.js';
 const SIZE = { 'Pomol A': [9, 14], 'Pomol B': [8, 11.5], 'Pomol C': [9, 13], 'Pomol D': [7, 10], 'Pier E': [7, 10], 'Pomol F': [8, 12], 'Pomol G': [9, 13], 'Pomol H': [9, 14], 'Pomol I': [9, 13], 'Pomol J': [9, 13], 'Pomol K': [8, 12], 'Pomol L': [8, 12], 'Pomol M': [7, 10], 'Pomol N': [7, 10], 'Pomol O': [7, 10], A: [5, 7.5], B: [5, 7.5], C: [5, 7.5], D: [5, 7.5], E: [5, 7.5], F: [5, 7.5], G: [5, 7.5], 'Ribiški pomol': [6, 9.5] };
 const long = q => q.reduce((s, p, i) => i ? s + Math.hypot(p[0] - q[i - 1][0], p[1] - q[i - 1][1]) : 0, 0);
 // The smaller harbours, where the piers have no names on the map
-const LESSER = (x, z, L) => L < 19 ? null : x > 5700 && x < 6100 && z > -1760 && z < -1290 ? [6, 9.5] : x < -6440 && x > -6480 && z < 940 && z > 890 ? [5, 7.5] : x > -4700 && x < -3700 && z > 2350 && z < 3700 ? [8, 13] : x > -3830 && x < -3700 && z > 430 && z < 650 || x > 4270 && x < 4320 && z < -1340 ? [4.6, 6.5] : null;
+const LESSER = (x, z, L) => L < 19 || x > -4500 && x < -4355 && z > 2380 && z < 2625 ? null : /* the last are bathing piers in Portorož */ x > 5700 && x < 6100 && z > -1760 && z < -1290 ? [6, 9.5] : x < -6440 && x > -6480 && z < 940 && z > 890 ? [5, 7.5] : x > -4700 && x < -3700 && z > 2350 && z < 3700 ? [8, 13] : x > -3830 && x < -3700 && z > 430 && z < 650 || x > 4270 && x < 4320 && z < -1340 ? [4.6, 6.5] : null;
 // Quays where boats lie stern-to, land on the left of the line
 const ROWS = [
   { name: 'Piran quay', size: [8, 12], pts: [[-6354, 973], [-6362.9, 987], [-6399.9, 1033.1], [-6420, 1056.6]] },
