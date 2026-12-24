@@ -9,6 +9,10 @@
 //   pose = 'name'                    one of POSES, taken up smoothly; hurry = true walks faster
 //   gaze = [x, y, z] | null          what to look at;  talk(seconds) moves the mouth;  smile = 0 .. 1
 //   lean, pitch                      radians the body should turn about the boat's z (aft) and x (starboard) axes to stay upright
+//   beat                             beats of the music so far, for the dances;  twirl()  once round on the spot
+//   say, laugh                       seconds of talking and laughing left;  still = true keeps the hands quiet while talking
+//   free, spin                       off the deck (jumping, swimming): pos is then the hips, and spin tips the whole body over backwards
+//   gripTo = { L, R }                fingers around something held, or null for what the pose wants
 //   update(dt, t)                    once per frame, and after it
 //   reach('L' | 'R', Vector3, w)     puts a hand on a point in the boat's coordinates
 //   hand('L' | 'R', out?)            world position of the grip;  grip.L / grip.R: fingers, 0 open .. 1 fist
@@ -22,13 +26,14 @@
 // Legs are not posed by angles: a pose says where the feet stand and how high the hips are, and the leg is solved for the body's own size. So soles stay on the deck.
 import * as THREE from 'three';
 import { Builder, std, mats } from './kit.js';
+import { MOVES, POSED_MOVES } from './moves.js';
 
 const RIG = { // the stand-in, for 1.78 m
   hips: [null, 0, 0, 0], spine: ['hips', 0, 0.1, 0], chest: ['spine', 0, 0.2, 0], neck: ['chest', 0, 0.245, 0.002], head: ['neck', 0, 0.085, -0.012], jaw: ['head', 0, 0.05, -0.03],
   clL: ['chest', -0.03, 0.185, 0], shL: ['clL', -0.155, 0, 0], elL: ['shL', 0, -0.28, 0], haL: ['elL', 0, -0.255, 0], clR: ['chest', 0.03, 0.185, 0], shR: ['clR', 0.155, 0, 0], elR: ['shR', 0, -0.28, 0], haR: ['elR', 0, -0.255, 0],
   hpL: ['hips', -0.09, -0.02, 0], knL: ['hpL', 0, -0.43, 0], ftL: ['knL', 0, -0.385, 0], toL: ['ftL', 0, -0.045, -0.12], hpR: ['hips', 0.09, -0.02, 0], knR: ['hpR', 0, -0.43, 0], ftR: ['knR', 0, -0.385, 0], toR: ['ftR', 0, -0.045, -0.12],
 };
-const POSED = ['spine', 'chest', 'neck', 'head', 'shL', 'elL', 'haL', 'shR', 'elR', 'haR'];
+const LEGS = ['hpL', 'hpR', 'knL', 'knR'], POSED = ['spine', 'chest', 'neck', 'head', 'shL', 'elL', 'haL', 'shR', 'elR', 'haR'];
 
 // Poses. Angles for the upper body, and legs: [hip height, half stance, left foot forward, right foot forward, left foot pitch, right foot pitch, toes out].
 // Hip height is a fraction of standing, or metres above the seat for s (sits) and l (lies). Feet in metres for 1.78 m. Without legs, hp / kn / ft angles are used. g: grip
@@ -61,14 +66,17 @@ const P = {
   flat: { l: 1, y: 0.105, g: 0.12, hips: [-1.55, 0, 0], spine: [0.02, 0, 0], neck: [0.05, 0.5, 0], head: [0.05, 0.75, 0], shL: [1.62, -0.5, -1.57], shR: [1.62, 0.5, 1.57], elL: [2.15, 0, 0], elR: [2.15, 0, 0], haL: [0, -0.2, 0], haR: [0, 0.2, 0], hpL: [-0.02, 0, -0.09], hpR: [-0.02, 0, 0.09], knL: [-0.04, 0, 0], knR: [-0.04, 0, 0], ftL: [-1.1, 0.2, 0], ftR: [-1.1, -0.2, 0] },
   supine: { l: 1, y: 0.115, g: 0.12, hips: [1.55, 0, 0], neck: [-0.1, 0, 0], head: [-0.15, 0, 0], shL: [2.6, 0, -0.55], elL: [1.9, 0, 0], shR: [0.02, 0, 0.35], elR: [0.25, 0, 0], haR: [0, 1.2, 0], hpL: [0.98, 0, -0.06], hpR: [0.02, 0, 0.1], knL: [-1.72, 0, 0], knR: [-0.05, 0, 0], ftL: [-0.75, 0, 0], ftR: [-0.65, 0, 0] },
 };
+Object.assign(P, POSED_MOVES);
 export const POSES = Object.keys(P);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, S = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, wrap = a => { a %= 2 * Math.PI; return a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a; }, V3 = (x, y, z) => new THREE.Vector3(x, y, z), QN = () => new THREE.Quaternion();
+const TELL = new Set(['stand', 'hip', 'sit', 'lounge', 'rail', 'mast', 'drink', 'kneesUp', 'ready']); // poses with hands to spare
 const ZERO = [0, 0, 0], A1 = V3(), A2 = V3(), A3 = V3(), M1 = new THREE.Matrix4(), E1 = new THREE.Euler(), Q1 = QN(), Q2 = QN(), Q3 = QN(), QL = QN(), QH = QN(), XX = V3(1, 0, 0), YY = V3(0, 1, 0), ZZ = V3(0, 0, 1);
 
 export class Person {
   constructor(look, Body = null) {
     this.o = look; const b = this.body = Body ? new Body(look.id) : new Standin(look); this.j = b.j; this.dim = b.dim; this.grip = b.grip; this.K = b.dim.height / 1.78; this.g = new THREE.Group(); this.g.add(b.group); this.cur = {}; for (const n of POSED) this.cur[n] = [0, 0, 0];
     this.pose = 'stand'; this.pos = V3(); this.t = Math.random() * 9; this.path = []; this.face = this.wantFace = this.cyc = this.pace = this.duck = this.lean = this.pitch = this.yaw = this.nod = this.via = this.gait = this.say = this.smile = this.act = 0; this.gaze = null; this.hurry = false; this.work = 1; this.hipY = b.dim.hipY; this.hx = [0, 0, 0]; this.off = 0; this.ik = 1; this.feet = [0, 1].map(i => ({ x: (i ? 1 : -1) * 0.1, f: 0, p: 0, y: 0, o: 0.12 })); this.fk = [0, 1].map(() => [QN(), QN(), QN()]);
+    this.beat = this.laugh = this.spin = this.tw = 0; this.free = this.still = false; this.gripTo = { L: null, R: null }; this.mw = {}; this.mo = Object.fromEntries([...POSED, ...LEGS].map(n => [n, [0, 0, 0]])); this.mh = [0, 0, 0, 0, 0]; this.mf = [[0, 0, 0, 0], [0, 0, 0, 0]];
     this.wear(look);
   }
   // things to wear or hold hang on the joints, so they fit either body
@@ -77,7 +85,6 @@ export class Person {
       const B = new Builder(), r = o.shades === 'round', w = r ? 0.0225 : 0.0285, h = r ? 0.0225 : 0.019, pw = r ? 2 : 3, y0 = e[1] - 0.001, z0 = e[2] - 0.0235, q = (s, a, k, dz = 0) => { const c = Math.cos(a), n = Math.sin(a), m = Math.pow(Math.pow(Math.abs(c), pw) + Math.pow(Math.abs(n), pw), -1 / pw) * k, x = m * c * w; return [s * (ex + 0.0015 + x), y0 + m * n * h * (r ? 1 : n > 0 ? 0.92 : 1.08), z0 + dz + 3.2 * (x + 0.022) ** 2]; };
       for (const s of [-1, 1]) { const rows = [0.02, 0.55, 1].map(k => { const v = []; for (let i = 0; i <= 20; i++) v.push(q(s, i / 20 * Math.PI * 2, k, -0.0022 * (1 - k * k))); return v; }); B.sheet('gloss', o.lens || '#0c0d10', rows, [0, y0, 0.05]); const rim = []; for (let i = 0; i < 20; i++) rim.push(q(s, i / 20 * Math.PI * 2, 1.03)); B.tube('gloss', o.rim || '#131417', rim, r ? 0.0019 : 0.0026, 24, 5, true); const a = q(s, r ? 0.15 : 0.35, 1.04); B.tube('gloss', o.rim || '#131417', [a, [s * (ex + 0.0425), a[1], a[2] + 0.02], [s * (ex + 0.0455), a[1] - 0.002, z0 + 0.075], [s * (ex + 0.044), a[1] - 0.018, z0 + 0.112]], 0.0019, 10, 4); }
       B.tube('gloss', o.rim || '#131417', [q(-1, Math.PI, 1.02), [0, y0 + 0.006, z0 - 0.001], q(1, Math.PI, 1.02)], 0.0019, 8, 5); this.shades = B.mesh(); this.j.head.add(this.shades); }
-    if (o.glass) { const B = new Builder(); B.bar('gloss', '#c9502c', [0, 0, 0], [0, 0.07, 0], 0.026, 0.031, 14); B.bar('gloss', '#eef4f5', [0, 0.07, 0], [0, 0.112, 0], 0.031, 0.034, 14); this.glass = B.mesh(); this.glass.position.set(-0.035, -d.hand * 0.85, -0.06); this.glass.rotation.set(-1.75, 0, 0); this.glass.visible = false; this.j.haR.add(this.glass); }
   }
 
   place(sp) { this.spot = sp; this.path = []; this.leg = null; this.pos.set(sp[0], sp[1], sp[2]); this.face = this.wantFace = -sp[3]; if (sp[4]) this.pose = this.was = sp[4]; this.via = 0; this.snap = true; }
@@ -85,6 +92,17 @@ export class Person {
   walk(pts, sp) { this.path = [...pts, sp]; this.spot = sp; this.leg = null; }
   get moving() { return this.path.length > 0; }
   talk(s = 1.5) { this.say = s; }
+  twirl() { if (!this.tw) this.tw = 1e-3; }
+  // the hips leave the deck and become the point that is steered, or the feet come back onto it
+  loose(v) { if (v === this.free) return; this.free = v; if (v) { this.path = []; this.spot = null; this.pos.y += this.hipY; this.hipY = 0; this.off = 0; this.via = 0; } else { this.hipY = this.dim.hipY * 0.8; this.pos.y -= this.hipY; this.spin = 0; this.up = 1; } }
+
+  // dances, laughter and swimming strokes, faded in and out, summed into mo (joints), mh (hips) and mf (feet)
+  motion(dt, name, q, snap) {
+    const { mw, mo, mh, mf } = this; for (const n in mo) mo[n].fill(0); mh.fill(0); mf[0].fill(0); mf[1].fill(0); this.laugh = Math.max(0, this.laugh - dt); const on = { [name]: 1, laugh: this.laugh > 0, tell: this.say > 0 && !this.still && TELL.has(name), sway: this.nods && TELL.has(name) }; for (const k in on) if (on[k] && MOVES[k]) mw[k] ??= 0;
+    for (const k in mw) { const w = mw[k] = mw[k] + ((on[k] ? 1 : 0) - mw[k]) * (snap ? 1 : 1 - Math.exp(-dt * (this.free ? 9 : 5))); if (w < 0.005 && !on[k]) { delete mw[k]; continue; }
+      MOVES[k](this.beat, (n, x, y = 0, z = 0) => { const a = mo[n]; a[0] += x * w; a[1] += y * w; a[2] += z * w; }, (...v) => { for (let i = 0; i < 5; i++) mh[i] += v[i] * w; }, (i, ...v) => { for (let c = 0; c < 4; c++) mf[i][c] += v[c] * w; }, q); }
+    if (this.tw) { this.tw = Math.min(1, this.tw + dt / 1.5); if (this.tw >= 1) this.tw = 0; }
+  }
 
   // Two-bone reach. w blends with the pose; pole: where the elbow should point, in the chest's axes
   reach(side, target, w = 1, pole = null) {
@@ -96,41 +114,42 @@ export class Person {
 
   update(dt, t) {
     this.t += dt; const j = this.j, D = this.dim, K = this.K, want = this.path.length ? 'stand' : P[this.pose] ? this.pose : 'stand', q = this.t, snap = this.snap; this.snap = false;
-    if (this.was !== want) { const a = P[this.was] || P.stand, b = P[want]; if (!snap && ((a.l || 0) !== (b.l || 0) || (a.s && !b.s))) this.via = b.l || a.l ? 0.8 : 0.35; this.was = want; } if (this.via > 0) this.via -= dt; // lying down and getting up go through a crouch
+    if (this.was !== want) { const a = P[this.was] || P.stand, b = P[want]; if (!snap && !this.free && ((a.l || 0) !== (b.l || 0) || (a.s && !b.s))) this.via = b.l || a.l ? 0.8 : 0.35; this.was = want; } if (this.via > 0) this.via -= dt; // lying down and getting up go through a crouch
     // walking: speed eases in and out, the feet turn over with the distance covered
     const T = this.path[0]; let step = 0; if (T && this.via <= 0) {
       const dx = T[0] - this.pos.x, dz = T[2] - this.pos.z, d = Math.hypot(dx, dz), top = (this.hurry ? 1.75 : 1.05) * (1 - 0.35 * this.duck), v = this.path.length === 1 ? Math.min(top, 0.3 + d * 2.2) : top; this.pace += (v - this.pace) * Math.min(1, dt * 5); if (d > 0.05) this.wantFace = Math.atan2(-dx, -dz); step = Math.min(d, this.pace * dt * (Math.abs(wrap(this.wantFace - this.face)) > 1.1 ? 0.25 : 1)); if (!this.leg) this.leg = [Math.max(d, 1e-3), this.pos.y];
       if (d > 1e-4) { this.pos.x += dx / d * step; this.pos.z += dz / d * step; } const u = 1 - (d - step) / Math.max(this.leg[0], d, 1e-3); this.pos.y = this.leg[1] + (T[1] - this.leg[1]) * S(0.15, 0.85, u); if (d - step < 0.02) { this.pos.set(T[0], T[1], T[2]); this.path.shift(); this.leg = null; }
     } else { this.pace *= Math.max(0, 1 - dt * 6); if (!T && this.spot) this.wantFace = -this.spot[3]; }
     const stride = (0.75 + 0.5 * Math.min(this.pace, 1.6)) * K * (1 - 0.25 * this.duck); this.cyc = (this.cyc + step / stride) % 1; this.duck += ((T && T[3] === true ? 1 : 0) - this.duck) * Math.min(1, dt * 5); this.gait += ((T && this.via <= 0 ? clamp(this.pace / 0.6, 0, 1) : 0) - this.gait) * Math.min(1, dt * 9); this.face += wrap(this.wantFace - this.face) * (snap ? 1 : Math.min(1, dt * (T ? 9 : 5)));
-    const name = this.via > 0 ? 'crouch' : want, B = P[name], low = !!(B.s || B.l), W = this.gait, k = this.duck, r = snap ? 1 : 1 - Math.exp(-dt * (low || this.via > 0 ? 5.5 : 8.5)), drop = B.s && this.spot ? this.spot[5] ?? (B.legs && !T ? 0 : null) : 0;
+    const name = this.via > 0 ? 'crouch' : want, B = P[name], low = !!(B.s || B.l), W = this.gait, k = this.duck, r = snap ? 1 : 1 - Math.exp(-dt * (this.free ? 10 : low || this.via > 0 ? 5.5 : 8.5)), flat = B.l && !B.up, drop = B.s && this.spot ? this.spot[5] ?? (B.legs && !T ? 0 : null) : 0;
     // the eyes: neck first, then the chest, then the waist
-    let yaw = 0, nod = 0; if (this.gaze) { const dx = this.gaze[0] - this.pos.x, dy = this.gaze[1] - this.pos.y - this.hipY - D.eye[1], dz = this.gaze[2] - this.pos.z; yaw = wrap(Math.atan2(-dx, -dz) - this.face); if (Math.abs(yaw) > 2.5) yaw = this.yaw < 0 ? -2.2 : 2.2; yaw = B.l ? 0 : clamp(yaw, -2, 2); nod = B.l ? 0 : clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.35); } else if (!T && name !== 'flat') yaw = Math.sin(q * 0.37 + K * 90) * 0.35 + Math.sin(q * 0.13 + K * 40) * 0.3; const lr = snap ? 1 : 1 - Math.exp(-dt * 3.4); this.yaw += (yaw - this.yaw) * lr; this.nod += (nod - this.nod) * lr; const rest = lim => Math.sign(this.yaw) * Math.max(0, Math.abs(this.yaw) - lim);
+    let yaw = 0, nod = 0; if (this.gaze) { const dx = this.gaze[0] - this.pos.x, dy = this.gaze[1] - this.pos.y - this.hipY - D.eye[1], dz = this.gaze[2] - this.pos.z; yaw = wrap(Math.atan2(-dx, -dz) - this.face); if (Math.abs(yaw) > 2.5) yaw = this.yaw < 0 ? -2.2 : 2.2; yaw = flat ? 0 : clamp(yaw, -2, 2); nod = flat ? 0 : clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.35); } else if (!T && name !== 'flat' && !(this.free && flat)) yaw = Math.sin(q * 0.37 + K * 90) * 0.35 + Math.sin(q * 0.13 + K * 40) * 0.3; const lr = snap ? 1 : 1 - Math.exp(-dt * 3.4); this.yaw += (yaw - this.yaw) * lr; this.nod += (nod - this.nod) * lr; const rest = lim => Math.sign(this.yaw) * Math.max(0, Math.abs(this.yaw) - lim);
     // staying upright on a heeled deck, split into the person's own axes
     const c0 = Math.cos(this.face), s0 = Math.sin(this.face), Lz = this.lean * c0 + this.pitch * s0, Lx = -this.lean * s0 + this.pitch * c0; this.act += ((name === 'haul' || name === 'halyard' || name === 'cheer' || name === 'flex' ? 1 : 0) - this.act) * Math.min(1, dt * 6);
+    this.motion(dt, T || this.via > 0 ? '' : name, q, snap); const MO = this.mo, MH = this.mh;
     // upper body: the pose, eased, with walking, hauling and looking laid over it
-    for (const n of POSED) { const b = B[n] || ZERO, c = this.cur[n]; c[0] += (b[0] - c[0]) * r; c[1] += (b[1] - c[1]) * r; c[2] += (b[2] - c[2]) * r; let [x, y, z] = c; const left = n[2] === 'L', cy = Math.cos((this.cyc + (left ? 0 : 0.5)) * 2 * Math.PI), limb = n.slice(0, 2), A = this.act;
+    for (const n of POSED) { const b = B[n] || ZERO, c = this.cur[n]; c[0] += (b[0] - c[0]) * r; c[1] += (b[1] - c[1]) * r; c[2] += (b[2] - c[2]) * r; let [x, y, z] = c; const mo = MO[n]; x += mo[0]; y += mo[1]; z += mo[2]; const left = n[2] === 'L', cy = Math.cos((this.cyc + (left ? 0 : 0.5)) * 2 * Math.PI), limb = n.slice(0, 2), A = this.act;
       if (W > 0.01) { if (limb === 'sh') x += (-0.42 * cy + k * 0.35) * W; else if (limb === 'el') x += (0.12 + 0.16 * Math.max(0, -cy) + k * 0.4) * W; else if (n === 'spine') { x -= (0.05 + k * 0.6) * W; y += 0.07 * W * Math.cos(this.cyc * 2 * Math.PI); } else if (n === 'chest') { y -= 0.13 * W * Math.cos(this.cyc * 2 * Math.PI); x -= k * 0.4 * W; } else if (n === 'neck') x += k * 0.4 * W; else if (n === 'head') x += k * 0.4 * W; }
       if (A > 0.01) { if (name === 'haul' || name === 'halyard') { const w = Math.sin(q * (name === 'haul' ? 4.4 : 5.2)) * this.work * A, h = name === 'haul' ? 0.36 : 0.62; if (n === 'shL') x += w * h; else if (n === 'elL') x -= w * h * 0.9; else if (n === 'shR') x -= w * h; else if (n === 'elR') x += w * h * 0.9; else if (n === 'spine') { x += w * 0.05; y += w * 0.12; } } else if (name === 'flex' && limb === 'el') x += (0.15 - 0.15 * Math.cos(q * 3.2)) * A; else if (name === 'cheer' && limb === 'sh') z += (left ? -1 : 1) * Math.sin(q * 7) * 0.16 * A; }
       if (n === 'chest') x += Math.sin(q * 1.5 + K * 50) * 0.012;
       if (n === 'neck') y += clamp(this.yaw, -1.1, 1.1) * 0.45; else if (n === 'head') { y += clamp(this.yaw, -1.1, 1.1) * 0.55; x += this.nod * 0.8; } else if (n === 'chest') y += clamp(rest(0.7), -0.6, 0.6) * 0.6; else if (n === 'spine' && !B.l) y += clamp(rest(1.1), -0.6, 0.6) * 0.6;
       if (n === 'spine' && low && !B.l) { x += Lx; z += Lz; } j[n].rotation.set(x, y, z); }
     // hips: over the feet, or on the seat
-    const Lg = B.legs, h0 = low ? (Lg ? Lg[0] : B.y || 0.11) * K : D.hipY * (Lg[0] * (1 - W) + W * (0.952 - 0.2 * k + 0.012 * Math.cos(this.cyc * 4 * Math.PI))), hb = B.hips || ZERO, st = low ? 0 : 1; this.hipY += (h0 - this.hipY) * (W > 0.5 ? Math.min(1, dt * 14) : r); this.up = (this.up ?? 1) + (st - (this.up ?? 1)) * r; this.off += (((B.z || 0) * K * (1 - W)) - this.off) * r; for (let i = 0; i < 3; i++) this.hx[i] += (hb[i] - this.hx[i]) * r;
-    QL.setFromEuler(E1.set(Lx * this.up, 0, Lz * this.up)); QH.setFromEuler(E1.set(this.hx[0], this.hx[1] + 0.06 * W * Math.cos(this.cyc * 2 * Math.PI), this.hx[2] + 0.03 * W * Math.sin(this.cyc * 2 * Math.PI))).premultiply(QL); j.hips.quaternion.copy(QH); const hop = name === 'cheer' ? 0.05 * this.act * Math.max(0, Math.sin(q * 7 - 0.6)) : 0, HP = V3(0, this.hipY + hop, this.off).applyQuaternion(QL);
+    const Lg = B.legs, h0 = low ? (Lg ? Lg[0] : B.y ?? 0.11) * K : D.hipY * (Lg[0] * (1 - W) + W * (0.952 - 0.2 * k + 0.012 * Math.cos(this.cyc * 4 * Math.PI))), hb = B.hips || ZERO, st = low ? 0 : 1; this.hipY += (h0 - this.hipY) * (W > 0.5 ? Math.min(1, dt * 14) : r); this.up = (this.up ?? 1) + (st - (this.up ?? 1)) * r; this.off += (((B.z || 0) * K * (1 - W)) - this.off) * r; for (let i = 0; i < 3; i++) this.hx[i] += (hb[i] - this.hx[i]) * r;
+    QL.setFromEuler(E1.set(Lx * this.up + this.spin, 0, Lz * this.up)); QH.setFromEuler(E1.set(this.hx[0] + MH[2], this.hx[1] + MH[3] + 0.06 * W * Math.cos(this.cyc * 2 * Math.PI), this.hx[2] + MH[4] + 0.03 * W * Math.sin(this.cyc * 2 * Math.PI))).premultiply(QL); j.hips.quaternion.copy(QH); const hop = name === 'cheer' ? 0.05 * this.act * Math.max(0, Math.sin(q * 7 - 0.6)) : 0, HP = V3(MH[0] * K, this.hipY + hop + MH[1] * K, this.off).applyQuaternion(QL);
     // legs
     this.ik += ((Lg && drop !== null ? 1 : 0) - this.ik) * r; QH.invert();
     for (let i = 0; i < 2; i++) {
-      const s = i ? 'R' : 'L', e = i ? 1 : -1, F = this.feet[i], L = Lg || P.stand.legs; let x = e * L[1] * K, f = L[2 + i] * K, p = L[4 + i] || 0, y = -(drop || 0), o = L[6] ?? 0.14; F.x += (x - F.x) * r; F.f += (f - F.f) * r; F.p += (p - F.p) * r; F.y += (y - F.y) * r; F.o += (o - F.o) * r; x = F.x; f = F.f; p = F.p; y = F.y + hop * 0.8;
+      const s = i ? 'R' : 'L', e = i ? 1 : -1, F = this.feet[i], L = Lg || P.stand.legs; let x = e * L[1] * K, f = L[2 + i] * K, p = L[4 + i] || 0, y = -(drop || 0), o = L[6] ?? 0.14; F.x += (x - F.x) * r; F.f += (f - F.f) * r; F.p += (p - F.p) * r; F.y += (y - F.y) * r; F.o += (o - F.o) * r; x = F.x; f = F.f; p = F.p; y = F.y + hop * 0.8; const mf = this.mf[i]; x += mf[0] * K; f += mf[1] * K; y += mf[2] * K; p += mf[3];
       if (W > 0.01) { const c = (this.cyc + (i ? 0.5 : 0)) % 1, H = 0.29 * stride; let gf, gy = 0, gp; if (c < 0.58) { gf = H * (1 - 2 * c / 0.58); gp = 0.22 * S(0.09, 0, c) - 0.62 * S(0.4, 0.58, c); } else { const u = (c - 0.58) / 0.42; gf = -H + 2 * H * S(0, 1, u); gy = 0.055 * Math.sin(Math.PI * Math.pow(u, 0.8)); gp = -0.62 * (1 - S(0, 0.7, u)) + 0.22 * S(0.6, 1, u); } x += (e * 0.075 * K - x) * W; f += (gf - f) * W; y += (gy - y) * W; p += (gp - p) * W; }
       const sp = Math.sin(p), cp = Math.cos(p), ay = y + D.foot * cp + (p < 0 ? 0.13 * K * -sp : 0.05 * K * sp), v = A1.set(x, ay, -f).sub(HP).applyQuaternion(QH); v.x -= e * Math.abs(D.hip[0]); v.y -= D.hip[1]; v.z -= D.hip[2];
       const Th = D.thigh, Sh = D.shin, x0 = Math.atan2(-v.z, -v.y), z0 = Math.atan2(v.x, Math.hypot(v.y, v.z)), d = clamp(v.length(), Math.abs(Th - Sh) + 0.2, Th + Sh - 0.002), al = Math.acos(clamp((Th * Th + d * d - Sh * Sh) / (2 * Th * d), -1, 1)), be = Math.PI - Math.acos(clamp((Th * Th + Sh * Sh - d * d) / (2 * Th * Sh), -1, 1)), out = -e * F.o * (low ? 0.6 : 1);
       Q1.setFromAxisAngle(XX, x0).multiply(Q2.setFromAxisAngle(ZZ, z0)).multiply(Q2.setFromAxisAngle(YY, out)).multiply(Q2.setFromAxisAngle(XX, al)); Q3.setFromAxisAngle(XX, -be);
-      const [a, b, c] = this.fk[i], g = n => B[n + s] || ZERO; a.slerp(Q2.setFromEuler(E1.set(...g('hp'))), r); b.slerp(Q2.setFromEuler(E1.set(...(name === 'prone' && i ? [g('kn')[0] + 0.14 * Math.sin(q * 0.9), 0, 0] : g('kn')))), r); c.slerp(Q2.setFromEuler(E1.set(...g('ft'))), r);
+      const [a, b, c] = this.fk[i], g = n => { const v = B[n + s] || ZERO, m = MO[n + s]; return m && (m[0] || m[1] || m[2]) ? [v[0] + m[0], v[1] + m[1], v[2] + m[2]] : v; }; a.slerp(Q2.setFromEuler(E1.set(...g('hp'))), r); b.slerp(Q2.setFromEuler(E1.set(...(name === 'prone' && i ? [g('kn')[0] + 0.14 * Math.sin(q * 0.9), 0, 0] : g('kn')))), r); c.slerp(Q2.setFromEuler(E1.set(...g('ft'))), r);
       const w = this.ik, hp = j['hp' + s].quaternion.copy(a).slerp(Q1, w), kn = j['kn' + s].quaternion.copy(b).slerp(Q3, w); Q2.copy(QH).invert().multiply(hp).multiply(kn).invert().multiply(Q1.setFromAxisAngle(YY, out)).multiply(Q3.setFromAxisAngle(XX, p)); j['ft' + s].quaternion.copy(c).slerp(Q2, w); j['to' + s].rotation.x = w * clamp(-p, 0, 0.9);
     }
-    this.g.position.copy(HP).applyAxisAngle(YY, this.face).add(this.pos); this.g.rotation.set(0, this.face, 0);
-    for (const s of 'LR') this.grip[s] += ((typeof this.hold === 'number' ? this.hold : B.g ?? 0.15) - this.grip[s]) * r; if (this.glass) this.glass.visible = name === 'drink' && !T; const m = this.body.face; if (m) { this.say = Math.max(0, this.say - dt); m.open = this.say > 0 ? 0.25 + 0.3 * Math.sin(q * 17) * Math.sin(q * 7.3) : m.open * 0.8; m.smile += (Math.max(this.smile, name === 'cheer' || name === 'flex' ? 0.9 : low ? 0.35 : 0.1) - m.smile) * Math.min(1, dt * 4); } const hw = name === 'hip' && W < 0.3 ? 1 : 0; this.onHip = (this.onHip || 0) + (hw - (this.onHip || 0)) * r; if (this.onHip > 0.02 && this.g.parent) { this.g.updateWorldMatrix(true, true); this.reach('R', this.g.parent.worldToLocal(j.hips.localToWorld(V3(D.hip[0] + 0.075, 0.115, 0.01))), this.onHip, [0.9, -0.15, 0.55]); j.haR.rotation.set(-0.5 * this.onHip, 0.5 * this.onHip, 0); } this.body.settle(dt);
+    const turn = this.face + 2 * Math.PI * S(0, 1, this.tw); this.g.position.copy(HP).applyAxisAngle(YY, turn).add(this.pos); this.g.rotation.set(0, turn, 0);
+    for (const s of 'LR') this.grip[s] += ((this.gripTo[s] ?? B.g ?? 0.15) - this.grip[s]) * r; const m = this.body.face; if (m) { this.say = Math.max(0, this.say - dt); m.open = this.laugh > 0 ? 0.45 + 0.25 * Math.sin(q * 11) : this.say > 0 ? 0.25 + 0.3 * Math.sin(q * 17) * Math.sin(q * 7.3) : m.open * 0.8; m.smile += (Math.max(this.smile, this.laugh > 0 ? 1 : 0, name === 'cheer' || name === 'flex' ? 0.9 : low ? 0.35 : 0.1) - m.smile) * Math.min(1, dt * 4); } const hw = name === 'hip' && W < 0.3 ? 1 : 0; this.onHip = (this.onHip || 0) + (hw - (this.onHip || 0)) * r; if (this.onHip > 0.02 && this.g.parent) { this.g.updateWorldMatrix(true, true); this.reach('R', this.g.parent.worldToLocal(j.hips.localToWorld(V3(D.hip[0] + 0.075, 0.115, 0.01))), this.onHip, [0.9, -0.15, 0.55]); j.haR.rotation.set(-0.5 * this.onHip, 0.5 * this.onHip, 0); } this.body.settle(dt);
   }
   dispose() { this.body.dispose?.(); if (this.shades) this.shades.traverse(o => o.geometry?.dispose()); this.g.removeFromParent(); }
 }
@@ -191,7 +210,7 @@ class Standin {
 // All invented, all adults, in ordinary swimwear. id names the realistic body in js/bodies.js, the rest dresses the stand-in.
 export const CREW = {
   // Captain Tony: cropped dark hair, stubble, sunglasses, red shorts, and arms he is proud of
-  tony: { id: 'tony', name: 'Captain Tony', h: 1.84, skin: '#c98d69', hair: '#1c1512', hairY: 0.12, hairBack: -0.45, hairFront: 0.62, stubble: '#8a6450', eyes: '#5a6250', shorts: '#c4161c', band: '#f2f2f0', arm: 1.24, build: 1.04, sh: 1.08, shades: 'eyes', leg: 0.19, glass: true },
+  tony: { id: 'tony', name: 'Captain Tony', h: 1.84, skin: '#c98d69', hair: '#1c1512', hairY: 0.12, hairBack: -0.45, hairFront: 0.62, stubble: '#8a6450', eyes: '#5a6250', shorts: '#c4161c', band: '#f2f2f0', arm: 1.24, build: 1.04, sh: 1.08, shades: 'eyes', leg: 0.19 },
   iris: { id: 'iris', name: 'Iris', fem: true, h: 1.7, skin: '#d39c78', hair: '#231713', hairFront: 0.6, hairBack: -0.6, hairdo: 'bun', shades: 'eyes', lips: '#b04a44', swim: '#22406f', arm: 0.84, sh: 0.86, leg: 0.13 },
   vida: { id: 'vida', name: 'Vida', fem: true, h: 1.74, skin: '#c98f6a', hair: '#8a6540', hairFront: 0.6, hairBack: -0.6, hairdo: 'pony', lips: '#b2524c', eyes: '#3f5a6b', swim: '#e8604c', arm: 0.84, sh: 0.86, leg: 0.13 },
   // The lads: Nace, short fair hair and navy trunks; Bine, short dark hair, round amber sunglasses and royal blue trunks

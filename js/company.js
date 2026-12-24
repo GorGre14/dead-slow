@@ -5,6 +5,8 @@ import { Person, CREW } from './people.js';
 import { Human } from './human.js';
 import { skin } from './pi702.js';
 import { Builder, std, canvasTex } from './kit.js';
+import { Party } from './party.js';
+import { BANTER } from './banter.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), HALF = Math.PI / 2, sg = v => v < 0 ? -1 : 1;
 
@@ -21,7 +23,9 @@ class Deck {
     this.nb = N.map(() => []); for (const [a, b] of L) { const d = Math.hypot(N[a].x - N[b].x, N[a].y - N[b].y, (N[a].z - N[b].z) * 2) + (N[a].duck || N[b].duck ? 0.6 : 0); this.nb[a].push([b, d]); this.nb[b].push([a, d]); }
   }
   side(x) { const out = this.edge(x) - 0.16, inn = x > this.c0 && x < this.c1 ? this.CW + this.coam : this.cw(x) * 0.96; return inn > 0.05 ? Math.min(out, Math.max((inn + out) / 2, inn + 0.1)) : out * 0.62; }
-  surf(x, y) { const a = Math.abs(y); return x > this.c0 && x < this.c1 && a < this.CW ? this.sole : a < this.cw(x) * 0.86 ? this.top(x) : this.dk(x); }
+  surf(x, y) { const a = Math.abs(y); return x > this.c0 && x < this.c1 && a < this.CW ? this.sole : a < this.cw(x) * 0.86 ? this.roof(x, a) : this.dk(x); }
+  // Blue Balls has a rounded coachroof, lower towards the sides
+  roof(x, a) { if (this.model.q) return this.top(x); const d = this.model.deckY(x), c = Math.pow(a / this.cw(x), 1 / 0.62); return d - 0.004 + (this.model.cabTop(x) - d - 0.02) * Math.pow(1 - c * c, 0.3); }
   // a spot in three.js terms: [x, height, z, facing, pose, drop]
   at(x, y, face, pose, drop = 0, up = null) { return [y, up ?? this.surf(x, y), -x, face, pose, drop]; }
   route(from, to) { // both as [x, height, z]; returns points on the way
@@ -43,6 +47,7 @@ function towel(deck, sp, k) { // follows the deck under it
 function bag() { const B = new Builder(); B.box('matte', '#20639b', 0, 0.13, 0, 0.36, 0.26, 0.24); B.box('matte', '#f2f3f1', 0, 0.275, 0, 0.375, 0.035, 0.255); B.tube('matte', '#f2f3f1', [[-0.16, 0.24, 0], [-0.12, 0.4, 0], [0.12, 0.4, 0], [0.16, 0.24, 0]], 0.011, 14, 6); return B.mesh(); }
 function cup(c) { const B = new Builder(); B.bar('gloss', c, [0, 0, 0], [0, 0.1, 0], 0.029, 0.036, 14); return B.mesh(); }
 
+const SEATED = new Set(['sit', 'kneesUp', 'rail', 'supine', 'flat', 'prone', 'hike', 'lounge', 'drink', 'sheet', 'sitDance', 'sitClap', 'crouch', 'fend']);
 const MATES = ['iris', 'vida', 'fair', 'dark'];
 export class Company {
   constructor(round, model) {
@@ -50,6 +55,7 @@ export class Company {
     for (const id of ['tony', ...MATES]) { const p = this.people[id] = new Person(CREW[id], Human); model.body.add(p.g); }
     this.quay = this.berthSide(); const sail = !!(round.sc.sail || round.sc.far || round.goal.g.type === 'anchor'), bg = bag(); bg.position.set(-(D.CW - 0.22) * 0.9, D.model.q ? D.sole : D.bench + 0.01, -(D.c1 - 0.3)); bg.visible = sail; this.extra.add(bg); const cx = D.r0 + 0.32; [['#c9502c', 0.18], ['#2f7f86', 0.3]].forEach(([c, y]) => { const u = cup(c); u.position.set(y, D.top(cx) + (model.q ? 0 : 0.03), -cx); u.visible = sail && !model.q; this.extra.add(u); });
     this.sun = [this.D.at(D.r1 + (H - D.r1) * 0.42, 0.33, 0.06, 'supine'), this.D.at(D.r1 + (H - D.r1) * 0.42, -0.36, Math.PI - 0.1, 'flat')]; if (H > 5) { for (const s of this.sun) { s[2] = -(D.r1 + 0.95); s[0] *= 1.35; } } this.sun.forEach(s => { s[1] = this.surfAround(s) + 0.015; }); this.towels = this.sun.map((s, i) => { const t = towel(D, s, i + (b.loa > 10 ? 1 : 0)); this.extra.add(t); return t; });
+    this.duck = 0; this.party = new Party(this, round, model); this.party.lines = BANTER; this.sea = this.party.group; // sea: those who are off the boat, and everything in the air
     this.plan(0); for (const id in this.people) this.people[id].snap = true; this.apply(true); for (const id in this.people) this.people[id].update(1 / 30, 0); this.warm = false;
   }
   surfAround(s) { let y = 0; for (const d of [-0.6, 0, 0.6]) y = Math.max(y, this.D.surf(-s[2] + d, s[0])); return y; }
@@ -69,31 +75,34 @@ export class Company {
   // Decide what everybody does. want[id] = { k: key, sp, pose, gaze, hurry }
   plan(dt) {
     const R = this.R, sim = R.sim, s = sim.s, c = sim.ctl, D = this.D, H = D.H, W = this.want = {}, crew = R.crew, up = Math.max(s.main, s.jib), sailing = up > 0.5 && s.gear === 0, roll = s.roll, a = sim.anchor;
-    const put = (id, k, sp, o = {}) => { if (!W[id]) W[id] = { k, sp, pose: sp[4], ...o }; return W[id]; }, free = list => list.find(id => !W[id]), local = (x, z) => { const p = sim.toBody(x, z); return [p[1], 0.6, -p[0]]; };
+    const put = (id, k, sp, o = {}) => { if (!W[id] && !this.party.away(id)) W[id] = { k, sp, pose: sp[4], ...o }; return W[id]; }, free = list => list.find(id => !W[id] && !this.party.away(id)) ?? MATES.find(id => !W[id] && !this.party.away(id)), local = (x, z) => { const p = sim.toBody(x, z); return [p[1], 0.6, -p[0]]; };
     // Tony: on the windward side under sail, otherwise where he sees the quay
     const wind = Math.abs(roll) > 0.06 ? -sg(roll) : sg(s.awa || 1), wantSide = sailing ? wind : this.quay > 0 ? -1 : 1; if (wantSide !== this.helmSide) { this.helmT += dt; if (this.helmT > (sailing ? 1.6 : 4) || this.warm) { this.helmSide = wantSide; this.helmT = 0; } } else this.helmT = 0;
     const hs = this.m.spot[this.helmSide > 0 ? 'helmS' : 'helmP'], stand = this.m.stand, hk = stand && this.m.wheels.length < 2 ? 'helm' : 'helm' + this.helmSide, h = this.hspots ||= {}, hsp = h[hk] ||= stand ? [...hs.slice(0, 4), 'wheel', 0] : [hs[0], hs[1], hs[2], hs[3], this.helmSide > 0 ? 'tillerL' : 'tillerR', hs[1] - D.bench]; const tgt = R.goal.target || (R.goal.g.x != null ? R.goal.g : null);
     put('tony', hk, hsp, { gaze: s.gear < 0 || s.u < -0.35 ? [this.helmSide * 0.6, 1.2, 12] : sailing && Math.sin(this.t * 0.35) > 0.55 ? [this.helmSide * -0.4, 7, -3] : tgt && !sailing && Math.hypot(tgt.x - s.x, tgt.z - s.z) < 60 ? local(tgt.x, tgt.z) : [0, 1.8, -14] });
     // a hard knock: hold on
-    if (this.shock > 0) for (const id of MATES) { const p = this.people[id]; if (!p.moving && !['sit', 'kneesUp', 'rail', 'supine', 'flat', 'prone', 'hike', 'lounge', 'drink', 'sheet'].includes(p.pose)) W[id] = { k: this.key[id], sp: p.spot, pose: 'brace', keep: true }; }
+    if (this.shock > 0) for (const id of MATES) { const p = this.people[id]; if (!p.moving && !this.party.away(id) && !['sit', 'kneesUp', 'rail', 'supine', 'flat', 'prone', 'hike', 'lounge', 'drink', 'sheet'].includes(p.pose)) W[id] = { k: this.key[id], sp: p.spot, pose: 'brace', keep: true }; }
     // the line being passed
-    const j = crew.job; this.job = null; if (j) { let id = this.who(j.id); if (W[id] && W[id].pose === 'brace') delete W[id]; this.job = id; const sp = this.spotFor('line' + j.id, () => this.byCleat(j.c.bp, 'throwA')); put(id, 'line' + j.id, sp, { pose: j.d.rule === 'buoy' || j.d.rule === 'lazy' ? (j.t < j.T * 0.4 ? 'point' : 'crouch') : j.t < j.T * 0.42 ? 'throwA' : 'throwB', gaze: local(j.c.cleat.x, j.c.cleat.z), hurry: true }); }
+    const j = crew.job; this.job = null; if (j) { let id = this.who(j.id); if (W[id] && W[id].pose === 'brace') delete W[id]; if (this.party.away(id)) id = free(['dark', 'fair', 'vida', 'iris']) || 'tony'; if (id === 'tony') delete W.tony; this.job = id; const sp = this.spotFor('line' + j.id, () => this.byCleat(j.c.bp, 'throwA')); put(id, 'line' + j.id, sp, { pose: j.d.rule === 'buoy' || j.d.rule === 'lazy' ? (j.t < j.T * 0.4 ? 'point' : 'crouch') : j.t < j.T * 0.42 ? 'throwA' : 'throwB', gaze: local(j.c.cleat.x, j.c.cleat.z), hurry: true }); }
     // lines being hauled or eased
-    for (const l of sim.lines) if (l.haul) { let id = this.who(l.id); if (W[id]) id = free(['dark', 'fair', 'vida', 'iris']); if (id) put(id, 'line' + l.id, this.spotFor('line' + l.id, () => this.byCleat(l.bp, 'haul')), { pose: 'haul', gaze: local(l.shore[0], l.shore[1]), hurry: true }); }
+    for (const l of sim.lines) if (l.haul) { let id = this.who(l.id); if (W[id] || this.party.away(id)) id = free(['dark', 'fair', 'vida', 'iris']); if (id) put(id, 'line' + l.id, this.spotFor('line' + l.id, () => this.byCleat(l.bp, 'haul')), { pose: 'haul', gaze: local(l.shore[0], l.shore[1]), hurry: true }); }
     // anchor: one at the bow, looking down the chain
     if (a && (a.mode === 'free' || a.haul)) { const id = free(['dark', 'fair']); if (id) put(id, 'anchor', this.spotFor('anchor', () => D.at(H * 0.8, 0.08, 0, 'crouch')), { pose: a.haul ? 'haul' : 'crouch', gaze: [0, -1, -H - 3], hurry: true }); }
     // a fender under load: hands there
-    if (this.fend) { const f = this.fend, id = f.id && !W[f.id] ? f.id : MATES.filter(q => !W[q]).sort((p, q) => this.far(p, f) - this.far(q, f))[0]; if (id) { f.id = id; put(id, 'fend' + f.k, f.sp, { pose: 'fend', gaze: [f.sp[0] * 2.2, 0.2, f.sp[2]], hurry: true }); } }
+    if (this.fend) { const f = this.fend, id = f.id && !W[f.id] && !this.party.away(f.id) ? f.id : MATES.filter(q => !W[q] && !this.party.away(q)).sort((p, q) => this.far(p, f) - this.far(q, f))[0]; if (id) { f.id = id; put(id, 'fend' + f.k, f.sp, { pose: 'fend', gaze: [f.sp[0] * 2.2, 0.2, f.sp[2]], hurry: true }); } }
     // sails going up or down
     if (this.sailT.main > 0) { const id = free(['dark', 'fair']); if (id) put(id, 'mast', this.spotFor('mast', () => this.mastSpot()), { pose: 'halyard', gaze: [0, 8, -R.b.mastX], hurry: true }); }
     if (this.sailT.jib > 0) { const id = free(['fair', 'iris']); if (id) put(id, 'jib', this.spotFor('jib', () => D.at(H * 0.6, -0.3, 0.3, 'haul')), { pose: 'haul', gaze: [0, 5, -H * 0.8], hurry: true }); }
     if (sailing && this.trimT > 0) { const id = free(['vida', 'fair']), side = -wind; if (id) put(id, 'winch' + side, this.spotFor('winch' + side, () => this.bench(side, 0.8, 'sheet')), { gaze: [side * 1.2, 5, -H * 0.4] }); }
     // hiking out, or a quiet hour, or stations for coming alongside
     const heel = Math.abs(roll); if (sailing && heel > 0.2) { const n = [0.0, 0.28, 0.56, 0.84]; ['dark', 'fair', 'iris', 'vida'].forEach((id, i) => put(id, 'hike' + i + wind, this.spotFor('hike' + i + wind, () => this.rail(wind, n[i], 'hike')), { gaze: i % 2 ? [wind * -2, 6, -2] : [0, 1.5, -20] })); }
+    else if (this.party.dancing) this.party.places(put, wind);
     else if (this.relaxT > 0) this.relax(put, wind, sailing, a);
     else if (this.cruise > 9) { const w = this.quay; put('iris', 'cr-f', this.spotFor('cr-f', () => D.at(D.r1 + 0.5, 0.05, 0.1, 'kneesUp'))); put('dark', 'rail0.42' + w, this.spotFor('rail0.42' + w, () => this.rail(w, 0.42, 'rail'))); put('vida', 'bench' + w, this.spotFor('bench' + w, () => this.bench(w, 0.75, 'sit'))); put('fair', 'cr-m', this.spotFor('cr-m', () => { const mx = R.b.mastX; return D.at(mx - 0.42, -0.36, 0, 'stand', 0, D.top(mx - 0.42)); }), { pose: 'mast', gaze: [0, 1.6, -30] }); }
     else if (sailing) { const S = [['dark', 0.12, 'rail'], ['iris', 0.42, 'rail'], ['fair', 0.72, 'rail']]; S.forEach(([id, k, p]) => put(id, 'rail' + k + wind, this.spotFor('rail' + k + wind, () => this.rail(wind, k, p)))); put('vida', 'bench' + wind, this.spotFor('bench' + wind, () => this.bench(wind, 0.75, 'sit'))); }
     else this.stations(put, tgt, local);
+    // the boom comes across: everybody on their feet goes down
+    if (this.duck > 0) for (const id in W) if (id !== 'tony' && !this.people[id].moving && !SEATED.has(W[id].pose)) W[id].pose = 'duck';
   }
   far(id, f) { const p = this.people[id].pos; return Math.hypot(p.x - f.sp[0], p.z - f.sp[2]); }
   spotFor(k, make) { return (this.cache ||= {})[k] ||= make(); }
@@ -123,17 +132,24 @@ export class Company {
       if (now) { p.place([...w.sp.slice(0, 4), w.pose, w.sp[5] ?? (w.sp[5] === null ? null : 0)]); p.spot = w.sp; this.key[id] = w.k; } else if (this.key[id] !== w.k) { this.key[id] = w.k; const f = [p.pos.x, p.pos.y, p.pos.z]; p.walk(this.D.route(f, w.sp), w.sp); } p.pose = w.pose; }
   }
   update(dt, t, ev = []) {
-    if (!(dt > 0)) return; const R = this.R, sim = R.sim, s = sim.s, c = sim.ctl; this.t += dt;
-    for (const e of ev) { const k = e.t || e.type; if ((k === 'hull' || k === 'fender') && e.at) { const p = sim.toBody(e.at[0], e.at[1]), side = Math.abs(p[1]) > 0.35 ? sg(p[1]) : this.quay; if (k === 'hull' && e.v > 0.35) this.shock = 1.1; if (e.v > 0.1) { const D = this.D, x = clamp(p[0], -D.H * 0.8, D.H * 0.72); this.fend = { k: Math.round(x * 2) + 'x' + side, t: 2.6, sp: this.footing(D.at(x, side * Math.max(0.12, D.edge(x) - 0.3), side * HALF, 'fend')) }; } this.busy(); } else if (/letgo|fast|missed|anchor|aground|gear|part/.test(k)) this.busy(); if (k === 'fast' || k === 'step') this.cheer = 0; }
+    if (!(dt > 0)) return; const R = this.R, sim = R.sim, s = sim.s, c = sim.ctl; this.t += dt; this.duck = Math.max(0, this.duck - dt); this.party.events(ev);
+    for (const e of ev) { const k = e.t || e.type; if (k === 'gybe') { this.duck = 1.3; this.scan = 0; if (e.v > 0.35) this.party.say(BANTER.duck); } else if (k === 'tack') { this.duck = 1; this.scan = 0; } else if (k === 'slam' && e.v > 0.6 || k === 'knockdown') { this.shock = 1.4; this.scan = 0; } if ((k === 'hull' || k === 'fender') && e.at) { const p = sim.toBody(e.at[0], e.at[1]), side = Math.abs(p[1]) > 0.35 ? sg(p[1]) : this.quay; if (k === 'hull' && e.v > 0.35) this.shock = 1.1; if (e.v > 0.1) { const D = this.D, x = clamp(p[0], -D.H * 0.8, D.H * 0.72); this.fend = { k: Math.round(x * 2) + 'x' + side, t: 2.6, sp: this.footing(D.at(x, side * Math.max(0.12, D.edge(x) - 0.3), side * HALF, 'fend')) }; } this.busy(); } else if (/letgo|fast|missed|anchor|aground|gear|part|dragging|knockdown/.test(k)) this.busy(); if (k === 'fast' || k === 'step') this.cheer = 0; }
     this.shock = Math.max(0, this.shock - dt); if (this.fend && (this.fend.t -= dt) < 0) this.fend = null; for (const k of ['main', 'jib']) { const v = s[k], d = Math.abs(v - (this.last[k] ?? v)); this.last[k] = v; this.sailT[k] = d > 1e-5 && v > 0.01 && v < 0.99 ? 0.6 : (this.sailT[k] || 0) - dt; } { const d = Math.abs(c.sheet - (this.last.sheet ?? c.sheet)); this.last.sheet = c.sheet; this.trimT = d > 1e-3 ? 2.2 : this.trimT - dt; }
     // quiet: nothing hard near, no engine, nobody pulling on anything
     const calm = !sim.near.length && !R.crew.job && s.gear === 0 && Math.abs(c.lever) < 0.07 && (Math.max(s.main, s.jib) > 0.5 || sim.anchor && sim.anchor.set && sim.anchor.mode !== 'free' && !sim.anchor.haul || sim.lines.some(l => l.buoyRef)); this.quiet = calm ? this.quiet + dt : 0; this.cruise = !sim.near.length && !R.crew.job && !sim.lines.length && !(sim.anchor && !sim.anchor.set) && R.goal.g.type === 'course' && s.gear > 0 ? (this.cruise || 0) + dt : 0; if (!calm) this.relaxT = 0; else if (this.quiet > 11) { this.relaxT += dt; if (this.relaxT > 75) { this.relaxT = 0.01; this.turn++; } }
     this.scan -= dt; if (this.scan <= 0) { this.scan = 0.15; this.plan(0.15); this.apply(false); }
-    const rz = -this.m.body.rotation.z, rx = -this.m.body.rotation.x; for (const id in this.people) { const p = this.people[id]; p.lean = rz * 0.85; p.pitch = rx * 0.85; p.smile = R.done && (R.score().stars > 1) ? 0.8 : this.relaxT > 0 ? 0.5 : 0; p.update(dt, t); }
+    this.party.before(dt, t); const rz = -this.m.body.rotation.z, rx = -this.m.body.rotation.x; for (const id in this.people) { const p = this.people[id]; const sea = p.free; p.lean = sea ? 0 : rz * 0.85; p.pitch = sea ? 0 : rx * 0.85; p.smile = R.done && (R.score().stars > 1) ? 0.8 : this.relaxT > 0 || this.party.on || sea ? 0.55 : 0; p.update(dt, t); }
     const T = this.people.tony, seat = !T.moving && T.via <= 0; if (seat) this.m.steerHand(T, this.helmSide > 0 ? 'L' : 'R'); else this.m.restExt?.();
-    for (const id of MATES) { const p = this.people[id]; if (p.pose === 'mast' && !p.moving && p.spot) { const y = p.pos.y + 1.42 * p.K; p.reach(p.spot[0] > 0 ? 'L' : 'R', V(0, y, -R.b.mastX + 0.04), clamp((this.leanT = (this.leanT || 0) + dt) * 2, 0, 1)); } }
-    this.towels.forEach((q, i) => { q.visible = MATES.some(id => this.people[id].spot === this.sun[i] && Math.hypot(this.people[id].pos.x - this.sun[i][0], this.people[id].pos.z - this.sun[i][2]) < 0.9); });
+    for (const id of MATES) { const p = this.people[id]; if (p.pose === 'mast' && !p.moving && p.spot && !p.free) { const y = p.pos.y + 1.42 * p.K; p.reach(p.spot[0] > 0 ? 'L' : 'R', V(0, y, -R.b.mastX + 0.04), clamp((this.leanT = (this.leanT || 0) + dt) * 2, 0, 1)); } }
+    this.work(t); this.party.after(dt, t); this.towels.forEach((q, i) => { q.visible = MATES.some(id => this.people[id].spot === this.sun[i] && Math.hypot(this.people[id].pos.x - this.sun[i][0], this.people[id].pos.z - this.sun[i][2]) < 0.9); });
+  }
+  // hands on the gear: hand over hand down the halyard, round and round on the winch
+  work(t) {
+    const D = this.D, mx = this.R.b.mastX; for (const id of MATES) { const p = this.people[id]; if (p.moving || p.free || p.via > 0) { p.hw = 0; continue; } const up = p.pose === 'halyard', gr = p.pose === 'sheet' && !this.m.q; p.hw = Math.min(1, (p.hw || 0) + (up || gr ? 0.05 : -1)); if (p.hw <= 0) { p.hw = 0; continue; }
+      if (up) for (const [s, o] of [['L', 0], ['R', 0.5]]) { const c = (t * 0.95 + o) % 1, d = c < 0.62 ? c / 0.62 : 1 - (c - 0.62) / 0.38, k = d * d * (3 - 2 * d), y = p.pos.y + (1.98 - 0.86 * k) * p.K; p.gripTo[s] = c < 0.62 ? 1 : 0.35; p.reach(s, V(sg(p.pos.x) * 0.035, y, -mx + 0.085 + (c < 0.62 ? 0 : 0.05 * Math.sin((c - 0.62) / 0.38 * Math.PI))), p.hw); }
+      else { const a = t * 7.5, s = sg(p.pos.x), x = -0.95, c = V(s * 0.42 + 0.13 * Math.cos(a), D.top(x) + 0.17, -x + 0.13 * Math.sin(a)); p.reach(s > 0 ? 'R' : 'L', c, p.hw); }
+    }
   }
   busy() { this.quiet = 0; this.relaxT = 0; }
-  dispose() { for (const k in this.people) this.people[k].dispose(); this.people = {}; this.extra.removeFromParent(); for (const q of this.towels) q.geometry.dispose(); }
+  dispose() { this.party.dispose(); for (const k in this.people) this.people[k].dispose(); this.people = {}; this.extra.removeFromParent(); for (const q of this.towels) q.geometry.dispose(); }
 }

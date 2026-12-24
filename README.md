@@ -10,6 +10,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **18 exercises**: Izola, Piran, Strunjan and Koper, a trip from Izola to Piran, and free sailing along the whole coast.
 - **Four boats**: Blue Balls, a light 8 m sport boat, and three larger yachts of 28, 38 and 46 feet.
 - **Boat handling**: wind and gusts, leeway, prop walk, mooring lines, fenders, anchor and chain, sails, and damage with a repair bill.
+- **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
 
 ![The start menu, a sea chart of the coast](docs/menu.jpg)
@@ -36,6 +37,8 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | 1 to 5 | throw a line or take it in, hold to haul (Shift eases, Alt lets go, 0 lets all go) |
 | U, J, comma, full stop, T | main, jib, ease, trim, let the crew trim |
 | G, H | anchor, heave in |
+| M, N | music and dancing, cheers |
+| K, B | somebody jumps in, everybody back aboard |
 | C, P, V | camera, predicted track, force arrows |
 | F | fast forward in open water |
 | R, Esc | start again, pause |
