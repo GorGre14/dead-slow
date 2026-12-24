@@ -96,7 +96,7 @@ export class Pov {
 
   // ---- the deck underfoot, x forward and y starboard
   ground(x, y) {
-    const D = this.D, a = Math.abs(y), pi = !this.model.q; if (pi && x < -3.55 && a < D.CW) return 0.52; if (x > D.c0 && x < D.c1 && a < D.CW) { if (pi ? a > D.CW - 0.3 && x > -2.7 : a > D.benchIn) return pi ? 0.51 : this.model.spot.sideS[1]; return D.sole; } return D.surf(x, y);
+    const D = this.D, a = Math.abs(y), pi = !this.model.q; if (pi && x < -3.55 && a < D.CW) return 0.52; if (x > D.c0 && x < D.c1 && a < D.CW) { if (pi ? a > D.CW - 0.3 && x > -2.7 : a > D.benchIn) return pi ? D.bench : this.model.spot.sideS[1]; return D.sole; } return D.surf(x, y);
   }
   // where a body has no room: over the side, in the mast, in the wheel
   solid(x, y) { const D = this.D, H = D.H; if (x > H - 0.45 || x < -H + 0.2 || Math.abs(y) > Math.max(0.12, D.edge(x) - 0.17)) return true; if (Math.hypot(x - this.R.b.mastX, y) < 0.2) return true; for (const w of this.model.wheels || []) if (Math.abs(x + w.z) < 0.2 && Math.abs(y - w.px) < w.R * 0.75) return true; return false; }

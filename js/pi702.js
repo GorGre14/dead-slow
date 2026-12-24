@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { Builder, sheetGeo, canvasTex, std, mats } from './kit.js';
 import { halfBreadth } from './boats.js';
 import { Sail, sailMaterial } from './sails.js';
+import { deckwork, hardware, outboard, Trim } from './pi702-detail.js';
 
 const S = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 const NUMBER = { hell: 'HELL\nYEAH', pirate: null, balls: null }; // what is written on the main instead of her sail number
-const L = 8, H = L / 2, BLUE = '#0b7fcb', WHITE = '#f4f6f6', NAVY = '#131d33', STEEL = '#c9ced2', ALU = '#b9bfc4';
+const L = 8, H = L / 2, BLUE = '#0a72d2', WHITE = '#f4f6f6', NAVY = '#131d33', STEEL = '#c9ced2', ALU = '#b9bfc4';
 const CAB0 = -1.28, CAB1 = 1.85, CW = 0.66, SOLE = 0.24;
 
 export const sheer = x => 0.82 + 0.2 * Math.pow((x + H) / L, 1.25);
@@ -27,21 +28,29 @@ export class PI702 {
   constructor(spec) {
     this.spec = spec; const g = this.group = new THREE.Group(), B = new Builder();
     this.body = new THREE.Group(); g.add(this.body);
-    this.hull(spec); this.deck(B, spec); this.keel(B); this.fittings(B, spec); this.body.add(B.mesh());
+    this.hull(spec); this.deck(spec); this.keel(B); this.fittings(spec); this.body.add(B.mesh());
     this.rig(spec); this.wings(spec); this.steering(spec); this.deckY = x => sheer(x) + 0.02;
-    this.spots(spec);
+    this.spots(spec); this.trim = new Trim(this, spec);
   }
 
   hull(spec) {
     const xs = []; for (let i = 0; i <= 44; i++) { const k = i / 44; xs.push(H - 0.001 - (L - 0.002) * (k < 0.12 ? k * 0.6 : k > 0.9 ? 0.888 + (k - 0.9) * 1.12 : 0.072 + (k - 0.12) * 1.0462)); }
     const nq = 20; this.xs = xs;
     const map = canvasTex(2048, 512, (c, W, Hh) => {
-      const px = x => (x + 4.05) / 8.1 * W, py = y => (1.15 - y) / 1.65 * Hh; const g = c.createLinearGradient(0, py(1), 0, py(0)); g.addColorStop(0, '#0d86d4'); g.addColorStop(1, '#0a74bd'); c.fillStyle = g; c.fillRect(0, 0, W, Hh);
+      const px = x => (x + 4.05) / 8.1 * W, py = y => (1.15 - y) / 1.65 * Hh; const g = c.createLinearGradient(0, py(1), 0, py(0)); g.addColorStop(0, '#0e7ae0'); g.addColorStop(1, '#0a66bd'); c.fillStyle = g; c.fillRect(0, 0, W, Hh);
       const band = (a, b, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i <= 80; i++) { const x = -4.05 + 8.1 * i / 80; c.lineTo(px(x), py(sheer(x) - a)); } for (let i = 80; i >= 0; i--) { const x = -4.05 + 8.1 * i / 80; c.lineTo(px(x), py(sheer(x) - b)); } c.fill(); };
-      band(-0.2, 0.028, WHITE); band(0.082, 0.148, '#fbfcfc');
-      c.fillStyle = '#e9e0b9'; c.fillRect(0, py(0.045), W, py(0.02) - py(0.045)); c.fillStyle = NAVY; c.fillRect(0, py(0.02), W, Hh);
-      // sailed-in patina, no showroom hull
-      c.globalAlpha = 0.05; for (let i = 0; i < 260; i++) { c.fillStyle = Math.random() < 0.6 ? '#ffffff' : '#003a70'; const x = Math.random() * W, y = py(0.55 * Math.random() + 0.06); c.fillRect(x, y, 20 + Math.random() * 130, 1 + Math.random() * 3); } c.globalAlpha = 1;
+      c.fillStyle = NAVY; c.fillRect(0, py(0.03), W, Hh);
+      // one white stripe under the edge, painted on years ago: whole at the bow, a gap by the pulpit, peeling away amidships and gone further aft
+      let z = 41; const N = () => (z = z * 16807 % 2147483647) / 2147483647; c.fillStyle = '#eef3f5'; for (const [x0, x1] of [[4.05, 2.62], [2.52, 0.35]]) { c.beginPath(); const lo = []; for (let x = x0; x > x1; x -= 0.03) { const e = S(1.5, 0.35, x), y = sheer(x) - 0.04 - (N() < 0.15 + e * 0.5 ? N() * 0.016 * (0.4 + 2 * e) : 0); c.lineTo(px(x), py(y)); lo.push([x, sheer(x) - 0.1 + (N() < 0.25 + e * 0.5 ? N() * 0.02 * (0.5 + 1.6 * e) : 0)]); } for (const [x, y] of lo.reverse()) c.lineTo(px(x), py(y)); c.fill(); }
+      c.strokeStyle = '#0a6fd2'; for (let i = 0; i < 46; i++) { const x = 0.3 + 1.1 * N() ** 1.5, y = sheer(x) - 0.035 - N() * 0.07; c.lineWidth = 1 + N() * 5; c.beginPath(); c.moveTo(px(x), py(y)); c.lineTo(px(x + 0.03 + N() * 0.09), py(y + (N() - 0.5) * 0.012)); c.stroke(); }
+      for (const [x, y, n] of [[-3.0, 0.42, 60], [-2.6, 0.34, 50], [-3.5, 0.68, 12], [-0.6, 0.72, 16]]) for (let i = 0; i < n; i++) { c.fillStyle = `rgba(214,232,244,${0.15 + N() * 0.4})`; c.fillRect(px(x + (N() - 0.5) * 0.7 * (n / 60 + 0.3)), py(y + (N() - 0.5) * 0.05), 1 + N() * 9, 1 + N() * 2); } // gelcoat worn through to the white
+      // a boat that is used: polish swirls, fender rubs, rust below the chainplates, runs from the drains, and what grows along the waterline
+      let q = 702; const R = () => (q = q * 16807 % 2147483647) / 2147483647, soft = (x, y, rx, ry, col) => { c.save(); c.translate(px(x), py(y)); c.scale(rx / 8.1 * W, ry / 1.65 * Hh); const k = c.createRadialGradient(0, 0, 0, 0, 0, 1); k.addColorStop(0, col); k.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); c.fillStyle = k; c.fillRect(-1, -1, 2, 2); c.restore(); };
+      c.globalAlpha = 0.05; for (let i = 0; i < 260; i++) { c.fillStyle = R() < 0.6 ? '#ffffff' : '#003a70'; const x = R() * W, y = py(0.55 * R() + 0.06); c.fillRect(x, y, 20 + R() * 130, 1 + R() * 3); } c.globalAlpha = 1;
+      for (const x of [-2.6, -0.9, 1.2, 2.4]) { soft(x, 0.52, 0.34, 0.26, 'rgba(225,238,248,0.2)'); for (let i = 0; i < 9; i++) { c.strokeStyle = R() < 0.5 ? `rgba(18,28,40,${0.08 + R() * 0.2})` : `rgba(240,246,250,${0.1 + R() * 0.22})`; c.lineWidth = 1 + R() * 2; const X = px(x + (R() - 0.5) * 0.6), Y = py(0.36 + R() * 0.32), l = 14 + R() * 50; c.beginPath(); c.moveTo(X, Y); c.quadraticCurveTo(X + l / 2, Y + 4 * (R() - 0.5), X + l, Y + 8 * (R() - 0.5)); c.stroke(); } }
+      const drip = (x, y, len, w, col, n) => { for (let i = 0; i < n; i++) { const X = px(x + (R() - 0.5) * w), l = len * (0.4 + 0.6 * R()) / 1.65 * Hh, k = c.createLinearGradient(0, py(y), 0, py(y) + l); k.addColorStop(0, col); k.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); c.fillStyle = k; c.fillRect(X, py(y), 1.5 + R() * 2.5, l); } };
+      drip(-0.45, sheer(-0.45) - 0.19, 0.4, 0.11, 'rgba(150,84,34,0.42)', 6); for (const x of [-3.2, -1.9, 0.55, 1.75, 3.1]) drip(x, sheer(x) - 0.02, 0.36, 0.1, 'rgba(60,66,60,0.26)', 5); drip(3.88, 0.72, 0.5, 0.12, 'rgba(60,60,56,0.3)', 4);
+      for (let i = 0; i < 520; i++) { const x = R() * W, h = R() ** 3 * 0.075; c.fillStyle = R() < 0.6 ? `rgba(104,112,52,${0.12 + R() * 0.25})` : `rgba(120,92,48,${0.1 + R() * 0.2})`; c.fillRect(x, py(0.012 + h), 2 + R() * 7, h / 1.65 * Hh + 3); }
     });
     const mat = std({ map, roughness: 0.2, metalness: 0, envMapIntensity: 1.15 }), uv = p => [(-p[2] + 4.05) / 8.1, (p[1] + 0.5) / 1.65];
     for (const side of [1, -1]) {
@@ -58,7 +67,6 @@ export class PI702 {
       B.sheet('gloss', BLUE, [lo, hi], [0, 0.4, 0]); B.sheet('gloss', BLUE, [lo2, hi2], [0, 0.4, 0]);
       B.box('gloss', WHITE, side * CW, (TOP + sh) / 2, H - 0.012, 0.03, sh - TOP, 0.03);
     }
-    B.box('gloss', WHITE, 0, TOP, (3.55 + H) / 2, CW * 2, 0.03, H - 3.55); B.box('gloss', '#e6eaea', 0, (TOP + SOLE) / 2, 3.55, CW * 2, TOP - SOLE, 0.02); B.box('matte', '#d5d8d3', 0, TOP + 0.017, (3.6 + H) / 2, CW * 2 - 0.12, 0.006, H - 3.72);
     // varnished outboard pad between two aluminium rails, port side
     B.box('matte', '#5b3420', -0.72, 0.62, H + 0.03, 0.26, 0.3, 0.045); for (const e of [-0.15, 0.15]) B.box('metal', ALU, -0.72 + e, 0.62, H + 0.03, 0.035, 0.36, 0.06);
     this.body.add(B.mesh());
@@ -74,65 +82,15 @@ export class PI702 {
     this.balls = [1, -1].map(side => { const g = new THREE.Group(), Q = new Builder(), r = 0.165; g.position.set(side * 0.99, 1.24, H + 0.02); Q.ball('gloss', '#1553b5', 0, -0.74, r * 0.95, r, 1.04, 22); Q.bar('gloss', '#f0f2f0', [0, -0.74 + r * 0.98, r * 0.95], [0, -0.74 + r * 1.28, r * 0.93], 0.04, 0.03, 12); Q.bar('rope', '#e9e8e0', [0, -0.74 + r * 1.25, r * 0.93], [0, 0, 0], 0.007, 0.007, 6); g.add(Q.mesh()); this.body.add(g); return g; });
   }
 
-  deck(B, spec) {
-    const cam = (y, b) => 0.045 * (1 - (y / b) ** 2), D = '#eef0ee';
-    const fx = this.xs.filter(x => x > CAB0 + 0.05); fx.push(CAB0);
-    B.sheet('matte', D, fx.map(x => { const b = skin(spec, x, 1), r = []; for (let j = -8; j <= 8; j++) { const y = b * j / 8; r.push([y, sheer(x) + cam(y, b) - 0.002, -x]); } return r; }), [0, -9, 0]);
-    const ax = [CAB0, ...this.xs.filter(x => x < CAB0 - 0.05)];
-    for (const s of [1, -1]) {
-      B.sheet('matte', D, ax.map(x => { const b = skin(spec, x, 1), r = []; for (let j = 0; j <= 4; j++) { const y = CW + (b - CW) * j / 4; r.push([s * y, sheer(x) + 0.02 * (1 - j / 4), -x]); } return r; }), [0, -9, 0]);
-      B.quad('gloss', WHITE, [s * CW, SOLE, -CAB0], [s * CW, SOLE, 3.56], [s * CW, sheer(-3.56) + 0.02, 3.56], [s * CW, sheer(CAB0) + 0.02, -CAB0], [s * 9, 0.5, 1]); B.quad('gloss', WHITE, [s * CW, 0.5, 3.56], [s * CW, 0.5, H], [s * CW, sheer(-H) + 0.02, H], [s * CW, sheer(-3.56) + 0.02, 3.56], [s * 9, 0.5, 3.8]);
-      B.box('matte', '#d9dcd8', s * (CW + 0.18), sheer(-2.2) + 0.028, 2.3, 0.26, 0.012, 1.9); // non-slip
-      // cockpit bench
-      B.box('gloss', WHITE, s * (CW - 0.15), SOLE + 0.13, 2.0, 0.3, 0.26, 1.4);
-    }
-    B.box('matte', '#d5d8d3', 0, SOLE - 0.01, (3.56 - CAB0) / 2, CW * 2, 0.02, 3.56 + CAB0);
-    B.box('gloss', WHITE, 0, (SOLE + 0.84) / 2, -CAB0 - 0.01, CW * 2, 0.62, 0.02);
-    B.box('metal', '#8e969b', 0, SOLE + 0.03, 3.05, CW * 2 - 0.05, 0.04, 0.07); // traveller
-    // coachroof: steep aft face, long low nose, blue, with an amber window each side
-    const cy = x => { const k = (x - CAB0) / (CAB1 - CAB0); return 0.43 * Math.pow(S(0, 0.07, k) * 0.35 + 0.65 * Math.min(1, k / 0.02), 1) * Math.pow(1 - Math.pow(Math.max(0, k), 2.3), 0.8); };
-    const cw = x => { const k = (x - CAB0) / (CAB1 - CAB0); return 0.86 * Math.pow(1 - Math.pow(Math.max(0, k), 2.6) * 0.92, 0.75); };
-    this.cabTop = x => sheer(x) + 0.04 + cy(x); const rows = [];
-    const cp = (x, a) => { const w = cw(x), h = cy(x), c = Math.cos(a), s = Math.sin(a); return [w * Math.sign(c) * Math.pow(Math.abs(c), 0.62), sheer(x) + 0.012 + h * Math.pow(Math.max(0, s), 0.6), -x]; };
-    for (let i = 0; i <= 26; i++) { const x = CAB0 + (CAB1 - CAB0) * Math.pow(i / 26, 1.15), r = []; for (let j = 0; j <= 22; j++) r.push(cp(x, Math.PI * j / 22)); rows.push(r); }
-    B.sheet('gloss', BLUE, rows, [0, -3, 0]);
-    const face = rows[0]; for (let j = 0; j < 22; j++) B.quad('gloss', BLUE, face[j], [face[j][0], sheer(CAB0), -CAB0], [face[j + 1][0], sheer(CAB0), -CAB0], face[j + 1], [0, 0.9, -9]);
-    B.box('matte', '#15181a', 0, 0.98, -CAB0 + 0.008, 0.56, 0.5, 0.02); B.box('gloss', '#0a6db0', 0, this.cabTop(-0.9) + 0.012, 0.85, 0.66, 0.035, 0.75);
-    for (const s of [1, -1]) { const r = []; for (let i = 0; i <= 8; i++) { const x = -0.94 + 0.8 * i / 8, q = []; for (const a of [0.1, 0.22, 0.36]) { const p = cp(x, s > 0 ? a : Math.PI - a); q.push([p[0] + s * 0.006, p[1] + 0.004, p[2]]); } r.push(q); } B.sheet('gloss', '#a9824a', r, [0, 0.9, 0.5]); }
-    B.tube('rope', '#e0c22e', [cp(-1.0, 0.03), cp(-0.4, 0.2), cp(0.1, 0.55), cp(0.45, 1.05), [0.14, this.cabTop(0.62) + 0.05, -0.62]].map(p => [p[0] + 0.012, p[1] + 0.018, p[2]]), 0.011, 26); // the yellow line over the cabin
-    B.tube('rope', '#8d2a2a', [[-0.8, sheer(-1.4) + 0.05, 1.5], [-0.9, 1.0, 0.4], [-0.95, 1.02, -0.8], [-0.6, 1.06, -2.4]], 0.01, 26);
-    B.tube('rope', '#3a4d8f', [[0.12, this.cabTop(0.5) + 0.02, -0.5], [0.3, this.cabTop(-0.1) + 0.0, 0.1], [0.28, this.cabTop(-0.6) + 0.04, 0.6]], 0.009, 14); B.tube('rope', '#c9ccd0', [[-0.12, this.cabTop(0.5) + 0.02, -0.5], [-0.26, this.cabTop(-0.1) + 0.0, 0.1], [-0.3, this.cabTop(-0.6) + 0.04, 0.6]], 0.009, 14);
-  }
+  deck(spec) { deckwork(this, spec); } // also sets cabTop
 
   keel(B) {
-    // deep narrow fin, upright trailing edge, torpedo bulb
+    // the Elan Express fin: raked leading edge, no bulb, a tip rounded off at her 1.45 m
     const foil = (xl, xt, y, th) => { const r = [], n = 9; for (let i = 0; i <= n; i++) { const u = i / n, x = xl + (xt - xl) * u; r.push([th * 2.6 * (xl - xt) * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4) * 1.92, y, -x]); } for (let i = n; i >= 0; i--) r.push([-r[i][0], y, r[i][2]]); return r; };
-    const rows = []; for (let i = 0; i <= 8; i++) { const k = i / 8; rows.push(foil(0.6 - 0.16 * k, 0.07, -0.28 - 1.46 * k, 0.12)); } B.sheet('matte', NAVY, rows, 'ring');
-    const bulb = []; for (let i = 0; i <= 22; i++) { const u = i / 22, x = 0.98 - 1.46 * u, r = 0.15 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.62)), 0.72) + 0.001, q = []; for (let j = 0; j <= 14; j++) { const a = Math.PI * 2 * j / 14; q.push([r * 1.12 * Math.cos(a), -1.78 + r * 0.9 * Math.sin(a), -x]); } bulb.push(q); } B.sheet('matte', NAVY, bulb, 'ring');
+    const rows = []; for (let i = 0; i <= 12; i++) { const k = Math.min(1, i / 10), r = i > 10 ? (i - 10) / 2 : 0; rows.push(foil(0.86 - 0.42 * k - 0.05 * r, -0.2 + 0.06 * k + 0.03 * r, -0.26 - 1.16 * k - 0.03 * r, 0.115 * (1 - 0.8 * r * r))); } B.sheet('matte', NAVY, rows, 'ring');
   }
 
-  fittings(B, spec) {
-    const dy = x => sheer(x) + 0.02, ed = x => skin(spec, x, 1) - 0.05;
-    for (const s of [1, -1]) {
-      // split pulpit: one hoop each side of the stem
-      B.tube('metal', STEEL, [[s * (ed(3.3)), dy(3.3), -3.3], [s * (ed(3.3) - 0.01), 1.42, -3.26], [s * (ed(3.0)), 1.56, -2.98], [s * (ed(2.7) + 0.02), 1.36, -2.66], [s * ed(2.55), dy(2.55), -2.55]], 0.0135, 30);
-      B.tube('metal', STEEL, [[s * ed(-3.28), dy(-3.28), 3.28], [s * ed(-3.3), 1.2, 3.33], [s * ed(-3.5), 1.4, 3.55], [s * (ed(-3.75) - 0.02), 1.3, 3.78], [s * (ed(-3.86) - 0.05), dy(-3.86), 3.9]], 0.0135, 30);
-      const posts = [-1.97, 0.55, 1.75]; for (const x of posts) { B.bar('metal', STEEL, [s * ed(x), dy(x), -x], [s * (ed(x) + 0.03), dy(x) + 0.56, -x], 0.0115); B.box('metal', ALU, s * ed(x), dy(x) + 0.008, -x, 0.05, 0.016, 0.05); }
-      const wire = [[s * ed(-3.33), 1.32, 3.36], ...posts.map(x => [s * (ed(x) + 0.03), dy(x) + 0.55, -x]), [s * (ed(2.72) + 0.02), 1.42, -2.7]]; for (let i = 0; i < wire.length - 1; i++) B.bar('metal', STEEL, wire[i], wire[i + 1], 0.0035, 0.0035, 4);
-      // white lacing between toe rail and guard wire, forward
-      const lace = []; for (let i = 0; i <= 14; i++) { const x = 0.62 + i * 0.138, k = i % 2; lace.push([s * (ed(x) + (k ? 0.025 : 0.02)), k ? dy(x) + 0.53 : dy(x) + 0.01, -x]); } for (let i = 0; i < 14; i++) B.bar('rope', '#f1f1ec', lace[i], lace[i + 1], 0.0032, 0.0032, 4);
-      B.disc('gloss', WHITE, [s * (ed(1.75) + 0.01), dy(1.75) + 0.55, -1.75], [s * (ed(1.75) + 0.045), dy(1.75) + 0.55, -1.75], 0.045);
-      // bolted chainplate outside the hull
-      const cx = -0.45, hb = skin(spec, cx, 0.9); B.box('metal', '#aeb4b8', s * (hb + 0.012), sheer(cx) - 0.1, -cx, 0.012, 0.2, 0.12); for (const [a, b] of [[-0.03, 0.05], [0.03, 0.05], [-0.03, -0.05], [0.03, -0.05]]) B.ball('metal', '#777d81', s * (hb + 0.02), sheer(cx) - 0.1 + b, -cx + a, 0.009);
-      // winches, cleats, clutch bank
-      const winch = (x, y, z, r) => { B.bar('metal', '#6d757a', [x, y, z], [x, y + 0.05, z], r * 1.15, r * 1.0, 14); B.bar('metal', '#cfd4d7', [x, y + 0.05, z], [x, y + 0.13, z], r * 0.8, r, 14); B.bar('metal', '#3a3f43', [x, y + 0.13, z], [x, y + 0.14, z], r * 0.5, r * 0.5, 10); };
-      winch(s * 0.86, dy(-1.6), 1.62, 0.062); winch(s * 0.42, this.cabTop(-0.95), 0.98, 0.055); B.box('matte', '#1b1e20', s * 0.3, this.cabTop(-0.6) + 0.03, 0.6, 0.18, 0.05, 0.16);
-      for (const t of [0.93, 0.52, 0.05]) { const x = (t - 0.5) * L, y = ed(x) - 0.06; B.box('metal', ALU, s * y, dy(x) + 0.035, -x, 0.025, 0.018, 0.2); for (const e of [-0.04, 0.04]) B.box('metal', ALU, s * y, dy(x) + 0.014, -x + e, 0.02, 0.03, 0.02); }
-    }
-    // stem: white bow plate, black round fitting, a lashing down the stem
-    B.box('gloss', WHITE, 0, 1.03, -3.93, 0.1, 0.05, 0.2); B.ball('matte', '#121416', 0, 0.84, -4.05, 0.085, 1.05, 14); B.bar('matte', '#2a2d30', [0, 0.84, -4.0], [0, 0.84, -4.09], 0.062, 0.062, 14); B.tube('rope', '#8f969b', [[0.03, 0.8, -4.05], [0.08, 0.6, -4.01], [0.05, 0.35, -4.0], [0.02, 0.1, -3.99]], 0.007, 14);
-    B.box('metal', ALU, 0, 1.45, -0.7, 0.2, 0.03, 0.22);
-  }
+  fittings(spec) { hardware(this, spec); }
 
   rig(spec) {
     const mx = this.mx = 0.7, Q = spec.rig || { k: 1, rise: 1, boom: 3, roach: 0.17, jibE: 3.05, jibK: 1, cloth: 'white' }, foot = this.cabTop(mx), top = sheer(mx) + 10.0 * Q.k, hound = sheer(mx) + 8.5 * Q.k, spar = Q.carbon ? ['gloss', '#1b1e21'] : ['metal', '#dfe3e6']; this.boomY = sheer(mx) + 0.92; const B = new Builder();
@@ -184,9 +142,7 @@ export class PI702 {
     for (const u of [0.52, 0.64]) { const p = path.getPoint(u); R.box('matte', '#16181a', 0, p.y, p.z, 0.066, 0.105, 0.07, 0, -0.25); } R.ball('matte', '#1a1c1e', 0, 1.2, -1.68, 0.026); this.rudder.add(R.mesh()); this.body.add(this.rudder); this.tillerTip = new THREE.Vector3(0, 1.21, -1.68);
     // tiller extension: from the tiller to wherever the helmsman sits
     const X = new Builder(); X.bar('matte', '#1a1c1e', [0, 0, 0], [0, 1, 0], 0.011, 0.011, 7); this.ext = X.mesh(); this.body.add(this.ext);
-    // small outboard on its pad
-    this.ob = new THREE.Group(); this.ob.position.set(-0.72, 0.72, H + 0.12); const O = new Builder(); O.box('metal', '#7d8488', 0, -0.06, 0, 0.16, 0.2, 0.09); O.box('gloss', '#20252b', 0, 0.2, 0.11, 0.2, 0.26, 0.33); O.box('gloss', '#2b323a', 0, 0.34, 0.12, 0.17, 0.06, 0.28); O.box('gloss', '#c4ccd2', 0, 0.2, 0.11, 0.205, 0.035, 0.335); O.box('matte', '#2a2f34', 0, -0.35, 0.11, 0.085, 0.75, 0.14); O.box('matte', '#23282d', 0, -0.72, 0.14, 0.16, 0.015, 0.26); O.box('matte', '#23282d', 0, -0.98, 0.12, 0.02, 0.2, 0.12); O.bar('matte', '#23282d', [0, -0.86, 0.02], [0, -0.86, 0.24], 0.045, 0.035, 10); O.bar('matte', '#1a1c1e', [0, 0.12, -0.05], [0, 0.2, -0.45], 0.017); this.ob.add(O.mesh());
-    this.prop = new THREE.Group(); this.prop.position.set(0, -0.86, 0.27); const P = new Builder(); for (let i = 0; i < 3; i++) { const a = i * 2.094; P.box('matte', '#15181b', Math.cos(a) * 0.065, Math.sin(a) * 0.065, 0, 0.1, 0.055, 0.012, 0.4, 0, a); } this.prop.add(P.mesh({ cast: false })); this.ob.add(this.prop); this.body.add(this.ob);
+    outboard(this);
   }
 
   // Put the helmsman's hand on the extension. Returns nothing; call after people have been posed.
@@ -213,6 +169,7 @@ export class PI702 {
     for (const g of this.arms) { const k = s.wings || 0; g.rotation.z = g.userData.side * 2.55 * (1 - k * k * (3 - 2 * k)); }
     const st = s.main < 0.03; this.boom.rotation.y = (st ? 0 : s.boom / 57.2958) * -1; this.flake.visible = s.main < 0.55; this.flake.scale.y = Math.max(0.2, 1 - s.main * 1.4); this.jibBag.visible = s.jib < 0.3;
     this.main.update(s.main, st ? 0 : s.boom, s.mainAoa || 0, side, s.aws || 0, time); this.jib.update(s.jib, s.clew, s.jibAoa || 0, side, s.aws || 0, time);
+    this.trim.update(sim, dt, time);
     const a = this.boom.rotation.y, E = this.E - 0.55; const top = new THREE.Vector3(Math.sin(a) * E, this.boomY - 0.05, -this.mx + 0.08 + Math.cos(a) * E); this.sheets.forEach((m, i) => { const b = new THREE.Vector3((i ? 0.12 : -0.12), SOLE + 0.06, 3.05), d = top.clone().sub(b), l = d.length(); m.position.copy(b).addScaledVector(d, 0.5); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); });
   }
 }
