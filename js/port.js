@@ -3,7 +3,7 @@
 // Berths and crane numbers are those of the official port guide, crane positions from the map where it has them.
 import { shore } from './geo.js';
 import { S, rgb } from './town-kit.js';
-import { Site } from './town-marks.js';
+import { Site } from './site.js';
 import { beam, boxes } from './ships.js';
 
 const BLUE = '#2f6297', RED = '#c14a35', PALE = '#dcdfdc';

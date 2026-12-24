@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { std, canvasTex, mats } from './kit.js';
 import { rng } from './env.js';
 import { S, Merge, rgb, townMaterial, uNight } from './town-kit.js';
-import { Site } from './town-marks.js';
+import { Site } from './site.js';
 import { SHIPS, Traffic, outline } from './shipping.js';
 
 const sm = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, lerp = (a, b, t) => a + (b - a) * t, WHITE = '#efeee8', GLASS = '#10171c', K = Math.PI / 180;
