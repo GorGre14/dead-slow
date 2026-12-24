@@ -17,10 +17,13 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **A boat that rides the waves**: she pitches, slams, planes, surfs and gets knocked flat, the crew hikes out to hold her up, and a careless gybe brings the boom over with a bang.
 - **Current, lee and sea bed**: water that sets along the coast, wind shadows under the cliffs, and an anchor that digs into mud and sand but drags through weed.
 - **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder. There are two loudspeakers far too big for the boat, and vodka and wine straight from the bottle. Hands close around whatever they hold: glass, bottle, cigarette or e-cigarette.
+- **A workshop**: day, race and storm sails or a big gennaker, five sail colours, a short or a tall carbon mast, two kinds of foils that lift her out of the water, the waves you want, and 5 to 20 people on board. Every choice changes how she looks and how she sails. `js/workshop.js` holds all of them.
 - **Two crews**: the whole party of eight, or only dudes, who are sad because no girls came. In the exercise of that name you cheer them up.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
 
 ![The container quay and the cruise quay in Koper](docs/koper.jpg)
+
+![The workshop, with twenty people on board](docs/workshop.jpg)
 
 ![The start menu, a sea chart of the coast](docs/menu.jpg)
 
@@ -60,7 +63,7 @@ On a phone, drag the lever and the helm and use the buttons. A gamepad works too
 npm test
 ```
 
-`node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor, `node test/land.mjs` checks the coast and `node test/ships.mjs` the big ships. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`.
+`node test/workshop.mjs` checks that every choice in the workshop really changes how she sails. `node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor, `node test/land.mjs` checks the coast and `node test/ships.mjs` the big ships. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`.
 
 ## Good to know
 
