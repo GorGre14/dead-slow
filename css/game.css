@@ -120,3 +120,10 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
 /* fast forward and the like go to the top while your own eyes need the room below */
 @media (max-width: 980px), (max-height: 600px) { .touch.eyes:not(.glance) #quick { grid-area: nums; align-self: start; justify-self: start; justify-content: flex-start; margin: 0; } }
 @media (max-height: 600px) { .touch.eyes:not(.glance) #quick { justify-self: center; } #app:has(#touch.flat.more) #quick { visibility: hidden; } }
+
+/* ---- the showcase: an empty picture, and two buttons for a moment after a touch */
+[data-view=showcase] :is(#play, #menu, #toast) { display: none; }
+#show { position: absolute; inset: 0; z-index: 3; touch-action: none; cursor: none; } #show.touched { cursor: default; }
+#sh-fade { position: absolute; inset: 0; background: #05060a; opacity: 0; transition: opacity .85s; pointer-events: none; } #sh-fade.on { opacity: 1; }
+#sh-b { position: absolute; left: 0; right: 0; bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px)); display: flex; justify-content: center; gap: 10px; opacity: 0; pointer-events: none; transition: opacity .4s; } #show.touched #sh-b, #sh-b:has(:focus-visible) { opacity: 1; pointer-events: auto; }
+#sh-b button { min-height: 46px; padding: 0 18px; border-radius: 23px; border-color: #fff6; background: #0a1a2499; color: #fff; } #sh-b button:active { background: #fff; color: #0f212b; }
