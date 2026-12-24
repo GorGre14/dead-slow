@@ -84,3 +84,11 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .want { box-shadow: 0 0 0 3px var(--mag); } }
 /* first person at the party: what is in your hands */
 #revel { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 14px; max-width: calc(100% - 28px); padding: 5px 12px; font-size: 14px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .75); pointer-events: none; } #revel[hidden] { display: none; } #revel b { font-weight: 700; } #revel kbd { margin-right: 5px; }
+
+/* ---- first person: nothing on the glass but a dot and what your hand could do. Tab brings the instruments back */
+#pov { position: absolute; inset: 0; pointer-events: none; } #pov-dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; opacity: .45; box-shadow: 0 0 2px #000; transition: transform .15s, opacity .15s; } #pov-dot.on { transform: scale(2.6); opacity: .95; }
+#pov-tip { position: absolute; left: 50%; top: calc(50% + 26px); transform: translateX(-50%); white-space: nowrap; color: #fff; font-weight: 600; text-shadow: 0 0 3px #000c, 0 1px 2px #000c; } #pov-tip.quiet { top: auto; bottom: 28px; opacity: .75; } #pov-tip kbd { margin-right: 6px; }
+#pov-pad { display: none; position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: max(28px, env(safe-area-inset-bottom)); width: 116px; height: 116px; border-radius: 50%; border: 2px solid #fff9; background: #0003; pointer-events: auto; touch-action: none; } #pov-pad i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #fffb; }
+.eyes:not(.glance) :is(#plot, #nums, #dock, #mark, #hint, #ctl) { visibility: hidden; }
+@media (pointer: coarse) { #pov.feet #pov-pad { display: block; } #pov-tip kbd { display: none; } .eyes:not(.glance) #ctl { visibility: visible; } .eyes:has(#pov.feet) #ctl { visibility: hidden !important; } }
+@media (prefers-reduced-motion: reduce) { #pov-dot { transition: none; } }
