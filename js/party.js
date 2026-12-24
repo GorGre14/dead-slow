@@ -12,24 +12,25 @@
 import * as THREE from 'three';
 import { DANCES } from './moves.js';
 import { Puffs, Foam, held, speaker, crate, ladder } from './party-fx.js';
+import { pourStream } from './drinks.js';
 import { BPM } from './tunes.js';
 import { BLUE } from './banter.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), S = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), X = V(1, 0, 0), Y = V(0, 1, 0);
 // who holds what, the preferred hand first
-const KIT = { tony: [['cig', 'L']], iris: [['wine', 'R']], vida: [['spritz', 'R']], fair: [['vodka', 'R']], dark: [['bottle', 'R'], ['cig', 'L']], lana: [['bottle', 'R']], neza: [['vodka', 'R']], zala: [['wine', 'R'], ['vape', 'L']], rok: [['vodka', 'R']], miha: [['beer', 'R'], ['vape', 'L']] };
+const KIT = { tony: [['cig', 'L']], iris: [['havana', 'R']], vida: [['spritz', 'R']], fair: [['havana', 'R'], ['rum', 'L']], dark: [['beer', 'R'], ['cig', 'L']], lana: [['bottle', 'R']], neza: [['can', 'R']], zala: [['wine', 'R'], ['vape', 'L']], rok: [['vodka', 'R']], miha: [['can', 'R'], ['vape', 'L']] };
 // hands a pose can spare
 const SPARE = { stand: 'LR', hip: 'L', sit: 'LR', rail: 'LR', kneesUp: 'LR', drink: 'LR', danceStep: 'LR', danceUp: 'LR', danceTwist: 'R', danceFist: 'L', tillerL: 'R', tillerR: 'L', wheel: 'R', cheer: 'LR', mope: 'R', chin: 'R', railMope: 'LR', gloom: 'R' };
 const TASTE = { iris: ['danceUp', 'danceStep', 'danceTwist'], vida: ['danceUp', 'danceStep', 'danceDisco'], fair: ['danceFist', 'danceGuitar', 'danceStep', 'danceTwist'], dark: ['danceSprinkler', 'danceDisco', 'danceStep', 'danceFist'], lana: ['danceUp', 'danceTwist', 'danceStep'], neza: ['danceDisco', 'danceUp', 'danceFist'], zala: ['danceStep', 'danceUp', 'danceGuitar'], rok: ['danceFist', 'danceTwist', 'danceGuitar'], miha: ['danceSprinkler', 'danceStep', 'danceDisco'] };
 const LEAPS = { iris: ['dive', 'star'], vida: ['bomb', 'front', 'dive'], fair: ['bomb', 'back', 'star'], dark: ['star', 'bomb', 'front'], lana: ['bomb', 'star'], neza: ['dive', 'front'], zala: ['back', 'star', 'bomb'], rok: ['bomb', 'back'], miha: ['star', 'bomb'] };
-const STRONG = { vodka: 0.13, bottle: 0.08, beer: 0.05, wine: 0.05, spritz: 0.05 };
+const STRONG = { rum: 0.13, havana: 0.07, can: 0.05, vodka: 0.13, bottle: 0.08, beer: 0.05, wine: 0.05, spritz: 0.05 };
 const CHIN = 0.56, SWIM = 1.25;
 
 export class Party {
   constructor(company, round, model) {
     this.C = company; this.R = round; this.m = model; this.on = false; this.asked = false; this.beat = 0; this.mood = 0.15; this.hell = 0; this.sfx = []; this.toast = 0; this.sw = {}; this.idle = 0; this.swimT = 25; this.bar = -1; this.lit = 1; this.coach = null; this.lads = company.cast === 'lads'; this.blue = this.lads; this.tune = this.lads ? 'blue' : 'party'; if (this.lads) this.mood = 0.1; this.tally = { jumps: 0 }; round.goal.party = this; round.swim = 0;
-    const g = this.group = new THREE.Group(); g.name = 'party'; this.fx = new Puffs(g); this.foam = new Foam(g); this.kit = {}; this.dance = {}; this.wind = [0, 0]; this.flow = [0, 0];
-    for (const id in company.people) { this.kit[id] = (KIT[company.people[id].o.id] || []).map(([k, side]) => { const o = held(k); company.people[id].j['ha' + side].add(o); return { k, pref: side, side, o, w: 0, t: rnd(2, 9), g: 0, on: false, puff: 0 }; }); this.dance[id] = this.taste(id); }
+    const g = this.group = new THREE.Group(); g.name = 'party'; this.fx = new Puffs(g); this.foam = new Foam(g); this.kit = {}; this.dance = {}; this.jet = pourStream(); g.add(this.jet); this.wind = [0, 0]; this.flow = [0, 0];
+    for (const id in company.people) { this.kit[id] = (KIT[company.people[id].o.id] || []).map(([k, side]) => { const o = held(k); company.people[id].j['ha' + side].add(o); return { k, pref: side, side, o, w: 0, t: rnd(2, 9), g: 0, on: false, puff: 0, lv: 1, pour: 0 }; }); this.dance[id] = this.taste(id); }
     const D = company.D, x = D.r0 + 0.22, b = round.b, sx = Math.min(b.mastX + 0.62, D.r1 - 0.35); this.boxes = [-1, 1].map(e => { const o = speaker(), y = Math.max(0.24, Math.min(0.42, D.cw(sx) * 0.5)); o.position.set(e * y, D.top(sx - 0.15) - (model.q ? 0 : 0.05), -sx); o.rotation.y = e * 0.22; return o; }); this.wine = crate(); this.wine.position.set(-0.24, D.surf(x + 0.05, 0.2) + 0.005, -(x + 0.05)); this.wine.visible = false;
     this.step = model.q ? { y: b.beam * 0.2, low: D.dk(-D.H + 0.3) } : { y: 0.56, low: 0.53 }; this.lad = ladder(this.step.low); this.lad.position.set(this.step.y, 0, D.H); this.lad.visible = false; company.extra.add(...this.boxes, this.wine, this.lad);
     if (round.sc.social) this.toggle(true, true);
@@ -161,24 +162,26 @@ export class Party {
 
   // ---- after the people have moved: hands to glasses, glasses to mouths, smoke to the wind
   after(dt, t) {
-    const mellow = this.mellow, Q = new THREE.Quaternion(), H = new THREE.Quaternion(); for (const id in this.people) {
+    let jet = null; const mellow = this.mellow, Q = new THREE.Quaternion(), H = new THREE.Quaternion(); for (const id in this.people) {
       const p = this.people[id], off = !!this.sw[id], kit = this.guest?.id === id ? [] : this.kit[id]; if (p.wet > 0) { p.wet -= dt; if ((p.dr = (p.dr || 0) - dt) < 0) { p.dr = 0.06 + (9 - p.wet) * 0.03; this.drip(p); } }
       const pose = p.pose, spare = off || p.moving || p.via > 0 || !mellow && !(this.toast > 0) || p.wet > 5 ? '' : pose === 'mast' ? (p.spot?.[0] > 0 ? 'R' : 'L') : SPARE[pose] || ''; let used = ''; p.gripTo.L = p.gripTo.R = null; p.still = false;
-      const busy = kit.find(q => q.g > 0); for (const q of kit) {
-        const side = spare.includes(q.pref) && !used.includes(q.pref) ? q.pref : [...spare].find(c => !used.includes(c)), on = !!side && (q.w > 0.05 && side !== q.side ? false : true); if (side && q.side !== side && q.w <= 0.05) { q.side = side; p.j['ha' + side].add(q.o); } if (on) used += side; q.w += ((on ? 1 : 0) - q.w) * Math.min(1, dt * (on ? 3.5 : 7)); if (!on && q.w < 0.02) q.w = 0; q.o.visible = q.w > 0.25; if (q.w <= 0) { q.g = 0; continue; }
-        const cig = q.k === 'cig', puffs = cig || q.k === 'vape', sd = q.side, e = sd === 'L' ? -1 : 1, K = p.K, T = puffs ? 2.5 : 2.7, raise = !puffs && this.toast > 0.4 ? S(2.6, 2.1, this.toast) * S(0.4, 0.75, this.toast) : 0; q.t -= dt; if (q.t <= 0 && q.g === 0 && (!busy || busy === q) && on && !raise && p.say <= 0 && p.laugh <= 0) { q.g = 1e-4; if (!puffs) { this.lift(0.012); p.tipsy = Math.min(1, (p.tipsy || 0) + (STRONG[q.k] || 0)); if (p.tipsy > 0.6 && !this.lads && Math.random() < 0.15) this.say(this.lines?.tipsy); } }
-        if (q.g > 0) { q.g += dt / T; if (q.g >= 1) { q.g = 0; q.t = puffs ? rnd(6, 14) : rnd(5, 15); if (puffs) q.puff = 1.5; } } const m = q.g > 0 ? S(0, 0.28, q.g) * (1 - S(0.68, 1, q.g)) : 0, d = p.dim;
+      const busy = kit.find(q => q.g > 0 || q.pour > 0), glass = kit.find(q => q.k === 'havana' && q.w > 0.95); for (const q of kit) {
+        const side = spare.includes(q.pref) && !used.includes(q.pref) ? q.pref : [...spare].find(c => !used.includes(c)), on = !!side && (q.w > 0.05 && side !== q.side ? false : true); if (side && q.side !== side && q.w <= 0.05) { q.side = side; p.j['ha' + side].add(q.o); } if (on) used += side; q.w += ((on ? 1 : 0) - q.w) * Math.min(1, dt * (on ? 3.5 : 7)); if (!on && q.w < 0.02) { q.w = 0; q.pour = 0; if (q.lv < 0.5) q.lv = 1; } q.o.visible = q.w > 0.25; if (q.w <= 0) { q.g = 0; continue; }
+        const cig = q.k === 'cig', puffs = cig || q.k === 'vape', sd = q.side, e = sd === 'L' ? -1 : 1, K = p.K, T = puffs ? 2.5 : 2.7, raise = !puffs && this.toast > 0.4 ? S(2.6, 2.1, this.toast) * S(0.4, 0.75, this.toast) : 0; q.t -= dt; if (q.k === 'rum' && glass) { if (q.pour > 0) { q.pour += dt / 3; if (q.pour >= 1) { q.pour = 0; q.t = 4; } } else if (glass.lv < 0.62 && glass.g === 0 && !raise && on && q.w > 0.95) { q.pour = 1e-4; glass.t = Math.max(glass.t, 5); } q.t = Math.max(q.t, 1); } else if (q.t <= 0 && q.g === 0 && (!busy || busy === q) && on && !raise && p.say <= 0 && p.laugh <= 0) { q.g = 1e-4; if (!puffs) { this.lift(0.012); p.tipsy = Math.min(1, (p.tipsy || 0) + (STRONG[q.k] || 0)); if (p.tipsy > 0.6 && !this.lads && Math.random() < 0.15) this.say(this.lines?.tipsy); } }
+        if (q.g > 0) { q.g += dt / T; if (q.g >= 1) { q.g = 0; q.t = puffs ? rnd(6, 14) : rnd(5, 15); if (puffs) q.puff = 1.5; else if (q.k === 'havana') q.lv = Math.max(0.3, q.lv - 0.2); } } const m = q.g > 0 ? S(0, 0.28, q.g) * (1 - S(0.68, 1, q.g)) : 0, d = p.dim;
+        if (q.o.userData.level) q.o.userData.level(q.lv);
         if (!puffs) p.j.head.rotation.x += 0.2 * m; p.g.updateWorldMatrix(true, true); const ahead = o => { const f = V(0, 0, -1).transformDirection(o.matrixWorld); return Math.atan2(-f.x, -f.z); }, y0 = ahead(p.g), yaw = y0 + wrap(ahead(p.j.head) - y0) * m, up = pose === 'danceUp' || pose === 'cheer', lift = up ? [0.27, 0.5, -0.16] : pose === 'kneesUp' ? [0.25, 0.08, -0.36] : puffs ? [0.27, -0.04, -0.24] : [0.17, -0.06, -0.31];
         const hold = p.j.chest.localToWorld(V(e * lift[0] * K, lift[1] * K, lift[2] * K)), lips = p.j.head.localToWorld(V(e * (puffs ? 0.012 : 0), d.eye[1] - d.head[1] - 0.064 * K, d.eye[2] - d.head[2] - 0.018)), out = V(0, 0, -1).applyAxisAngle(Y, yaw), P = V(), o = q.o.userData;
         if (raise) { const c = V(); let n = 0; for (const k of this.aboard) { c.add(this.people[k].g.getWorldPosition(V())); n++; } c.divideScalar(n || 1); const s = p.j['sh' + sd].getWorldPosition(V()), a = c.sub(s).setY(0); a.normalize().multiplyScalar(0.3); hold.lerp(s.add(a).add(V(0, 0.46, 0)), raise); }
         if (cig) { const dir = V(e * 0.12, -0.12, 0).applyAxisAngle(Y, yaw).add(out).normalize(), rest = V(e * 0.35, 0.55, 0).applyAxisAngle(Y, yaw).addScaledVector(out, 0.7).normalize(); rest.lerp(dir, S(0.5, 1, m)).normalize(); Q.setFromUnitVectors(Y, rest); P.copy(hold).lerp(lips.clone().addScaledVector(dir, 0.03), m); }
         else { const a = m * (puffs ? 0.85 : o.r < 0.02 ? 1.8 : 1.15); Q.setFromAxisAngle(Y, yaw).multiply(H.setFromAxisAngle(X, a)); const rim = V(0, o.top, o.r).applyQuaternion(Q); P.copy(hold).sub(V(0, o.grip.y, 0)).lerp(lips.clone().sub(rim), m); }
-        p.hold(sd, q.o, P, Q, q.w, dt, m > 0.1 ? [e * 0.8, -0.7, 0.1] : null); p.still = kit.length > 1 || sd === 'R';
+        if (q.pour > 0 && glass) { const w = S(0, 0.25, q.pour) * (1 - S(0.75, 1, q.pour)), into = glass.o.localToWorld(V(0, 0.07, 0)), dir = V(-e * 0.94, -0.34, 0.1).applyAxisAngle(Y, y0).normalize(), Q1 = new THREE.Quaternion().setFromUnitVectors(Y, dir), neck = into.clone().add(V(0, 0.045, 0)); Q.slerp(Q1, w); P.lerp(neck.clone().addScaledVector(dir, -o.top), w); if (w > 0.93) { jet = [neck, glass.o.localToWorld(V(0, -0.05 + 0.1 * glass.lv, 0))]; glass.lv = Math.min(1, glass.lv + dt * 0.45); } }
+        p.hold(sd, q.o, P, Q, q.w, dt, m > 0.1 ? [e * 0.42, -1, 0.05] : null); p.still = kit.length > 1 || sd === 'R';
         if (!puffs || q.w < 0.8) continue; const tip = q.o.localToWorld(V(0, o.top, 0)), drag = S(0.75, 1, m); if (cig) o.ember.material.color.setRGB(0.9 + 2.6 * drag, 0.22 + 0.5 * drag, 0.03); else o.ember.material.color.setRGB(0.05 + 0.3 * drag, 0.1 + 1.6 * drag, 0.12 + 2.2 * drag); q.wisp = cig ? (q.wisp || 0) - dt : 1; if (q.wisp < 0) { q.wisp = 0.09; this.fx.smoke(tip.x, tip.y, tip.z, 0, 0.16, 0, 0.12); }
         if (q.puff > 0) { q.puff -= dt; q.ex = (q.ex || 0) - dt; if (q.ex < 0 && q.puff < 1.3) { q.ex = 0.035; const g = 1.1 * Math.min(1, q.puff + 0.2); for (let i = cig ? 1 : 3; i > 0; i--) this.fx.smoke(lips.x + out.x * 0.03, lips.y, lips.z + out.z * 0.03, out.x * g * (cig ? 1 : rnd(0.7, 1.3)), 0.05, out.z * g * (cig ? 1 : rnd(0.7, 1.3)), cig ? 1 : 1.7); } const fc = p.body.face; if (fc) fc.open = Math.max(fc.open, 0.35); }
       }
     }
-    this.comfort(dt); this.brood(dt); this.guest?.after?.(dt, t); this.fx.update(dt, this.wind, this.lit); this.foam.update(dt, (x, z) => this.level(x, z), this.lit, this.flow);
+    this.jet.set(...(jet || [null])); this.comfort(dt); this.brood(dt); this.guest?.after?.(dt, t); this.fx.update(dt, this.wind, this.lit); this.foam.update(dt, (x, z) => this.level(x, z), this.lit, this.flow);
   }
   dispose() { for (const id in this.sw) this.people[id]?.g.removeFromParent(); this.sw = {}; this.fx.dispose(); this.foam.dispose(); this.group.removeFromParent(); this.R.swim = 0; }
 }

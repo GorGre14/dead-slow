@@ -10,7 +10,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **19 exercises**: Izola, Piran, Strunjan and Koper, a trip from Izola to Piran, and free sailing along the whole coast.
 - **Four boats**: Blue Balls, a light 8 m sport boat, and three larger yachts of 28, 38 and 46 feet.
 - **Boat handling**: wind and gusts, leeway, prop walk, mooring lines, fenders, anchor and chain, sails, and damage with a repair bill.
-- **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder. There are two loudspeakers far too big for the boat, and vodka and wine straight from the bottle. Hands close around whatever they hold: glass, bottle, cigarette or e-cigarette.
+- **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder. There are two loudspeakers far too big for the boat, vodka and wine straight from the bottle, Laško in bottles and cans, and Havana Club poured into cola with ice and lime (`js/drinks.js`). Hands close around whatever they hold: glass, bottle, cigarette or e-cigarette.
 - **Two crews**: the whole party of eight, or only dudes, who are sad because no girls came. In the exercise of that name you cheer them up.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
 
