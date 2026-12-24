@@ -6,7 +6,7 @@ import { hullOutline, fenderPoints } from './boats.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t;
 
 // A rope that hangs, stretches and swings, rebuilt every frame
-class Rope {
+export class Rope {
   constructor(group, color, r = 0.013) {
     this.N = 16; this.K = 5; this.r = r; const n = (this.N + 1) * this.K; this.p = new Float32Array(n * 3); this.n = new Float32Array(n * 3); const idx = []; for (let i = 0; i < this.N; i++) for (let k = 0; k < this.K; k++) { const a = i * this.K + k, b = i * this.K + (k + 1) % this.K; idx.push(a, a + this.K, b, b, a + this.K, b + this.K); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.n, 3)); g.setIndex(idx); this.mesh = new THREE.Mesh(g, std({ color, roughness: 0.92, side: THREE.DoubleSide })); this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.mesh.visible = false; group.add(this.mesh); this.pts = Array.from({ length: this.N + 1 }, () => V3());

@@ -83,7 +83,8 @@ export class Company {
     // a hard knock: hold on
     if (this.shock > 0) for (const id of MATES) { const p = this.people[id]; if (!p.moving && !this.party.away(id) && !['sit', 'kneesUp', 'rail', 'supine', 'flat', 'prone', 'hike', 'lounge', 'drink', 'sheet'].includes(p.pose)) W[id] = { k: this.key[id], sp: p.spot, pose: 'brace', keep: true }; }
     // the line being passed
-    const j = crew.job; this.job = null; if (j) { let id = this.who(j.id); if (W[id] && W[id].pose === 'brace') delete W[id]; if (this.party.away(id)) id = free(['dark', 'fair', 'vida', 'iris']) || 'tony'; if (id === 'tony') delete W.tony; this.job = id; const sp = this.spotFor('line' + j.id, () => this.byCleat(j.c.bp, 'throwA')); put(id, 'line' + j.id, sp, { pose: j.d.rule === 'buoy' || j.d.rule === 'lazy' ? (j.t < j.T * 0.4 ? 'point' : 'crouch') : j.t < j.T * 0.42 ? 'throwA' : 'throwB', gaze: local(j.c.cleat.x, j.c.cleat.z), hurry: true }); }
+    const j = crew.job; this.job = null; if (j && !j.own) { // own: thrown by the player's own hand
+      let id = this.who(j.id); if (W[id] && W[id].pose === 'brace') delete W[id]; if (this.party.away(id)) id = free(['dark', 'fair', 'vida', 'iris']) || 'tony'; if (id === 'tony') delete W.tony; this.job = id; const sp = this.spotFor('line' + j.id, () => this.byCleat(j.c.bp, 'throwA')); put(id, 'line' + j.id, sp, { pose: j.d.rule === 'buoy' || j.d.rule === 'lazy' ? (j.t < j.T * 0.4 ? 'point' : 'crouch') : j.t < j.T * 0.42 ? 'throwA' : 'throwB', gaze: local(j.c.cleat.x, j.c.cleat.z), hurry: true }); }
     // lines being hauled or eased
     for (const l of sim.lines) if (l.haul) { let id = this.who(l.id); if (W[id] || this.party.away(id)) id = free(['dark', 'fair', 'vida', 'iris']); if (id) put(id, 'line' + l.id, this.spotFor('line' + l.id, () => this.byCleat(l.bp, 'haul')), { pose: 'haul', gaze: local(l.shore[0], l.shore[1]), hurry: true }); }
     // anchor: one at the bow, looking down the chain
@@ -91,8 +92,8 @@ export class Company {
     // a fender under load: hands there
     if (this.fend) { const f = this.fend, id = f.id && !W[f.id] && !this.party.away(f.id) ? f.id : MATES.filter(q => !W[q] && !this.party.away(q)).sort((p, q) => this.far(p, f) - this.far(q, f))[0]; if (id) { f.id = id; put(id, 'fend' + f.k, f.sp, { pose: 'fend', gaze: [f.sp[0] * 2.2, 0.2, f.sp[2]], hurry: true }); } }
     // sails going up or down
-    if (this.sailT.main > 0) { const id = free(['dark', 'fair']); if (id) put(id, 'mast', this.spotFor('mast', () => this.mastSpot()), { pose: 'halyard', gaze: [0, 8, -R.b.mastX], hurry: true }); }
-    if (this.sailT.jib > 0) { const id = free(['fair', 'iris']); if (id) put(id, 'jib', this.spotFor('jib', () => D.at(H * 0.6, -0.3, 0.3, 'haul')), { pose: 'haul', gaze: [0, 5, -H * 0.8], hurry: true }); }
+    const own = R.hands?.held; if (this.sailT.main > 0 && own !== 'mainUp') { const id = free(['dark', 'fair']); if (id) put(id, 'mast', this.spotFor('mast', () => this.mastSpot()), { pose: 'halyard', gaze: [0, 8, -R.b.mastX], hurry: true }); }
+    if (this.sailT.jib > 0 && own !== 'jibUp') { const id = free(['fair', 'iris']); if (id) put(id, 'jib', this.spotFor('jib', () => D.at(H * 0.6, -0.3, 0.3, 'haul')), { pose: 'haul', gaze: [0, 5, -H * 0.8], hurry: true }); }
     if (sailing && this.trimT > 0) { const id = free(['vida', 'fair']), side = -wind; if (id) put(id, 'winch' + side, this.spotFor('winch' + side, () => this.bench(side, 0.8, 'sheet')), { gaze: [side * 1.2, 5, -H * 0.4] }); }
     // hiking out, or a quiet hour, or stations for coming alongside
     const heel = Math.abs(roll); if (sailing && heel > 0.2) { const n = [0.0, 0.28, 0.56, 0.84]; ['dark', 'fair', 'iris', 'vida'].forEach((id, i) => put(id, 'hike' + i + wind, this.spotFor('hike' + i + wind, () => this.rail(wind, n[i], 'hike')), { gaze: i % 2 ? [wind * -2, 6, -2] : [0, 1.5, -20] })); }

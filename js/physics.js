@@ -62,7 +62,7 @@ export class Sim {
       heave: 0, vHeave: 0, pitch: 0, vPitch: 0, surf: 0, crewY: 0,
     };
     { const w = env.windAt(start.x, start.z), S = Math.sin(this.s.h), C = Math.cos(this.s.h), s = this.s; s.awa = Math.atan2(-(w[0] * C + w[1] * S), -((w[0] * S - w[1] * C) - s.u)); s.side = sgn(s.awa); s.boom = s.clew = Math.min(40, Math.abs(s.awa) * 28) * s.side; }
-    this.ctl = { lever: start.lever || 0, wheel: 0, thruster: 0, mainUp: !!start.main, jibOut: !!start.jib, sheet: start.sheet ?? 0.6 };
+    this.ctl = { lever: start.lever || 0, wheel: 0, thruster: 0, mainUp: !!start.main, jibOut: !!start.jib, sheet: start.sheet ?? 0.6, jibSheet: null, mainAt: null, jibAt: null, run: true }; // jibSheet: the jib's own sheet, null when it follows the main. mainAt, jibAt: how far up a sail is held by hand, null when the crew hoists. run: the motor is running
     this.engineOk = true; this.time = 0;
     this.lines = []; this.anchor = null;
     this.F = {}; this.events = []; this.contacts = new Map();
@@ -97,14 +97,14 @@ export class Sim {
     s.rudder += clamp(want - s.rudder, -b.wheelRate * dt, b.wheelRate * dt);
 
     // Engine and gearbox. The lever passes through neutral, and the clutch takes a moment.
-    const lv = this.engineOk ? c.lever : 0, wantGear = Math.abs(lv) < 0.07 ? 0 : sgn(lv);
+    const on = this.engineOk && c.run, lv = on ? c.lever : 0, wantGear = Math.abs(lv) < 0.07 ? 0 : sgn(lv);
     if (wantGear !== s.gear) {
       if (s.gear !== 0) { s.gear = 0; s.gearT = 0.55; this.events.push({ t: 'gear', g: 0 }); }
       else if (s.gearT > 0) s.gearT -= dt;
       else if (s.rpm < b.idle * 1.35) { s.gear = wantGear; s.gearT = 0.4; if (wantGear) this.events.push({ t: 'gear', g: wantGear }); }
     } else if (s.gearT > 0) s.gearT -= dt;
     const lvA = clamp((Math.abs(lv) - 0.1) / 0.9, 0, 1), top = lv < 0 ? 0.85 : 1;
-    const rpmWant = !this.engineOk ? 0 : s.gear === wantGear ? b.idle + lvA * (b.maxRpm * top - b.idle) : b.idle;
+    const rpmWant = !on ? 0 : s.gear === wantGear ? b.idle + lvA * (b.maxRpm * top - b.idle) : b.idle;
     s.rpm += (rpmWant - s.rpm) * Math.min(1, dt / (rpmWant > s.rpm ? 0.75 : 0.45));
 
     // Velocity through the water
@@ -178,10 +178,10 @@ export class Sim {
     X += wfx; Y += wfy; N += wfy * ce; this.K += wfy * b.ceH; F.wind = wfy; F.windX = wfx; F.ce = ce;
 
     // Sails
-    s.main += clamp((c.mainUp ? 1 : 0) - s.main, -dt / 4, dt / 7); s.jib += clamp((c.jibOut ? 1 : 0) - s.jib, -dt / 4, dt / 4);
+    s.main += c.mainAt != null ? clamp(c.mainAt - s.main, -dt / 1.1, dt / 1.4) : clamp((c.mainUp ? 1 : 0) - s.main, -dt / 4, dt / 7); s.jib += c.jibAt != null ? clamp(c.jibAt - s.jib, -dt / 0.9, dt / 1.2) : clamp((c.jibOut ? 1 : 0) - s.jib, -dt / 4, dt / 4);
     const A = Math.abs(s.awa) * 57.2958, side = sgn(s.awa); F.sail = 0; F.sailX = 0;
     if (Math.abs(s.awa) > 0.05 && (side === s.side || Math.abs(s.awa) < 2.92)) { if (side !== s.side && !this.light && s.main > 0.5) this.swing = { from: s.boom, down: A > 90, V, t: 0 }; s.side = side; } // by the lee she holds on for a while, then the boom comes over all at once
-    const mLim = 5 + (1 - c.sheet) * 77, jLim = 11 + (1 - c.sheet) * 62;
+    const mLim = 5 + (1 - c.sheet) * 77, jLim = 11 + (1 - (c.jibSheet ?? c.sheet)) * 62;
     s.boom += (Math.min(mLim, Math.min(A, 82)) * s.side - s.boom) * Math.min(1, dt * (this.swing?.down ? 1.6 + V * 0.45 : 2.6)); if (this.swing) this.boomOver(dt, V);
     s.clew += (Math.min(jLim, Math.min(A, 80)) * s.side - s.clew) * Math.min(1, dt * 3.2);
     s.mainAoa = Math.max(0, A - Math.abs(s.boom)); s.jibAoa = Math.max(0, A - Math.abs(s.clew));

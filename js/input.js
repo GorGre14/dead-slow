@@ -27,8 +27,8 @@ export class Input {
   lineUp(id) { const p = this.press[id]; if (!p) return; delete this.press[id]; const crew = this.round.crew; if (p.how === 'haul' && p.t < HOLD) { crew.tighten(id); this.tell('line', { id, result: 'tighten' }); } else crew.haul(id, 0); }
   letGo(id) { if (!this.enabled) return; const crew = this.round.crew; if (id === '*') { if (this.round.sim.lines.length) { crew.letGoAll(); this.tell('line', { id: '*', result: 'letgo' }); } } else if (crew.line(id) || crew.job?.id === id) { crew.letGo(id); this.tell('line', { id, result: 'letgo' }); } }
   anchor() { if (!this.enabled) return; const s = this.round.sim, a = s.anchor; if (!a) { s.dropAnchor(); this.tell('anchor', 'drop'); } else { a.mode = a.mode === 'free' ? 'brake' : 'free'; this.tell('anchor', a.mode); } }
-  sail(which) { if (!this.enabled) return; const k = which === 'main' ? 'mainUp' : 'jibOut'; this.c[k] = !this.c[k]; this.tell(which, this.c[k]); }
-  sheet(v) { if (!this.enabled) return; this.c.sheet = clamp(v, 0, 1); if (this.round.autoTrim) { this.round.autoTrim = false; this.tell('trim', false); } }
+  sail(which) { if (!this.enabled) return; const k = which === 'main' ? 'mainUp' : 'jibOut'; this.c[k] = !this.c[k]; this.c[which + 'At'] = null; this.tell(which, this.c[k]); }
+  sheet(v) { if (!this.enabled) return; this.c.sheet = clamp(v, 0, 1); this.c.jibSheet = null; if (this.round.autoTrim) { this.round.autoTrim = false; this.tell('trim', false); } }
   trim() { if (!this.enabled) return; this.round.autoTrim = !this.round.autoTrim; this.tell('trim', this.round.autoTrim); }
   fast(v) { const i = FAST.indexOf(this.state.fast); this.state.fast = v ?? (this.state.canFast || i > 0 ? FAST[(i + 1) % FAST.length] : 1); if (v == null && !this.state.canFast && i === 0) this.tell('fast', 'near'); }
 
@@ -45,14 +45,14 @@ export class Input {
     if (hit) { this.keys.set(k, true); e.preventDefault(); }
   }
   up(e) { const k = e.code, v = this.keys.get(k); if (v === undefined) return; this.keys.delete(k); if (typeof v === 'string') this.lineUp(v); if (k === 'KeyH') this.hold('heave', false); }
-  start(d) { const c = this.c; this.stop = 0; if (c.lever === 0) { c.lever = d * IDLE; } this.moved = true; } // first press engages the gear
+  start(d) { const c = this.c; this.stop = 0; c.run = true; /* whoever sits nearest pulls the cord */ if (c.lever === 0) { c.lever = d * IDLE; } this.moved = true; } // first press engages the gear
   on(...k) { for (const q of k) if (this.keys.has(q)) return true; return false; }
 
   step(dt) {
     if (!this.enabled || !this.round) return; const c = this.c, h = this.held; this.gamepad(dt); for (const id in this.press) { const p = this.press[id]; p.t += dt; if (p.how === 'haul' && p.t >= HOLD) this.round.crew.haul(id, 1); }
     const up = this.on('KeyW', 'ArrowUp') - this.on('KeyS', 'ArrowDown'); if (up && !(this.stop && this.stop === up)) { const o = c.lever, n = clamp(o + up * dt * (Math.abs(o) < 0.12 ? 0.35 : 0.62), -1, 1); if (o && Math.sign(n) !== Math.sign(o) || Math.abs(n) < IDLE * 0.98 && Math.sign(o) !== up) { c.lever = 0; this.stop = up; } else c.lever = n; } if (!up) this.stop = 0;
     const turn = this.on('KeyD', 'ArrowRight') - this.on('KeyA', 'ArrowLeft'); if (turn) { this.mid = false; this.moved = true; const back = c.wheel * turn < 0; c.wheel = clamp(c.wheel + turn * dt * (back ? 2.4 : 1.15), -1, 1); } else if (this.mid || this.centre && !h.helm) { const q = dt * 2.2; c.wheel = Math.abs(c.wheel) <= q ? 0 : c.wheel - Math.sign(c.wheel) * q; if (!c.wheel) this.mid = false; }
-    const sw = (this.on('KeyE') || h.right ? 1 : 0) - (this.on('KeyQ') || h.left ? 1 : 0) + (this.padSwing || 0); c.thruster = clamp(sw, -1, 1);
+    const sw = (this.on('KeyE') || h.right ? 1 : 0) - (this.on('KeyQ') || h.left ? 1 : 0) + (this.padSwing || 0) + (this.handSwing || 0); c.thruster = clamp(sw, -1, 1);
     const sh = this.on('Period') - this.on('Comma'); if (sh) this.sheet(c.sheet + sh * dt * 0.42);
   }
   // Fast-forward is for open water. Called every frame, also while the demo skipper drives
