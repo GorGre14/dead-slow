@@ -1,12 +1,13 @@
-// Cameras: chase (drag to look around, wheel or pinch to zoom), helm, from above, masthead, and a slow orbit behind the menu.
+// Cameras: chase (drag to look around, wheel or pinch to zoom), eyes (first person, see pov.js), helm, from above, masthead, and a slow orbit behind the menu.
 import * as THREE from 'three';
 
-export const CAMS = ['chase', 'helm', 'above', 'mast'];
+export const CAMS = ['chase', 'eyes', 'helm', 'above', 'mast'];
 const V = (x, y, z) => new THREE.Vector3(x, y, z), D = Math.PI / 180, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+const NONE = { left: 0, right: 0, top: 0, bottom: 0 };
 export class Cams {
   constructor(el) {
-    this.cam = new THREE.PerspectiveCamera(50, 1, 0.12, 15000); this.cam.layers.enable(1); this.mode = 'chase'; this.az = 0; this.el = 26 * D; this.zoom = 1; this.lookAz = 0; this.lookEl = 0; this.head = 0; this.pos = V(0, 5, 0); this.tgt = V(0, 0, 0); this.cut = true; this.shake = 0; this.inset = { left: 0, right: 0, top: 0, bottom: 0 }; this.ptr = new Map(); this.orbit = 0; this.view = [0, 0];
+    this.el0 = el; this.cam = new THREE.PerspectiveCamera(50, 1, 0.12, 15000); this.cam.layers.enable(1); this.mode = 'chase'; this.az = 0; this.el = 26 * D; this.zoom = 1; this.lookAz = 0; this.lookEl = 0; this.head = 0; this.pos = V(0, 5, 0); this.tgt = V(0, 0, 0); this.cut = true; this.shake = 0; this.inset = { left: 0, right: 0, top: 0, bottom: 0 }; this.ptr = new Map(); this.orbit = 0; this.view = [0, 0];
     el.addEventListener('pointerdown', e => { if (e.target !== el) return; this.ptr.set(e.pointerId, [e.clientX, e.clientY]); try { el.setPointerCapture(e.pointerId); } catch { /* gone already */ } });
     el.addEventListener('pointermove', e => {
       const p = this.ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1];
@@ -15,7 +16,7 @@ export class Cams {
     const up = e => this.ptr.delete(e.pointerId); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     el.addEventListener('wheel', e => { e.preventDefault(); this.dolly(Math.exp(clamp(e.deltaY, -80, 80) * 0.0022)); }, { passive: false });
   }
-  turn(dx, dy) { if (this.mode === 'helm' || this.mode === 'mast') { this.lookAz = wrap(this.lookAz + dx * 0.0042); this.lookEl = clamp(this.lookEl + dy * 0.0035, -1.2, this.mode === 'mast' ? 1.3 : 0.6); this.idle = 0; } else { this.az = wrap(this.az - dx * 0.0055); this.el = clamp(this.el + dy * 0.0045, 0.04, 1.5); this.touched = true; } }
+  turn(dx, dy) { if (this.mode === 'eyes') { if (document.pointerLockElement !== this.el0) this.pov?.look(dx, dy, 0.0042); } else if (this.mode === 'helm' || this.mode === 'mast') { this.lookAz = wrap(this.lookAz + dx * 0.0042); this.lookEl = clamp(this.lookEl + dy * 0.0035, -1.2, this.mode === 'mast' ? 1.3 : 0.6); this.idle = 0; } else { this.az = wrap(this.az - dx * 0.0055); this.el = clamp(this.el + dy * 0.0045, 0.04, 1.5); this.touched = true; } }
   dolly(k) { this.zoom = clamp(this.zoom * k, 0.45, this.mode === 'above' ? 6 : 5); }
   set(mode) { if (!CAMS.includes(mode) || mode === this.mode) return; this.mode = mode; this.lookAz = this.lookEl = 0; this.cut = true; if (mode === 'above') this.zoom = Math.max(1, this.zoom); }
   next() { this.set(CAMS[(CAMS.indexOf(this.mode) + 1) % CAMS.length]); return this.mode; }
@@ -24,6 +25,7 @@ export class Cams {
   bump(v) { this.shake = Math.min(1, this.shake + v * 0.9); }
 
   update(dt, { model, sim, water, floor, menu, reduced }) { // floor(x, z) → height of whatever is under the camera
+    if (this.pov?.on) { this.shake = 0; this.cut = true; this.pov.view(this.cam, dt, reduced); this.pos.copy(this.cam.position); return; }
     const s = sim.s, b = sim.b, k = b.loa / 8, cam = this.cam, y = water.h; let pos, tgt, fov = 50; model.group.updateWorldMatrix(true, false); model.body.updateWorldMatrix(true, false);
     this.lev = this.cut ? y : (this.lev || 0) + (y - (this.lev || 0)) * (1 - Math.exp(-dt * 1.6)); // over a big sea the camera rises and falls too, a little later than the boat
     if (menu) { this.orbit += dt * (reduced ? 0 : 0.035); const a = s.h + 0.9 + Math.sin(this.orbit) * 0.75, d = 15.5 * k; pos = V(s.x + Math.sin(a) * d, 3.1 * k + Math.sin(this.orbit * 0.7) * 0.7, s.z - Math.cos(a) * d); tgt = V(s.x, 1.9 * k, s.z); fov = 42; } else if (this.mode === 'chase') {
@@ -41,5 +43,6 @@ export class Cams {
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
   // keep the boat in the middle of the part of the window the panels leave free
-  frame(w, h, dt = 1) { const i = this.inset, q = 1 - Math.exp(-dt * 6); this.view[0] += ((i.left - i.right) / 2 - this.view[0]) * q; this.view[1] += ((i.top - i.bottom) / 2 - this.view[1]) * q; const c = this.cam; c.aspect = w / h; c.setViewOffset(w, h, -this.view[0], -this.view[1], w, h); }
+  frame(w, h, dt = 1) { const eyes = this.pov?.on, i = eyes ? NONE : this.inset, q = eyes ? 1 : 1 - Math.exp(-dt * 6); this.view[0] += ((i.left - i.right) / 2 - this.view[0]) * q; this.view[1] += ((i.top - i.bottom) / 2 - this.view[1]) * q; const c = this.cam; c.aspect = w / h; c.near = eyes ? 0.07 : 0.12; // your own hands are close
+     c.setViewOffset(w, h, -this.view[0], -this.view[1], w, h); }
 }

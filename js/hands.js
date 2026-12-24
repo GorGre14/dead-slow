@@ -31,9 +31,9 @@ export class Hands {
     this.game = game; this.needs = 0; this.side = 'R'; this.load = 0; this.g = null; this.phase = 0; this.rmb = false; this.told = {}; this.cool = {}; this.flow = 0;
     this.group = new THREE.Group(); this.tail = new Rope(this.group, '#d9c23a', 0.008); this.cast = new Rope(this.group, '#f3f1e8', 0.011); this.coil = this.makeCoil(); this.hook = this.makeAnchor(); this.fists = [];
     const el = this.el = document.createElement('div'); el.id = 'grip'; el.hidden = true; el.innerHTML = '<b></b><i><i></i></i><span></span>'; document.getElementById('app').append(el);
-    addEventListener('keyup', e => { if (e.code === 'KeyE') this.up(); }); addEventListener('mouseup', e => { if (e.button === 0) this.up(); if (e.button === 2) this.slip(false); }); addEventListener('mousedown', e => { if (e.button === 2 && this.on) this.slip(true); });
+    addEventListener('keyup', e => { if (e.code === 'KeyE' || e.code === 'Enter') this.up(); }); addEventListener('mouseup', e => { if (e.button === 0) this.up(); if (e.button === 2) this.slip(false); }); addEventListener('mousedown', e => { if (e.button === 2 && this.on) this.slip(true); });
     addEventListener('contextmenu', e => { if (this.on) e.preventDefault(); }); addEventListener('blur', () => this.release()); addEventListener('wheel', e => { if (this.g?.rope) { if (e.deltaY > 0) this.pull(0.16); } }, { passive: true });
-    addEventListener('keydown', e => { if (e.repeat || !this.g) return; if (e.code === 'KeyX') { e.preventDefault(); e.stopImmediatePropagation(); this.fling(); } else if (e.code === 'KeyE' && this.g.stuck) { e.preventDefault(); e.stopImmediatePropagation(); this.release(); } }, true);
+    addEventListener('keydown', e => { if (e.repeat || !this.g) return; if (e.code === 'KeyX') { e.preventDefault(); e.stopImmediatePropagation(); this.fling(); } else if ((e.code === 'KeyE' || e.code === 'Enter') && this.g.stuck) { e.preventDefault(); e.stopImmediatePropagation(); this.release(); } }, true);
     addEventListener('mousedown', e => { if (e.button === 0 && this.g?.stuck) { e.preventDefault(); e.stopImmediatePropagation(); this.release(); } }, true);
   }
   get pov() { return this.game.pov; }
@@ -71,7 +71,7 @@ export class Hands {
 
   // ---- taking hold and letting go
   grab(g) {
-    if (!this.on || this.g) return; const c = this.R.sim.ctl; this.g = { ...g, t: 0, w: 0, down: true, hand: this.handFor(g) }; this.phase = 0; if (g.rope) { this.W.take(g.id); this.W.held = g.id; } if (g.kind === 'motor') this.g.lever = c.lever;
+    this.pov.release('tiller');     if (!this.on || this.g) return; const c = this.R.sim.ctl; this.g = { ...g, t: 0, w: 0, down: true, hand: this.handFor(g) }; this.phase = 0; if (g.rope) { this.W.take(g.id); this.W.held = g.id; } if (g.kind === 'motor') this.g.lever = c.lever;
     this.pov.claim('hands', { walk: false, look: (dx, dy) => this.move(dx, dy) }); this.count(this.g); this.side = this.g.hand;
   }
   // Two hands for the heavy ropes. A sheet makes do with one when the other holds a beer or the tiller, and then pulls at half strength
@@ -83,7 +83,7 @@ export class Hands {
   where(g) { const P = this.P; return g.kind === 'main' ? P.main : g.kind === 'jib' ? P.jib[this.lee] : g.kind === 'motor' ? P.throttle() : g.kind === 'cord' ? P.motor : null; }
   up() { const g = this.g; if (!g || g.stuck) return; g.down = false; if (g.kind === 'throw') return this.launch(); if (g.kind === 'anchor') return this.heave(); if (g.t < 0.22 && g.kind !== 'cord') { g.stuck = true; return; } this.release(); }
   release() { const g = this.g; if (!g) return; this.g = null; this.needs = 0; if (g.rope) { this.W.drop(g.id); this.W.held = null; } this.game.input.handSwing = 0; this.pov.release?.('hands'); this.tail.hide(); this.coil.visible = this.hook.visible = false; this.el.hidden = true; }
-  slip(on) { this.rmb = on; const g = this.g; if (g?.rope) this.W.slip(g.id, on); }
+  slip(on) { this.rmb = on; const g = this.g; if (!g && this.pov) { if (on && this.pov.place === 'helm' && !this.pov.owner) this.pov.claim('tiller', { look: dx => this.steer(dx) }); else if (!on) this.pov.release('tiller'); } if (g?.rope) this.W.slip(g.id, on); }
   fling() { const g = this.g; if (!g) return; if (g.rope) { const v = g.id === 'mainUp' && this.R.sim.s.main > 0.5; this.W.fling(g.id); const run = this.W.run[g.id]; this.g = { ...g, rope: false }; this.release(); this.W.run[g.id] = run; this.W.held = null; if (v) this.say('heap', 40); } else if (g.kind === 'motor') { this.W.kill(); this.release(); } else this.release(); }
 
   // the mouse is the arm. Returns true when the movement was used up
@@ -161,6 +161,7 @@ export class Hands {
 
   // At the helm the rudder talks back: a hard-pressed boat pulls the tiller out of straight, and the mouse with the right button pushes it
   tiller(dt) { const sim = this.R.sim, s = sim.s, c = sim.ctl, I = this.game.input, f = this.W.helmLoad, busy = I.on('KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight') || I.held.helm || this.rmb && !this.g; this.helmPull = clamp(f / 260, 0, 1.4); if (!busy && f > 60 && s.stw > 0.8) { const lee = Math.atan2(s.leeway + s.r * this.R.b.rudX, s.stw) / this.R.b.rudderMax; c.wheel += clamp(lee - c.wheel, -1, 1) * clamp((f - 60) / 900, 0, 0.3) * dt; } }
+  // the tiller goes where the hand goes, so the bow goes the other way; a wheel turns like a wheel
   steer(dx) { if (!this.on || this.pov.place !== 'helm' || !this.rmb || this.g) return false; const c = this.R.sim.ctl, k = this.R.b.wheel ? 1 : -1; this.game.input.mid = false; this.game.input.moved = true; c.wheel = clamp(c.wheel + k * dx * 0.0035 / (1 + (this.helmPull || 0)), -1, 1); return true; }
 
   // the boom and your head share the same air

@@ -89,6 +89,17 @@ function simplify(P, N, T, keep, c) { // vertex clustering: one place per cluste
   for (let i = 0; i < keep.length; i += 3) { const a = map[keep[i]], b = map[keep[i + 1]], d = map[keep[i + 2]]; if (a !== b && b !== d && a !== d) id.push(a, b, d); } return geometry(new Float32Array(pos), new Float32Array(nor), new Uint16Array(uv), new Uint8Array(si), new Uint8Array(sw), new Uint16Array(id));
 }
 
+// Every triangle in four, the new corners lifted onto the curve the normals describe. For a body seen through its own eyes
+export function refine(g) {
+  const A = g.attributes, ix = g.index.array, n = A.position.count, P = A.position.array, N = A.normal.array, S = A.skinIndex.array, W = A.skinWeight.array, mid = new Map(), pair = [], id = []; const m = (a, b) => { const k = a < b ? a * 65536 + b : b * 65536 + a; let v = mid.get(k); if (v === undefined) { v = n + pair.length; pair.push([Math.min(a, b), Math.max(a, b)]); mid.set(k, v); } return v; };
+  for (let i = 0; i < ix.length; i += 3) { const a = ix[i], b = ix[i + 1], c = ix[i + 2], d = m(a, b), e = m(b, c), f = m(c, a); id.push(a, d, f, d, b, e, f, e, c, d, e, f); }
+  const G = new THREE.BufferGeometry(), t = n + pair.length; for (const k in A) { const o = A[k], z = o.itemSize, q = new o.array.constructor(t * z); q.set(o.array.subarray(0, n * z)); if (k !== 'skinIndex' && k !== 'skinWeight') pair.forEach(([a, b], i) => { for (let c = 0; c < z; c++) q[(n + i) * z + c] = (o.array[a * z + c] + o.array[b * z + c]) / 2; }); G.setAttribute(k, new THREE.BufferAttribute(q, z, o.normalized)); }
+  const p = G.attributes.position.array, u = G.attributes.normal.array, s = G.attributes.skinIndex.array, w = G.attributes.skinWeight.array; pair.forEach(([a, b], i) => {
+    const v = (n + i) * 3, x = [0, 1, 2].map(c => P[b * 3 + c] - P[a * 3 + c]), da = x[0] * N[a * 3] + x[1] * N[a * 3 + 1] + x[2] * N[a * 3 + 2], db = x[0] * N[b * 3] + x[1] * N[b * 3 + 1] + x[2] * N[b * 3 + 2]; for (let c = 0; c < 3; c++) p[v + c] += (db * N[b * 3 + c] - da * N[a * 3 + c]) / 8; const l = Math.hypot(u[v], u[v + 1], u[v + 2]) || 1; for (let c = 0; c < 3; c++) u[v + c] /= l;
+    const J = new Map(); for (const r of [a, b]) for (let c = 0; c < 4; c++) if (W[r * 4 + c]) J.set(S[r * 4 + c], (J.get(S[r * 4 + c]) || 0) + W[r * 4 + c]); const L = [...J].sort((q, r) => r[1] - q[1]).slice(0, 4), T = L.reduce((q, r) => q + r[1], 0); let left = 255; L.forEach(([j, v2], c) => { const k = c === L.length - 1 ? left : Math.min(left, Math.round(v2 / T * 255)); left -= k; s[(n + i) * 4 + c] = j; w[(n + i) * 4 + c] = k; });
+  }); G.setIndex(new THREE.BufferAttribute(t > 65535 ? new Uint32Array(id) : new Uint16Array(id), 1)); G.attributes.position.setUsage(THREE.DynamicDrawUsage); return G;
+}
+
 // ---- things they wear, fitted to the head and the wrist
 function fitCap(q) { // follows the highest hair in every direction, like a real cap would
   const J = q.J.head, H = [q.hair, q.body].map(g => g.attributes.position.array), C = [0, q.J.eyL.y + 0.012, J.z + 0.012], NA = 28, NE = 9, R = Array.from({ length: NE + 1 }, () => new Float32Array(NA)), E0 = 0.16, dir = (a, e) => [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)];
