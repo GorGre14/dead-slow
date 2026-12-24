@@ -5,12 +5,14 @@ import * as THREE from 'three';
 export const AIR = {
   uHaze: { value: new THREE.Color(0.6, 0.7, 0.8) }, uHazeK: { value: 0.0012 }, uSunGlow: { value: new THREE.Color(1, 0.9, 0.7) }, uSunDir: { value: new THREE.Vector3(0.4, 0.6, 0.3) },
   uScatter: { value: new THREE.Color(0.01, 0.16, 0.2) }, uAbs: { value: new THREE.Vector3(0.42, 0.11, 0.09) }, uTime: { value: 0 },
+  uWl: { value: new THREE.Vector3(0, 0, 0) }, // x, z and height of the wave the boat is on: the waterline there, still water further off
 };
 export const AIR_GLSL = `
-uniform vec3 uHaze, uSunGlow, uSunDir, uScatter, uAbs; uniform float uHazeK; varying vec3 vWP;
+uniform vec3 uHaze, uSunGlow, uSunDir, uScatter, uAbs; uniform float uHazeK; uniform vec3 uWl; varying vec3 vWP;
 vec3 airy(vec3 c){
   vec3 d = vWP - cameraPosition; float L = length(d);
-  if (vWP.y < -0.005 && cameraPosition.y > 0.0) { float p = L * (-vWP.y) / max(cameraPosition.y - vWP.y, 0.05); vec3 T = exp(-uAbs * (p + 0.7 * -vWP.y)); c = c * T + uScatter * (1.0 - T); }
+  vec2 wq = vWP.xz - uWl.xy; float wl = uWl.z * exp(-dot(wq, wq) * .004), wd = wl - vWP.y;
+  if (wd > 0.005 && cameraPosition.y > wl) { float p = L * wd / max(cameraPosition.y - vWP.y, 0.05); vec3 T = exp(-uAbs * (p + 0.7 * wd)); c = c * T + uScatter * (1.0 - T); }
   float s = pow(max(dot(d / L, uSunDir), 0.0), 6.0); vec3 hz = mix(uHaze, uSunGlow, s * 0.55);
   return mix(c, hz, (1.0 - exp(-L * uHazeK * 0.62)) * 0.92);
 }`;

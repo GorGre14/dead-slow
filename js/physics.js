@@ -109,7 +109,7 @@ export class Sim {
 
     // Velocity through the water
     const S = Math.sin(s.h), C = Math.cos(s.h), st = this.env.streamAt(s.x, s.z, this._st || (this._st = [0, 0])), wv = this.sea || this.env.sea;
-    if (!this.light && wv?.flow) { const q = wv.flow(s.x, s.z, this.env.t, this._fl || (this._fl = [0, 0])); st[0] += q[0] * 0.7; st[1] += q[1] * 0.7; } // water in a crest runs with the wave, in a trough against it
+    if (!this.light && wv?.flow) { const q = wv.flow(s.x, s.z, this.env.t, this._fl || (this._fl = [0, 0])); this.still(q); st[0] += q[0] * 0.7; st[1] += q[1] * 0.7; } // water in a crest runs with the wave, in a trough against it
     const uc = st[0] * S - st[1] * C, vc = st[0] * C + st[1] * S;
     const u = s.u - uc, v = s.v - vc, r = s.r;
 
@@ -150,7 +150,7 @@ export class Sim {
     Y += W; N += W * b.propX * 1.35; F.walk = W;
 
     // Waves push, twist and lift her. The forecast runs without them.
-    const sea = this.light ? null : this.ride.step(this, dt), heel = Math.abs(s.roll); if (sea) { X += sea.X; Y += sea.Y; N += sea.N; F.wave = sea.X; }
+    const sea = this.light ? null : this.ride.step(this, dt), heel = Math.abs(s.roll); if (sea) { const q = this._wf || (this._wf = [0, 0]); q[0] = S * sea.X + C * sea.Y; q[1] = S * sea.Y - C * sea.X; const k = this.still(q); X += F.wave = S * q[0] - C * q[1]; Y += C * q[0] + S * q[1]; N += sea.N * k; }
     const bite = (sea ? sea.stern : 1) * clamp(1 - (heel - 0.5) / 0.7, 0.2, 1); // laid over or lifted out by a wave, the rudder loses its grip
 
     // Rudder: part of it sits in the propeller race when going ahead
@@ -251,9 +251,16 @@ export class Sim {
   }
 
   // ---- Contact with pontoons, quays, piles, rocks and other boats
+  // Close to a quay the wave and its echo cancel: the water there goes up and down but not in and out. Takes that part out of v.
+  still(v) { const w = this.wall; if (!w || w.k >= 1) return 1; const a = (v[0] * w.nx + v[1] * w.nz) * (1 - w.k); v[0] -= a * w.nx; v[1] -= a * w.nz; return w.k; }
+  findWall() {
+    const s = this.s, q = this._wq || (this._wq = {}), w = this.wall || (this.wall = { k: 1, nx: 0, nz: 0 }); let d = 7;
+    for (const o of this.near) if (o.kind === 'quay' && o.pts) { pointPoly(s.x, s.z, o.pts, q); if (q.d < d) { d = q.d; w.nx = q.nx; w.nz = q.nz; } }
+    const x = Math.max(0, d / 7); w.k = x * x * (3 - 2 * x);
+  }
   doContacts(dt) {
     this.nearT -= dt; const s = this.s;
-    if (this.nearT <= 0) { this.nearT = 0.25; const r = this.R + 2; this.near = this.world.near ? this.world.near(s.x, s.z, r) : this.world.obstacles.filter(o => (o.cx - s.x) ** 2 + (o.cz - s.z) ** 2 < (o.R + r) ** 2); this.sound(); }
+    if (this.nearT <= 0) { this.nearT = 0.25; const r = this.R + 2; this.near = this.world.near ? this.world.near(s.x, s.z, r) : this.world.obstacles.filter(o => (o.cx - s.x) ** 2 + (o.cz - s.z) ** 2 < (o.R + r) ** 2); this.findWall(); this.sound(); }
     if (this.shoal) this.ground(dt);
     if (!this.near.length) return;
     const S = Math.sin(s.h), C = Math.cos(s.h);

@@ -25,6 +25,7 @@ export class Cams {
 
   update(dt, { model, sim, water, floor, menu, reduced }) { // floor(x, z) → height of whatever is under the camera
     const s = sim.s, b = sim.b, k = b.loa / 8, cam = this.cam, y = water.h; let pos, tgt, fov = 50; model.group.updateWorldMatrix(true, false); model.body.updateWorldMatrix(true, false);
+    this.lev = this.cut ? y : (this.lev || 0) + (y - (this.lev || 0)) * (1 - Math.exp(-dt * 1.6)); // over a big sea the camera rises and falls too, a little later than the boat
     if (menu) { this.orbit += dt * (reduced ? 0 : 0.035); const a = s.h + 0.9 + Math.sin(this.orbit) * 0.75, d = 15.5 * k; pos = V(s.x + Math.sin(a) * d, 3.1 * k + Math.sin(this.orbit * 0.7) * 0.7, s.z - Math.cos(a) * d); tgt = V(s.x, 1.9 * k, s.z); fov = 42; } else if (this.mode === 'chase') {
       this.head += wrap(s.h - this.head) * (1 - Math.exp(-dt * 1.7)); const a = this.head + Math.PI + this.az, d = 13.2 * k * this.zoom * clamp(0.9 / cam.aspect, 1, 1.6), c = Math.cos(this.el); pos = V(s.x + Math.sin(a) * d * c, 1.1 * k + Math.sin(this.el) * d, s.z - Math.cos(a) * d * c); tgt = V(s.x + Math.sin(s.h) * 1.2 * k, 1.35 * k, s.z - Math.cos(s.h) * 1.2 * k);
     } else if (this.mode === 'above') { const d = 27 * k * this.zoom, a = this.touched ? this.head + this.az : 0; pos = V(s.x - Math.sin(a) * 0.02 * d, y + d, s.z + Math.cos(a) * 0.02 * d); tgt = V(s.x, 0, s.z); } else {
@@ -32,6 +33,7 @@ export class Cams {
       const yaw = this.lookAz, pit = this.lookEl + (mast ? -1.18 : -0.13); if (!this.ptr.size && !mast) { this.idle = (this.idle || 0) + dt; if (this.idle > 4) { this.lookAz *= Math.exp(-dt * 1.2); this.lookEl *= Math.exp(-dt * 1.2); } }
       const f = V(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), -Math.cos(yaw) * Math.cos(pit)); tgt = pos.clone().add(f.applyQuaternion(model.group.quaternion).multiplyScalar(10));
     }
+    if (menu || this.mode === 'chase') { pos.y += this.lev; tgt.y += this.lev; }
     const rigid = this.mode === 'helm' || this.mode === 'mast'; if (menu || !rigid) { const under = floor(pos.x, pos.z); pos.y = Math.max(pos.y, 0.55 + Math.max(0, water.height(pos.x, pos.z, sim.env.t)), under + 1.1); }
     if (this.cut || rigid && !menu) { this.pos.copy(pos); this.tgt.copy(tgt); this.cut = false; } else { const q = 1 - Math.exp(-dt * (menu ? 2.5 : 7)); this.pos.lerp(pos, q); this.tgt.lerp(tgt, 1 - Math.exp(-dt * 9)); if (this.pos.distanceTo(pos) > 60) this.cut = true; }
     cam.position.copy(this.pos); if (this.shake > 0.01) { this.shake *= Math.exp(-dt * 5); if (!reduced) { const w = this.shake * 0.09 * k; cam.position.x += Math.sin(sim.time * 61) * w; cam.position.y += Math.sin(sim.time * 73) * w; } } else this.shake = 0;
