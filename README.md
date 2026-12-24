@@ -22,6 +22,8 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **Two crews**: the whole party of eight, or only dudes, who are sad because no girls came. In the exercise of that name you cheer them up.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
 
+![Hoisting the main with your own hands](docs/hands.jpg)
+
 ![The container quay and the cruise quay in Koper](docs/koper.jpg)
 
 ![The start menu, a sea chart of the coast](docs/menu.jpg)
