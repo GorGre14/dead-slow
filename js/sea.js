@@ -10,7 +10,7 @@ const G = 9.81, S = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a)
 const FETCH = [[0, 22], [45, 17], [90, 14], [135, 10], [180, 30], [225, 110], [270, 95], [315, 32], [360, 22]];
 const fetchFrom = b => { b = (b % 360 + 360) % 360; for (let i = 1; i < FETCH.length; i++) if (b <= FETCH[i][0]) { const [a, p] = FETCH[i - 1], [c, q] = FETCH[i]; return (p + (q - p) * (b - a) / (c - a)) * 1000; } return 22000; };
 // Significant height (m) and peak period (s) after some hours of wind U (m/s) over a fetch F (m)
-export function growth(U, F) { if (U < 0.5) return { hs: 0.015, tp: 1.1 }; const hours = 2.5 + 3.5 * S(8, 18, U), x = Math.min(G * F / (U * U), Math.pow(G * hours * 3600 / U / 77.23, 1.5), 22000); return { hs: Math.max(0.015, 0.0016 * Math.sqrt(x) * U * U / G), tp: Math.max(1.1, 0.286 * Math.cbrt(x) * U / G) }; }
+export function growth(U, F) { if (U < 0.5) return { hs: 0.015, tp: 1.1 }; const hours = 2.5 + 3.5 * S(8, 18, U), x = Math.min(G * F / (U * U), Math.pow(G * hours * 3600 / U / 77.23, 1.5), 22000); return { hs: Math.max(0.015, 0.0016 * Math.sqrt(x) * U * U / G), tp: Math.max(1.1, 0.25 * Math.cbrt(x) * U / G) }; }
 
 // ---- lee of the land: how much of the open-water wave height reaches each cell of a 100 m grid over the whole coast
 const LS = 100, LX = Math.ceil(GRID.nx * GRID.st / LS) + 1, LZ = Math.ceil(GRID.nz * GRID.st / LS) + 1; let wet = null; const leeCache = new Map();
@@ -32,9 +32,9 @@ export class Sea {
     this.from = from; this.wind = wind; this.hs = (hs ?? g.hs) * scale; this.tp = tp ?? g.tp * Math.sqrt(Math.max(0.5, Math.min(1.6, scale))); this.lee = frame ? { d: leeMap(bearing), nx: LX, nz: LZ, x0: GRID.x0, z0: GRID.z0, st: LS } : null;
     const a = from * Math.PI / 180; this.dir = [-Math.sin(a), Math.cos(a)]; this.waves = this.build(); this.level = 1;
   }
-  // Slices of a JONSWAP spectrum, each with its own direction. w: [kx, kz, omega, amplitude, phase, dx, dz]
+  // Slices of a wind-sea spectrum (Donelan), each with its own direction. w: [kx, kz, omega, amplitude, phase, dx, dz]
   build() {
-    const R = rand(4711), fp = 1 / this.tp, lo = 0.72, hi = 3.3, W = []; let e = 0; for (let i = 0; i < NW; i++) { const q = (i + 0.25 + 0.5 * R()) / NW, r = lo * Math.pow(hi / lo, q), s = r < 1 ? 0.07 : 0.09, spec = Math.pow(r, -5) * Math.exp(-1.25 * Math.pow(r, -4)) * Math.pow(2.6, Math.exp(-((r - 1) ** 2) / (2 * s * s))) * r, spread = 0.26 + 0.42 * Math.min(1, Math.abs(r - 1)), om = 2 * Math.PI * fp * r, k = om * om / G, o = (R() + R() - 1) * 1.5 * spread, c = Math.cos(o), n = Math.sin(o), dx = this.dir[0] * c - this.dir[1] * n, dz = this.dir[0] * n + this.dir[1] * c; W.push([dx * k, dz * k, om, Math.sqrt(spec), R() * 6.28318, dx, dz]); e += spec / 2; }
+    const R = rand(4711), fp = 1 / this.tp, lo = 0.72, hi = 3.3, W = []; let e = 0; for (let i = 0; i < NW; i++) { const q = (i + 0.25 + 0.5 * R()) / NW, r = lo * Math.pow(hi / lo, q), s = r < 1 ? 0.07 : 0.09, spec = Math.pow(r, -4) * Math.exp(-Math.pow(r, -4)) * Math.pow(2.6, Math.exp(-((r - 1) ** 2) / (2 * s * s))) * r, spread = 0.26 + 0.42 * Math.min(1, Math.abs(r - 1)), om = 2 * Math.PI * fp * r, k = om * om / G, o = (R() + R() - 1) * 1.5 * spread, c = Math.cos(o), n = Math.sin(o), dx = this.dir[0] * c - this.dir[1] * n, dz = this.dir[0] * n + this.dir[1] * c; W.push([dx * k, dz * k, om, Math.sqrt(spec), R() * 6.28318, dx, dz]); e += spec / 2; }
     const m = this.hs / 4 / Math.sqrt(e); let ka = 0, v = 0; for (const w of W) { w[3] *= m; const k = Math.hypot(w[0], w[1]) * w[3]; ka += k; v += k * k / 2; } this.q = Math.min(1, 0.92 / Math.max(ka, 1e-6)); this.slope = Math.sqrt(v); return W; // q: how peaked the crests are, slope: rms steepness
   }
   // share of the open-sea wave height at a point, 0.035 in a marina to 1 outside

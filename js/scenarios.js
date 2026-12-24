@@ -186,6 +186,13 @@ export const SCENARIOS = [
     },
   },
   {
+    id: 'neverin', venue: 'race', title: 'Neverin', place: 'Off Piran, in a summer storm', diff: 0, time: 'storm', wind: wind(245, 38, 52, { shift: 12 }), free: true, far: true, trim: true,
+    goal: 'No task and no clock. Ride it out, or run for Piran.',
+    brief: 'Ten minutes ago people were swimming. Now the sky over Savudrija is black, the sea is up and the beer is still cold.',
+    how: ['Keep the bow or the stern to the big ones. Beam on is how people end up swimming.', 'Bare poles and the engine are plenty. A scrap of jib if you want to surf.', 'The rocks under Punta are to leeward. Piran harbour is behind them, and it is calm in there.'],
+    setup(H) { H.mark('Red mark', ...CUPS.leeward, '#d5302a'); return { rig: 'alongside', start: { x: -40, z: 60, h: 245 - H.frame.rot, kn: 2 }, goal: { type: 'free' } }; },
+  },
+  {
     id: 'open', venue: 'marina', title: 'The whole coast', place: 'Koper to Piran', diff: 0, time: 'golden', wind: wind(312, 7, 10), free: true,
     goal: 'No task and no clock. Set your own weather and go where you like.',
     brief: 'Koper, Izola, Strunjan and Piran at true scale, engine and sails, any berth that is empty.',
@@ -204,5 +211,5 @@ export const SCENARIOS = [
   },
 ];
 // Where each exercise is on the coast (world metres) and the wind in its own frame
-const SPOT = { first: [-36, 46], finger: [-54, -12], backout: [-66, -12], blownoff: [46, -66], gap: [45, -66], sternto: [-48, -62], anchor: [-30, -62], raft: [45, -62], ferry: [124, -8], pinned: [45, -66], lunch: [20, -40], buoy: [30, 6], dead: [-33, -18], daysail: [-100, -400], cans: [0, 330], coasthop: [-3000, -900], bora: [-57, -12], open: [0, -300] };
+const SPOT = { first: [-36, 46], finger: [-54, -12], backout: [-66, -12], blownoff: [46, -66], gap: [45, -66], sternto: [-48, -62], anchor: [-30, -62], raft: [45, -62], ferry: [124, -8], pinned: [45, -66], lunch: [20, -40], buoy: [30, 6], dead: [-33, -18], daysail: [-100, -400], cans: [0, 330], coasthop: [-3000, -900], bora: [-57, -12], open: [0, -300], neverin: [-60, 60] };
 for (const s of SCENARIOS) { const F = VENUES[s.venue].frame; s.wind.from = ((s.wind.true - F.rot) % 360 + 360) % 360; s.at = F.world(...SPOT[s.id]); s.harbour = VENUES[s.venue].name; }

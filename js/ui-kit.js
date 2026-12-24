@@ -21,4 +21,4 @@ export const ICON = {
 export const STAR = on => `<svg viewBox="0 0 24 24" class="star${on ? ' on' : ''}" aria-hidden="true"><path d="M12 2.6l2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 17.5l-6 3.4 1.4-6.7-5-4.6 6.7-.8z"/></svg>`;
 export const stars = (n, max = 3) => `<span class="stars" role="img" aria-label="${n} of ${max} stars">${Array.from({ length: max }, (_, i) => STAR(i < n)).join('')}</span>`;
 export const boatName = b => b.id === 'pi702' ? 'Blue Balls' : b.name;
-export const TIME = { morning: 'Morning', midday: 'Midday', golden: 'Late afternoon', dusk: 'Dusk', overcast: 'Overcast', night: 'Night', dawn: 'Dawn' };
+export const TIME = { morning: 'Morning', midday: 'Midday', golden: 'Late afternoon', dusk: 'Dusk', overcast: 'Overcast', rain: 'Rain', storm: 'Thunderstorm', night: 'Night', dawn: 'Dawn' };

@@ -7,7 +7,8 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 ## What is in it
 
 - **The coast from Koper to Piran**, built from open map data: harbours, piers, houses, cliffs, church towers, port cranes and moored boats.
-- **18 exercises**: Izola, Piran, Strunjan and Koper, a trip from Izola to Piran, and free sailing along the whole coast.
+- **19 exercises**: Izola, Piran, Strunjan and Koper, a trip from Izola to Piran, free sailing along the whole coast, and a summer storm off Piran.
+- **Sea and sky**: waves that grow with wind, fetch and shelter, breaking crests, surf, rain, lightning and eight kinds of light. `js/sea.js` holds the wave model that both the picture and the physics read.
 - **Four boats**: Blue Balls, a light 8 m sport boat, and three larger yachts of 28, 38 and 46 feet.
 - **Boat handling**: wind and gusts, leeway, prop walk, mooring lines, fenders, anchor and chain, sails, and damage with a repair bill.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
