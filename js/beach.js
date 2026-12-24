@@ -1,4 +1,5 @@
 // The sandy town beach of Portorož, east of the pavilions, behind a pale stone walk: where the sand lies, where the rows of parasols stand and where the palms grow. World metres, no graphics here.
+import { nightGround } from './night/route.js';
 import { COASTS, ground, houses, mainland } from './geo.js';
 
 const PARTS = [[-4470, -4366, 2380, 2492]]; // [x0, x1, z0, z1] stretches of shore with sand
@@ -10,7 +11,7 @@ export function beach() {
     let nx = 0, nz = 0; for (const e of [-8, 0, 8]) { const q = mainland.at(x + (bx - ax) / l * e, z + (bz - az) / l * e); nx += q.nx; nz += q.nz; } const n = Math.hypot(nx, nz) || 1; nx /= n; nz /= n; let b = 9; while (b < 46 && !blocked(x + nx * (b + 1), z + nz * (b + 1)) && mainland.at(x + nx * b, z + nz * b).d > b * 0.8) b++; if (b < 15) { if (on) strips.push(null); on = false; continue; } strips.push({ x, z, nx, nz, a: 9, b }); on = true; } k -= l; } }
   for (let i = 1; i < strips.length - 1; i++) { const p = strips[i - 1], q = strips[i], r = strips[i + 1]; if (p && q && r) q.w = Math.min(q.b, (p.b + q.b + r.b) / 3); } strips.forEach((q, i) => { if (!q) return; q.b = q.w || q.b; const h = Math.atan2(-q.nz, -q.nx); for (let d = 12; d < q.b - 4; d += 5.2) rows.push([q.x + q.nx * d, q.z + q.nz * d, h]); if (i % 2 === 0) { const x = q.x + q.nx * (q.b + 1.6), z = q.z + q.nz * (q.b + 1.6); if (!blocked(x, z)) palms.push([x, z]); } });
   const a = 8.4 * Math.PI / 180; for (let u = -58; u <= 74; u += 11) { const v = 30 + (Math.round(u / 11) & 1) * 8, x = -4538 + u * Math.cos(a) - v * Math.sin(a), z = 2248 + u * Math.sin(a) + v * Math.cos(a); if (!blocked(x, z)) palms.push([x, z]); } // in front of the old grand hotel
-  return done = { strips, rows, palms: palms.map(p => [...p, ground(p[0], p[1])]) };
+  return done = { strips, rows, palms: palms.filter(p => !nightGround(...p)).map(p => [...p, ground(p[0], p[1])]) };
 }
 
 // The shore road of Portorož, on its real line

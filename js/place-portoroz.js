@@ -7,7 +7,7 @@ import { CLUB } from './night/route.js';
 import { Site, smallTower, slab, W, salt } from './site.js';
 
 // houses on the map that are drawn here instead [x, z, r]
-export const SKIP = [[-6275.1, 2000.8, 12], [-6048, 2264.6, 14], [-6071, 2178, 12], [-4509.7, 2253.1, 12], [-4564, 2100, 4], [-6089, 2173, 5], [-5809, 1569, 6]];
+export const SKIP = [[-6275.1, 2000.8, 12], [-6048, 2264.6, 14], [-6071, 2178, 12], [-4509.7, 2253.1, 12], [-4564, 2100, 4], [-6089, 2173, 5], [-5809, 1569, 6], [-4529, 2352.5, 5]];
 // houses that need a word of explanation [x, z, changes]
 // the hotel quarter; heights measured on Street View, colours too
 export const SPECIAL = [
@@ -38,7 +38,7 @@ export function build(M, R, L) {
   // Hotel Slovenija: the tower with its overhanging roof, over a low shopping front
   { const y = ground(-4757, 2291), q = new Site(M, -4757, 2289, 160, y), h = 26; q.box(0, 0, 33, 22, -3, h, '#e9e7e1', S.BLOCK, { g: 0, nf: 8, bay: 3.8, sd: 123 }); for (let i = 3; i < 8; i++) q.box(0, 0, 36, 25, i * h / 8 - 0.12, i * h / 8 + 0.95, '#f6f5f0', S.PAINT, { cap: '#cfcabd' }); q.box(0, 0, 38, 27, h, h + 0.5, '#d9d8d3', S.PAINT).box(3, 0, 12, 8, h + 0.5, h + 3.2, '#e9e5da', S.PAINT); }
   // the pavilions on the paved waterfront: a white one, and the square one with the green glass roof
-  { const y = ground(-4600, 2347); new Site(M, -4600, 2346, 5, y).box(0, 0, 43, 40, -2, 4.6, '#f3f1ea', S.SHOP, { g: 0, nf: 1, bay: 4.6, sd: 124, cap: '#dcdad4' }); const q = new Site(M, -4538, 2352, 6.3, ground(-4538, 2352)); q.box(0, 0, 45, 36, -2, 4.4, '#e6e4dc', S.SHOP, { g: 0, nf: 1, bay: 4.6, sd: 125 }).box(0, 0, 48, 39, 4.4, 5, '#a9c9c1', S.PAINT, { cap: '#7fb0a8' }).box(0, 0, 14, 12, 5, 6.2, '#cfe0da', S.PAINT, { cap: '#94bdb5' }); }
+  { const y = ground(-4600, 2347); new Site(M, -4600, 2346, 5, y).box(0, 0, 43, 40, -2, 4.6, '#f3f1ea', S.SHOP, { g: 0, nf: 1, bay: 4.6, sd: 124, cap: '#dcdad4' }); const q = new Site(M, -4538, 2348, 6.3, ground(-4538, 2348)); q.box(0, 0, 45, 36, -2, 4.4, '#e6e4dc', S.SHOP, { g: 0, nf: 1, bay: 4.6, sd: 125 }).box(0, 0, 48, 39, 4.4, 5, '#a9c9c1', S.PAINT, { cap: '#7fb0a8' }).box(0, 0, 14, 12, 5, 6.2, '#cfe0da', S.PAINT, { cap: '#94bdb5' }); }
   // Obala, two lanes either side of a planted strip
   for (let i = 0; i < OBALA.length - 1; i++) { const [ax, az] = OBALA[i], [bx, bz] = OBALA[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 8), side = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }, N = k => { const a = side(OBALA[Math.max(0, k - 1)], OBALA[Math.max(1, k)]), b = side(OBALA[Math.min(OBALA.length - 2, k)], OBALA[Math.min(OBALA.length - 1, k + 1)]); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }, n0 = N(i), n1 = N(i + 1); for (let k = 0; k < n; k++) for (const [o0, o1, col] of [[-7.4, -4.2, '#5c5e60'], [-4.2, -1, '#5c5e60'], [-1, 1, '#5d7440'], [1, 4.2, '#5c5e60'], [4.2, 7.4, '#5c5e60']]) { const at = (t, o) => { const x = ax + (bx - ax) * t + (n0[0] + (n1[0] - n0[0]) * t) * o, z = az + (bz - az) * t + (n0[1] + (n1[1] - n0[1]) * t) * o; return [x, ground(x, z) + 0.16, z]; }; M.poly([at(k / n, o1), at((k + 1) / n, o1), at((k + 1) / n, o0), at(k / n, o0)], rgb(col), S.FLAT, 12); } }
   const m = new Site(M, -4259.5, 2768.8, 95.4); m.box(-6, -6, 74, 17, -4, 33, '#ece8de', S.BLOCK, { g: 0, nf: 10, bay: 4, sd: 77, st4: [S.BLOCK, S.PLAIN, S.BLOCK, S.PLAIN] });

@@ -102,7 +102,7 @@ export const ARM = [[-3600, 736], [-3498, 733], [-3415, 743], [-3352, 739], [-33
 export const ROJE = [[-3700, 944], [-3587, 972], [-3457, 986], [-3303, 996], [-3168, 1003], [-3168, 1019], [-3303, 1012], [-3457, 1002], [-3587, 988], [-3704, 960]];
 export const FLAT = 1.7; // height of the mud round the ponds
 export function inside(p, x, z) { let c = false, e = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); e = Math.min(e, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); if (a[1] > z !== b[1] > z && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c ? e : -e; } // metres inside a polygon, negative outside
-export const wetland = (x, z) => x < -3720 || x > -3020 || z < 310 || z > 1035 ? -99 : Math.max(inside(STJUZA, x, z), inside(PANS, x, z), inside(ARM, x, z), inside(ROJE, x, z));
+export const wetland = (x, z) => x < -3720 || x > -3020 || z < 310 || z > 1035 ? -99 : Math.max(inside(STJUZA, x, z), inside(PANS, x, z), inside(ARM, x, z) + 9, inside(ROJE, x, z) + 9);
 function shape(x, z) { // { d: distance inland, h: height, cliff: 0..1 how much this stretch of shore is a cliff, quay: 0..1 walled waterfront, w: how far inland the cliff face reaches }
   const a = mainland.at(x, z), d = a.d, nx_ = a.nx, nz_ = a.nz; if (d < 40) { const di = isles.at(x, z).d; if (di > d) return { d: di, h: di > 0 ? quayTop(x, z) : 0, cliff: 0, quay: 1, w: 0 }; }
   const quay = inTown(x, z); if (d <= 0) return { d, h: 0, cliff: 0, quay, w: 0 };
