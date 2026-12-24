@@ -45,18 +45,18 @@ export class Hands {
   // a new round: the same hands on other ropes
   begin(round, model) {
     this.release(); this.R = round; this.m = model; this.W = new Ropework(round); round.hands = this.W; this.was = null; this.shot = null; this.cast.hide(); this.tail.hide(); this.wasAt = null; model.body.add(this.group, this.coil, this.hook); this.places(); for (const t of this.mine || []) this.pov.things.remove?.(t.id); this.mine = []; const add = t => { this.mine.push(t); this.pov.things.add(t); };
-    const P = this.P, c = round.sim.ctl, s = round.sim.s, E = 'hand:', rope = (id, at, label, when, o = {}) => add({ id: E + id, at, r: o.r || 1.5, label, when: () => this.free && when(), use: () => this.grab({ id, rope: true, kind: o.kind || id, label: o.name || id }) });
+    const P = this.P, c = round.sim.ctl, s = round.sim.s, E = 'hand:', rope = (id, at, label, when, o = {}) => add({ id: E + id, at, r: o.r || 2, label, when: () => this.free && when(), use: () => this.grab({ id, rope: true, kind: o.kind || id, label: o.name || id }) });
     rope('main', () => P.main, () => 'Main sheet', () => s.main > 0.1, { name: 'Main sheet' });
     rope('jib', () => P.jib[this.lee], () => 'Jib sheet', () => s.jib > 0.1, { name: 'Jib sheet' });
     rope('mainUp', () => P.mainUp, () => s.main > 0.9 ? 'Main halyard' : s.main > 0.05 ? 'Main halyard, half way' : 'Hoist the main', () => true, { name: 'Main halyard' });
     rope('jibUp', () => P.jibUp, () => s.jib > 0.9 ? 'Jib halyard' : 'Hoist the jib', () => true, { name: 'Jib halyard' });
-    rope('chain', () => P.bow, () => round.sim.anchor.mode === 'free' ? 'Grab the chain' : 'Anchor chain', () => !!round.sim.anchor, { name: 'Anchor chain', r: 1.7 });
-    add({ id: E + 'anchor', at: () => P.bow, r: 1.7, label: () => 'Throw the anchor', when: () => this.free && !round.sim.anchor && round.sim.depth < 40, use: () => this.grab({ id: 'anchor', kind: 'anchor', label: 'Anchor' }) });
+    rope('chain', () => P.bow, () => round.sim.anchor.mode === 'free' ? 'Grab the chain' : 'Anchor chain', () => !!round.sim.anchor, { name: 'Anchor chain', r: 2.1 });
+    add({ id: E + 'anchor', at: () => P.bow, r: 2.1, label: () => 'Throw the anchor', when: () => this.free && !round.sim.anchor && round.sim.depth < 40, use: () => this.grab({ id: 'anchor', kind: 'anchor', label: 'Anchor' }) });
     for (const d of round.crew.defs) {
       const spot = () => this.cleat(d); rope(d.id, spot, () => d.name, () => !!round.crew.line(d.id), { kind: 'line', name: d.name });
-      add({ id: E + 'throw:' + d.id, at: spot, r: 1.6, label: () => d.rule === 'buoy' ? 'Catch the buoy' : d.rule === 'lazy' ? 'Fish up the lazy line' : `Throw the ${d.name.toLowerCase()}`, when: () => this.free && !round.crew.line(d.id) && !round.crew.job && !!round.crew.cand[d.id], use: () => { if (d.rule === 'buoy' || d.rule === 'lazy') { const q = round.crew.request(d.id); if (q !== 'ok') this.game.input.tell('line', { id: d.id, result: q }); else round.crew.job.own = true; } else this.grab({ id: d.id, kind: 'throw', label: d.name, power: 0 }); } });
+      add({ id: E + 'throw:' + d.id, at: spot, r: 2.1, label: () => d.rule === 'buoy' ? 'Catch the buoy' : d.rule === 'lazy' ? 'Fish up the lazy line' : `Throw the ${d.name.toLowerCase()}`, when: () => this.free && !round.crew.line(d.id) && !round.crew.job && !!round.crew.cand[d.id], use: () => { if (d.rule === 'buoy' || d.rule === 'lazy') { const q = round.crew.request(d.id); if (q !== 'ok') this.game.input.tell('line', { id: d.id, result: q }); else round.crew.job.own = true; } else this.grab({ id: d.id, kind: 'throw', label: d.name, power: 0 }); } });
     }
-    if (P.motor) add({ id: E + 'motor', at: () => c.run ? P.throttle() : P.motor, r: 1.6, label: () => c.run ? 'Motor' : 'Starter cord', when: () => this.free && round.sim.engineOk, use: () => this.grab(c.run ? { id: 'motor', kind: 'motor', label: 'Motor' } : { id: 'cord', kind: 'cord', label: 'Starter cord', out: 0, v: 0 }) });
+    if (P.motor) add({ id: E + 'motor', at: () => c.run ? P.throttle() : P.motor, r: 2.1, label: () => c.run ? 'Motor' : 'Starter cord', when: () => this.free && round.sim.engineOk, use: () => this.grab(c.run ? { id: 'motor', kind: 'motor', label: 'Motor' } : { id: 'cord', kind: 'cord', label: 'Starter cord', out: 0, v: 0 }) });
   }
   get free() { return !this.g && this.on; }
   get lee() { return this.R.sim.s.awa > 0 ? 0 : 1; } // the working winch: 0 port, 1 starboard
