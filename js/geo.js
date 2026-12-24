@@ -112,7 +112,8 @@ function shape(x, z) { // { d: distance inland, h: height, cliff: 0..1 how much 
 }
 // Lawns that somebody keeps short: [x, z, length, width, degrees, ride-on mower]
 export const LAWNS = [[492, -722, 46, 26, 22.5, 1], [-256, 152, 30, 18, 112.5, 0], [-5314, 1110, 34, 20, 157.5, 0], [-5848, 2180, 30, 18, 135, 0], [-4904, 2380, 34, 20, 0, 0], [-3802, 192, 40, 24, 112.5, 1], [5500, -896, 40, 22, 22.5, 1], [5908, -1631, 26, 12, 148, 0], [5712, -1060, 90, 46, 133, 1]];
-export const onLawn = (x, z, m = 0) => LAWNS.some(([a, b, w, d, r]) => { const e = r * Math.PI / 180, c = Math.cos(e), s = Math.sin(e), u = (x - a) * c + (z - b) * s, v = (z - b) * c - (x - a) * s; return Math.abs(u) < w / 2 + m && Math.abs(v) < d / 2 + m; });
+const LAWN = LAWNS.map(([a, b, w, d, r]) => { const e = r * Math.PI / 180; return [a, b, w, d, Math.cos(e), Math.sin(e)]; });
+export const onLawn = (x, z, m = 0) => LAWN.some(([a, b, w, d, c, s]) => { if (Math.abs(x - a) + Math.abs(z - b) > w + d + 3 * m) return false; const u = (x - a) * c + (z - b) * s, v = (z - b) * c - (x - a) * s; return Math.abs(u) < w / 2 + m && Math.abs(v) < d / 2 + m; });
 export const ground = (x, z) => profile(x, z).h;
 
 // ---- depth of the sea bed (negative), from the distance to the shore d < 0

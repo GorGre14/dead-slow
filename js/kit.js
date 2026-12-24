@@ -64,6 +64,9 @@ export function initMats() {
   mats.glass = std({ color: '#10181d', roughness: 0.08, metalness: 0.4 });
 }
 
+// Boxes, bars and balls come by the thousand, mostly in a few sizes: each size is made once and then only put in its place
+const shapes = new Map(), M3 = new THREE.Matrix3(), shape = (key, make) => { let s = shapes.get(key); if (s) return s; const g = make().toNonIndexed(); s = { P: g.attributes.position.array, N: g.attributes.normal.array }; if (shapes.size > 1500) shapes.clear(); shapes.set(key, s); return s; };
+
 export class Builder {
   constructor() { this.parts = {}; }
   _p(m) { return this.parts[m] || (this.parts[m] = { pos: [], nor: [], col: [] }); }
@@ -72,15 +75,23 @@ export class Builder {
     const p = this._p(mat), P = g.attributes.position.array, N = g.attributes.normal.array; C.set(color);
     for (let i = 0; i < P.length; i++) { p.pos.push(P[i]); p.nor.push(N[i]); } for (let i = 0; i < P.length / 3; i++) p.col.push(C.r, C.g, C.b); return this;
   }
-  box(mat, color, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0) { const m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V(1, 1, 1)); return this.geo(new THREE.BoxGeometry(w, h, d), mat, color, m); }
+  // the same for one of the shapes above; tall: stretched so far along its axis first
+  put({ P, N }, mat, color, mx, tall = 1) {
+    const { pos, nor, col } = this._p(mat), m = mx.elements, n = M3.getNormalMatrix(mx).elements; C.set(color);
+    for (let i = 0; i < P.length; i += 3) {
+      const x = P[i], y = P[i + 1] * tall, z = P[i + 2], a = N[i], b = N[i + 1], c = N[i + 2], u = n[0] * a + n[3] * b + n[6] * c, v = n[1] * a + n[4] * b + n[7] * c, w = n[2] * a + n[5] * b + n[8] * c, l = Math.sqrt(u * u + v * v + w * w) || 1;
+      pos.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]); nor.push(u / l, v / l, w / l); col.push(C.r, C.g, C.b);
+    } return this;
+  }
+  box(mat, color, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0) { const m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V(1, 1, 1)); return this.put(shape(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)), mat, color, m); }
   // round bar between two points
   bar(mat, color, a, b, r0, r1 = r0, seg = 6) {
     const A = V(...a), B = V(...b), L = A.distanceTo(B); if (L < 1e-5) return this; const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), B.clone().sub(A).normalize());
-    return this.geo(new THREE.CylinderGeometry(r1, r0, L, seg, 1), mat, color, new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, V(1, 1, 1)));
+    const even = r0 === r1, h = even ? 1 : L; return this.put(shape(`c${r1},${r0},${h},${seg}`, () => new THREE.CylinderGeometry(r1, r0, h, seg, 1)), mat, color, new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, V(1, 1, 1)), even ? L : 1);
   }
-  cap(mat, color, a, b, r, seg = 7) { const A = V(...a), B = V(...b), L = Math.max(0.001, A.distanceTo(B)); const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), B.clone().sub(A).normalize()); return this.geo(new THREE.CapsuleGeometry(r, L, 3, seg), mat, color, new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, V(1, 1, 1))); }
+  cap(mat, color, a, b, r, seg = 7) { const A = V(...a), B = V(...b), L = Math.max(0.001, A.distanceTo(B)); const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), B.clone().sub(A).normalize()); return this.put(shape(`p${r},${L},${seg}`, () => new THREE.CapsuleGeometry(r, L, 3, seg)), mat, color, new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, V(1, 1, 1))); }
   tube(mat, color, pts, r, seg = 24, rs = 6, closed = false) { return this.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p)), closed), seg, r, rs, closed), mat, color); }
-  ball(mat, color, x, y, z, r, sy = 1, seg = 10) { return this.geo(new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.7)), mat, color, new THREE.Matrix4().makeScale(1, sy, 1).setPosition(x, y, z)); }
+  ball(mat, color, x, y, z, r, sy = 1, seg = 10) { return this.put(shape(`s${r},${seg}`, () => new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.7))), mat, color, new THREE.Matrix4().makeScale(1, sy, 1).setPosition(x, y, z)); }
   disc(mat, color, a, b, r, seg = 14) { return this.bar(mat, color, a, b, r, r, seg); }
   // surface through a grid of points rows[i][j]; smooth normals
   sheet(mat, color, rows, flip = false) { return this.geo(sheetGeo(rows, flip), mat, color); }
