@@ -4,7 +4,7 @@ import { std, canvasTex } from './kit.js';
 import { rng } from './env.js';
 
 // What a surface is. The fragment shader draws accordingly.
-export const S = { OLD: 0, VILLA: 1, BLOCK: 2, HALL: 3, STONE: 4, TILE: 5, FLAT: 6, SHOP: 7, CHURCH: 8, PLAIN: 9, PAINT: 10, GLOW: 11, STRIPE: 12, BOX: 13, HULL: 14, CABIN: 15 };
+export const S = { OLD: 0, VILLA: 1, BLOCK: 2, HALL: 3, STONE: 4, TILE: 5, FLAT: 6, SHOP: 7, CHURCH: 8, PLAIN: 9, PAINT: 10, GLOW: 11, STRIPE: 12, BOX: 13, HULL: 14, CABIN: 15, POND: 16 };
 export const FH = 2.95; // storey height
 
 // ---- the one material
@@ -30,6 +30,7 @@ void town(inout vec3 c, inout float rough, inout vec3 emi){
     k *= 1. - .6 * cov(y, .08, fw.y); k *= 1. - .3 * cov(y - 2.6, .1, fw.y); c = k; rough = .62; return; }
   if (st == 14.) { // plated steel: weld seams, a few streaks of rust from the scuppers
     float pl = max(cov(fract(q.x / 9.) - .5, .004, fw.x / 9.), cov(fract(q.y / 2.6) - .5, .01, fw.y / 2.6)); c *= .88 + .24 * n1.r; c *= 1. - .16 * pl * exp(-fw.x * 3.); float sk = texture2D(uTn, vec2(q.x * .11 + sd, q.y * .012)).g; c = mix(c, vec3(.20, .085, .035), smoothstep(.60, .82, sk) * .42 * fract(sd * .37)); rough = .38; return; }
+  if (st == 16.) { c *= .85 + .3 * n2.g; rough = .07 + .05 * n1.r; return; } // still water
   if (st == 15.) { // white superstructure: a row of square windows to every deck, lit at night
     float nf = max(vS.w, 1.), nb = max(vS.z, 1.), fh = H / nf, cw = W / nb, iu = floor(q.x / cw), iv = floor(q.y / fh); vec2 p = vec2(q.x - (iu + .5) * cw, q.y - (iv + .55) * fh); float r = hs(vec2(iu + sd * 3., iv + sd)), g = cov(p.x, cw * .33, fw.x) * cov(p.y, fh * .21, fw.y) * step(0., q.y), far = smoothstep(.35, .9, fw.x / cw); g = mix(g, .28, far);
     c *= .9 + .16 * n1.r; c *= 1. - .3 * cov(q.y - iv * fh, .06, fw.y); c = mix(c, vec3(.022, .032, .042), g); emi += warm * g * uNight * step(.35, mix(r, 1., far)) * .9; rough = mix(.45, .12, g); return; }

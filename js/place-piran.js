@@ -2,7 +2,7 @@
 // Positions, sizes and headings are from the map; heights are published ones where known, otherwise judged from the storeys.
 import { ground } from './geo.js';
 import { S, rgb } from './town-kit.js';
-import { Site, campanile, smallTower, angel, D } from './site.js';
+import { Site, campanile, smallTower, angel, sheet, D } from './site.js';
 
 // houses on the map that are drawn here instead [x, z, r]
 export const SKIP = [[-6368.7, 593.4, 9], [-6341.5, 615.2, 4], [-6324.3, 617.9, 6], [-6764, 533, 12], [-6755.3, 538.7, 6], [-6167.4, 880, 7], [-6082.5, 791, 9], [-6142.6, 864.1, 4], [-6189.8, 897.8, 4], [-6243, 685, 4], [-6452, 1050, 1]];
@@ -23,6 +23,7 @@ export function build(M, R, L) {
   const t = campanile(M, -6341.5, 615.2, 28.5, { y: Math.max(ground(-6341.5, 615.2), 21.5), w: 6.1, col: '#cbbda3', bel: 26.5, belH: 7.4, arches: 3, attic: 3.4, atticW: 0.84, atticCol: '#d8ccb6', panel: true, top: 44.6, roof: '#a98a6d', roofSt: S.FLAT }); angel(t, 44.5);
   const b = new Site(M, -6324.3, 617.9, 29.1); b.cyl(0, 0, -5, 7.2, 7.1, 7.1, 8, '#ddd2bd', S.STONE, false); b.cyl(0, 0, 7.1, 7.5, 7.5, 7.5, 8, '#eee6d6', S.PAINT); b.cyl(0, 0, 7.4, 10.6, 7.6, 0.4, 8, '#ad6749', S.TILE); for (let i = 0; i < 4; i++) b.arch(i, 0, 0, 6.62, 0, 4.2, 1.1, 1.9);
   // Tartini Square: the pale oval and the violinist
+  sheet(M, Array.from({ length: 28 }, (_, i) => [-6368 + Math.cos(i / 28 * 6.2832) * 52, 712 + Math.sin(i / 28 * 6.2832) * 50]), 2.5, '#a39c8f', S.FLAT);
   const Q = [-6365, 706], n = 32, pave = (a, e, r0, r1, c) => { const p = [y(a, r1), y(e, r1), y(e, r0), y(a, r0)]; M.poly(r0 ? p : p.slice(0, 3), rgb(c), S.FLAT); }, y = (a, r) => { const x = Q[0] + Math.cos(a) * r * 1.25, z = Q[1] + Math.sin(a) * r; return [x, ground(x, z) + 0.16, z]; }; for (let i = 0; i < n; i++) { const a = -i / n * 6.2832, e = -(i + 1) / n * 6.2832; for (const [r0, r1] of [[0, 3.5], [3.5, 7], [7, 10.2], [10.2, 13.5]]) pave(a, e, r0, r1, '#efeade'); pave(a, e, 13.5, 14.3, '#a7a196'); }
   const s = new Site(M, Q[0] + 3, Q[1] + 1, 20); s.box(0, 0, 3.2, 3.2, 0, 0.5, '#d9d2c3', S.STONE).box(0, 0, 1.7, 1.7, 0.5, 3.1, '#e2dbcc', S.STONE).box(0, 0, 2, 2, 3.1, 3.35, '#e9e3d5', S.PAINT); const br = '#3d4f45'; for (const k of [-0.16, 0.16]) s.cyl(k, 0, 3.35, 4.25, 0.12, 0.13, 6, br, S.PAINT); s.cyl(0, 0, 4.1, 5.0, 0.32, 0.22, 7, br, S.PAINT).cyl(0, 0, 5.02, 5.36, 0.13, 0.12, 6, br, S.PAINT).box(0.35, 0.18, 0.7, 0.1, 4.7, 4.8, br, S.PAINT).box(-0.34, 0.2, 0.12, 0.12, 4.3, 5.15, br, S.PAINT);
   // the red Venetian house: white corner balcony and pointed windows
