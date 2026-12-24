@@ -1,4 +1,5 @@
 // The drawing board the landmarks are built on, and the pieces every town shares: bell towers, small towers, long hotel slabs.
+import * as THREE from 'three';
 import { ground } from './geo.js';
 import { S, rgb, roof } from './town-kit.js';
 
@@ -32,5 +33,7 @@ export function campanile(M, x, z, deg, o) {
 }
 const L0 = b => b - 1.1;
 export function angel(s, h) { const c = '#6f7f74'; s.cyl(0, 0, h - 0.3, h + 0.15, 0.3, 0.3, 8, '#b99b4e', S.PAINT); s.cyl(0, 0, h + 0.15, h + 1.5, 0.32, 0.14, 7, c, S.PAINT); s.cyl(0, 0, h + 1.5, h + 1.82, 0.13, 0.11, 6, c, S.PAINT); for (const k of [-1, 1]) for (const f of [0, 2]) s.face(f, 0, 0, -0.12 * (f ? -1 : 1), [[k * 0.05, h + 0.75], [k * 0.95, h + 1.15], [k * 0.85, h + 1.95], [k * 0.12, h + 1.45]].map(p => f ? [-p[0], p[1]] : p), c); s.box(0.32, 0, 0.6, 0.07, h + 1.1, h + 1.18, c, S.PAINT); }
+// a flat, closed outline [[x, z], …] laid at height y
+export function sheet(M, pts, y, col, st = S.FLAT, sd = 3) { const c = rgb(col), I = THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []); for (const t of I) { const [a, b, d] = t.map(i => pts[i]), up = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) < 0, h = p => [p[0], y, p[1]]; M.poly(up ? [h(a), h(b), h(d)] : [h(a), h(d), h(b)], c, st, sd); } }
 export function smallTower(M, x, z, w, h, deg, col = '#ddd3c0', rc = '#a8644a') { const s = new Site(M, x, z, deg), b = h * 0.72; s.box(0, 0, w, w, -4, h * 0.88, col, w > 4.6 ? S.STONE : S.FLAT, { g: 0 }); s.box(0, 0, w + 0.4, w + 0.4, b - 0.4, b, '#e9e2d2', S.PAINT); for (let f = 0; f < 4; f++) s.arch(f, 0, 0, w / 2 + 0.04, 0, b + 0.5, w * 0.42, h * 0.14); s.box(0, 0, w + 0.5, w + 0.5, h * 0.88, h * 0.9, '#e9e2d2', S.PAINT); s.pyr(0, 0, h * 0.9, h * 1.16, w / 2 + 0.15, w / 2 + 0.15, rc); s.cyl(0, 0, h * 1.15, h * 1.15 + 1.5, 0.05, 0.05, 4, '#555', S.PAINT); }
 export function slab(M, pts, w, h, col, st, y0 = null, tile = null) { for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az), s = new Site(M, (ax + bx) / 2, (az + bz) / 2, Math.atan2(bz - az, bx - ax) / D, y0); s.box(0, 0, L + w * 0.55, w, -6, h, col, st, { g: 0, bay: 4, nf: Math.max(1, Math.round(h / 3.1)), sd: 30 + i * 7, cap: '#b9b2a4', st4: [st, S.PLAIN, st, S.PLAIN] }); if (tile) s.roof(0, 0, L + w * 0.55, w, h, w * 0.19, 1, tile, col); } }

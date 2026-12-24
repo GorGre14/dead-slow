@@ -91,17 +91,23 @@ const terrace = (x, z) => x > -6620 && x < -6050 && z > 440 && z < 860 ? 23 * S(
 const strunjan = (x, z) => x < -3800 || x > -2250 || z > 340 ? 0 : S(-3800, -3560, x) * S(-2250, -2500, x) * S(340, 40, z);
 const relief = (x, z) => { const h = dem(x, z) * (1 + 0.7 * strunjan(x, z)), t = terrace(x, z); return t > h ? t : h; };
 // Paved squares: Tartini Square in Piran is low and flat, the survey smears the church hill across it. [x, z, flat radius, blend radius, height or null]
-export const SQUARES = [[-6366, 738, 34, 92, 2.4], [6226, -1448, 24, 40, null]];
+export const SQUARES = [[-6368, 712, 56, 88, 2.4], [6226, -1448, 24, 40, null]];
 export const paved = (x, z, grow = 0) => SQUARES.some(q => Math.hypot(x - q[0], z - q[1]) < q[2] + grow);
 export function profile(x, z) { const p = shape(x, z); if (p.d > 0) for (const q of SQUARES) if (q[4] != null) { const k = S(q[3], q[2], Math.hypot(x - q[0], z - q[1])); if (k && p.h > q[4]) p.h += (q[4] - p.h) * k; } return p; }
+// Behind the bay of Strunjan the ground lies level with the sea: Stjuža, a lagoon shut off by a dyke, and the salt pans south of it.
+export const STJUZA = [[-3652, 425], [-3600, 362], [-3500, 340], [-3405, 378], [-3362, 450], [-3372, 560], [-3402, 640], [-3372, 712], [-3450, 722], [-3530, 702], [-3602, 668], [-3630, 610], [-3642, 520]];
+export const PANS = [[-3588, 706], [-3450, 744], [-3352, 736], [-3280, 772], [-3190, 838], [-3092, 912], [-3092, 978], [-3200, 1004], [-3420, 984], [-3560, 980], [-3604, 940], [-3582, 840]];
+export const FLAT = 1.7; // height of the mud round the ponds
+export function inside(p, x, z) { let c = false, e = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); e = Math.min(e, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); if (a[1] > z !== b[1] > z && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c ? e : -e; } // metres inside a polygon, negative outside
+export const wetland = (x, z) => x < -3680 || x > -3060 || z < 310 || z > 1035 ? -99 : Math.max(inside(STJUZA, x, z), inside(PANS, x, z));
 function shape(x, z) { // { d: distance inland, h: height, cliff: 0..1 how much this stretch of shore is a cliff, quay: 0..1 walled waterfront, w: how far inland the cliff face reaches }
   const a = mainland.at(x, z), d = a.d, nx_ = a.nx, nz_ = a.nz; if (d < 40) { const di = isles.at(x, z).d; if (di > d) return { d: di, h: di > 0 ? quayTop(x, z) : 0, cliff: 0, quay: 1, w: 0 }; }
   const quay = inTown(x, z); if (d <= 0) return { d, h: 0, cliff: 0, quay, w: 0 };
-  const here = relief(x, z), e = 70 - d, top = e > 0 ? relief(x + nx_ * e, z + nz_ * e) : here, cliff = S(13, 26, top) * (1 - quay) * (1 - coastRoad(x, z)), pk = port(x, z), rd = d < 34 ? coastRoad(x, z) : 0; let low = here * S(0, 60, d) * (1 - pk) + quayTop(x, z) * quay + (1 - quay) * 1.1 * S(0, 14, d); if (rd) low += (1.9 * S(0, 5, d) - low) * rd * S(34, 15, d);
+  const here = relief(x, z), e = 70 - d, top = e > 0 ? relief(x + nx_ * e, z + nz_ * e) : here, cliff = S(13, 26, top) * (1 - quay) * (1 - coastRoad(x, z)), pk = port(x, z), rd = d < 34 ? coastRoad(x, z) : 0; let low = here * S(0, 60, d) * (1 - pk) + quayTop(x, z) * quay + (1 - quay) * (1.1 * S(0, 14, d) + 1.9 * S(40, 200, d) * S(4, 0.5, here)); { const w = wetland(x, z); if (w > -22) low += ((w > 0 ? FLAT - 0.5 : FLAT + 0.5) - low) * S(-22, -4, w); } if (rd) low += (1.9 * S(0, 5, d) - low) * rd * S(34, 15, d);
   if (!cliff) return { d, h: low, cliff, quay, w: 0 }; const W = Math.min(24, 5 + top * 0.34), wall = Math.max(here * S(4, W, d), top * 0.93 * S(3, W, d) + top * 0.07 * S(W, 75, d)); return { d, h: low + (wall - low) * cliff, cliff, quay, w: W * S(0, 0.4, cliff) };
 }
 // Lawns that somebody keeps short: [x, z, length, width, degrees, ride-on mower]
-export const LAWNS = [[492, -722, 46, 26, 22.5, 1], [-256, 152, 30, 18, 112.5, 0], [-5314, 1110, 34, 20, 157.5, 0], [-5848, 2180, 30, 18, 135, 0], [-4892, 2438, 34, 20, 0, 0], [-3802, 192, 40, 24, 112.5, 1], [5500, -896, 40, 22, 22.5, 1], [5832, -1606, 30, 18, 157.5, 0]];
+export const LAWNS = [[492, -722, 46, 26, 22.5, 1], [-256, 152, 30, 18, 112.5, 0], [-5314, 1110, 34, 20, 157.5, 0], [-5848, 2180, 30, 18, 135, 0], [-4904, 2380, 34, 20, 0, 0], [-3802, 192, 40, 24, 112.5, 1], [5500, -896, 40, 22, 22.5, 1], [5832, -1606, 30, 18, 157.5, 0]];
 export const onLawn = (x, z, m = 0) => LAWNS.some(([a, b, w, d, r]) => { const e = r * Math.PI / 180, c = Math.cos(e), s = Math.sin(e), u = (x - a) * c + (z - b) * s, v = (z - b) * c - (x - a) * s; return Math.abs(u) < w / 2 + m && Math.abs(v) < d / 2 + m; });
 export const ground = (x, z) => profile(x, z).h;
 
