@@ -8,5 +8,6 @@ import * as portoroz from './place-portoroz.js';
 import { port } from './port.js';
 
 const PLACES = { piran, strunjan, izola, koper, portoroz }, all = k => Object.values(PLACES).flatMap(p => p[k] || []);
-export const SKIP = all('SKIP'), SPECIAL = all('SPECIAL');
-export function landmarks(M, R, lights) { for (const k in PLACES) PLACES[k].build(M(k), R, lights); port(M('port'), R); portoroz.alaya(M('alaya')); }
+export const SKIP = all('SKIP'), SPECIAL = all('SPECIAL'), GROVES = all('GROVES');
+export function landmarks(M, R, lights) { for (const k in PLACES) PLACES[k].build(M(k), R, lights, (n, far = 420) => M(k + ' ' + n, far)); // the last one: sheets for small things, shown only within far metres
+  port(M('port'), R); portoroz.alaya(M('alaya')); }
