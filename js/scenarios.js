@@ -187,6 +187,18 @@ export const SCENARIOS = [
     },
   },
   {
+    id: 'alaya', venue: 'portoroz', title: 'Nine o\'clock, everybody drunk', place: 'Marina Portorož, after sunset', diff: 2, time: 'dusk', wind: wind(300, 5, 7), par: 330, night: true,
+    goal: 'Bring her into Marina Portorož after sunset and tie up. Then the night goes on ashore, at Alaya.',
+    brief: 'The sun is gone, the wine is gone, and somebody has just said Alaya. Nobody aboard is fit to park a boat, so it is you.',
+    how: ['The entrance is dead ahead, 25 metres wide. Under four knots, there are 700 boats in there.', 'Inside, turn south past the pier head into the wide part of the basin.', 'The guest pontoon sticks out from the far shore. Lay her along its south side, port side to.', 'Two lines on, engine in neutral. The car is right behind the pontoon.'],
+    setup(H, b) {
+      const g = H.L(-4284, 3283), g2 = H.L(-4288, 3309), x = H.guest.x, z = H.guest.z + 0.18 + b.beam / 2, st = H.L(-4385, 3270); H.populate([]);
+      return { rig: 'alongside', clear: [[x, z, b.loa * 1.2], [...H.L(-4280, 3296), 14], [...H.L(-4262, 3304), 10]], start: { x: st[0], z: st[1], h: 98, kn: 2.4 }, goal: { type: 'course', x, z, hold: 0, steps: [
+        { kind: 'gate', x: g[0], z: g[1], to: g2, label: 'In through the entrance' },
+        { kind: 'moored', x, z, r: 13, lines: 2, label: 'Alongside the guest pontoon, two lines ashore' }] } };
+    },
+  },
+  {
     id: 'bora', venue: 'marina', title: 'Bora at dusk', place: 'Marina Izola, last free berth on pier B', diff: 5, time: 'dusk', wind: wind(53, 20, 30, { shift: 10 }), par: 130,
     goal: 'Get into the last free berth before dark, in a burja gusting 30 knots.',
     brief: 'Cold wind off the Karst, short gusts, dark patches racing over the water. Commit or go round.',
@@ -229,6 +241,6 @@ export const SCENARIOS = [
   },
 ];
 // Where each exercise is on the coast (world metres) and the wind in its own frame
-const SPOT = { first: [-36, 46], finger: [-54, -12], backout: [-66, -12], blownoff: [46, -66], gap: [45, -66], sternto: [-48, -62], anchor: [-30, -62], raft: [45, -62], ferry: [124, -8], pinned: [45, -66], lunch: [20, -40], buoy: [30, 6], dead: [-33, -18], daysail: [-100, -400], cans: [0, 330], coasthop: [-3000, -900], bora: [-57, -12], open: [0, -300], neverin: [-60, 60], burja: [-60, 420] };
+const SPOT = { first: [-36, 46], finger: [-54, -12], backout: [-66, -12], blownoff: [46, -66], gap: [45, -66], sternto: [-48, -62], anchor: [-30, -62], raft: [45, -62], ferry: [124, -8], pinned: [45, -66], lunch: [20, -40], buoy: [30, 6], dead: [-33, -18], daysail: [-100, -400], cans: [0, 330], coasthop: [-3000, -900], bora: [-57, -12], open: [0, -300], neverin: [-60, 60], burja: [-60, 420], alaya: [-60, -150] };
 SPOT.lads = [2, 22];
 for (const s of SCENARIOS) { const F = VENUES[s.venue].frame; s.wind.from = ((s.wind.true - F.rot) % 360 + 360) % 360; s.at = F.world(...SPOT[s.id]); s.harbour = VENUES[s.venue].name; }

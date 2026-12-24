@@ -18,7 +18,7 @@ const TOWNS = [['Koper', 'Capodistria', 7500, -900, 0, 9, 'right'], ['Izola', 'I
 const SEAS = [['Koprski zaliv', 2900, -3250, 14]];
 export const HARBOURS = {
   izola: { name: 'Izola', x: 300, z: -210, r: 560 }, piran: { name: 'Piran', x: -6560, z: 1010, r: 620 }, strunjan: { name: 'Strunjan', x: -3150, z: -520, r: 1000 },
-  koper: { name: 'Koper', x: 5830, z: -1540, r: 330 }, bay: { name: 'The whole coast', x: -300, z: -900, r: 0 },
+  koper: { name: 'Koper', x: 5830, z: -1540, r: 330 }, portoroz: { name: 'Portorož', x: -4205, z: 3200, r: 330 }, bay: { name: 'The whole coast', x: -300, z: -900, r: 0 },
 };
 
 const trace = (p, pts, close) => { pts.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); if (close) p.closePath(); };
