@@ -11,6 +11,8 @@ import { fleet } from './fleet.js';
 import { beach } from './beach.js';
 import { palms } from './palms.js';
 import { ACT, HAS, Crowd, person } from './folk.js';
+import { Wedge } from './cull.js';
+import { DEV } from './device.js';
 
 const PI2 = Math.PI * 2, D = Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), S = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 // Where people swim: [x, z, radius, how many]. Towels lie on whatever is there: shingle, lawn or the warm stone of a promenade.
@@ -99,8 +101,8 @@ export class Life {
       if (o.kind === 'party') { add(17, -0.22, 0.26, 0.3, e.deckY, ACT.dance, drink); add(6, -0.45, -0.3, 0.32, e.aftY, r => r < 0.5 ? ACT.dance : ACT.cheer, drink); } if (o.kind === 'excursion') { add(12, -0.32, 0.1, 0.3, e.deckY, r => r < 0.6 ? ACT.stand : ACT.cheer, drink); } if (o.kind === 'trawler') add(2, -0.36, -0.12, 0.2, e.deckY, ACT.stand, () => HAS.smoke); if (o.kind === 'catamaran') add(9, -0.38, -0.16, 0.32, e.deckY, ACT.stand, () => 0); if (o.kind === 'yacht') add(5, -0.44, -0.3, 0.3, e.deckY, r => r < 0.5 ? ACT.dance : ACT.lounge, () => HAS.wine); } }
   time(sky) { this.night = sky.t.night || 0; this.pm.uniforms.uL.value = this.night ? 0.25 : 1; this.sun.visible = this.towels.visible = !this.night; this.scan = 0; }
   // height(x, z): the sea in the local frame. me: your boat. Returns what could be heard: splashes and cheers, in world metres
-  update(t, dt, cam, me, height) {
-    const F = this.frame; if (!F) return []; this.events.length = 0; const c = this.cam = F.world(cam.position.x, cam.position.z), sea = height ? (X, Z) => { const l = F.local(X, Z); return height(l[0], l[1]); } : () => 0, W = this.crowd, m = me ? F.world(me.x, me.z) : null, FAR = 640000, d2 = (x, z) => (x - c[0]) ** 2 + (z - c[1]) ** 2; W.begin(t); this.pm.uniforms.uT.value = t; this.pm.uniforms.uPx.value = innerHeight * 1.2; if (dt > 0.2) dt = 0.2;
+  update(t, dt, cam, me, height, sun = null) {
+    const F = this.frame; if (!F) return []; this.events.length = 0; const c = this.cam = F.world(cam.position.x, cam.position.z), sea = height ? (X, Z) => { const l = F.local(X, Z); return height(l[0], l[1]); } : () => 0, W = this.crowd, m = me ? F.world(me.x, me.z) : null, FAR = DEV.phone ? 250000 : 640000, d2 = (x, z) => (x - c[0]) ** 2 + (z - c[1]) ** 2; W.begin(t, (this.view ||= new Wedge()).aim(cam, { frame: F, light: sun })); this.pm.uniforms.uT.value = t; this.pm.uniforms.uPx.value = innerHeight * 1.2; if (dt > 0.2) dt = 0.2;
     this.scan -= dt; if (this.scan <= 0 || Math.hypot(c[0] - this.sx, c[1] - this.sz) > 60) { this.scan = 5; [this.sx, this.sz] = c; const all = this.night ? this.still.filter(q => !q.swim && !q.day) : this.still; this.near = [...all, ...this.boats].map(q => [d2(q.x, q.z), q]).filter(q => q[0] < FAR).sort((a, b) => a[0] - b[0]).slice(0, 460).map(q => q[1]); this.loungers.visible = Math.hypot(c[0] + 4720, c[1] - 2400) < 900; this.palms.visible = this.palms.userData.near(c[0], c[1]); this.carMesh.visible = Math.hypot(c[0] - 6700, c[1] + 2600) < 2600; }
     // whoever goes, goes; those on foot stop and wave when you come close
     for (const e of this.aboard) { const o = e.e.o, g = e.e.g, h = o.deg * D, x = o.x + Math.cos(h) * e.a - Math.sin(h) * e.b, z = o.z + Math.sin(h) * e.a + Math.cos(h) * e.b, d = d2(x, z); if (d < FAR) W.put(e.q, d, x, g.position.y + e.y + Math.sin(g.rotation.z) * e.a, z, e.q.h + h); }

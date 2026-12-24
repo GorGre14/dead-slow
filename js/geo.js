@@ -23,6 +23,7 @@ export class Field {
   near(x, z) { // candidates for a point: walk down the tree, each level filters the list of the one above
     let c = this.all; for (let k = 0; k < 4; k++) { const G = CELL[k], i = Math.floor(x / G), j = Math.floor(z / G), key = i * 100003 + j, L = this.lv[k]; let e = L.get(key); if (!e) { const cx = (i + 0.5) * G, cz = (j + 0.5) * G, a = this.a, T = this.tmp; let m = 1e18; for (let n = 0; n < c.length; n++) { const s = c[n] * 7, ex = cx - a[s], ez = cz - a[s + 1], dx = a[s + 2], dz = a[s + 3]; let t = (ex * dx + ez * dz) * a[s + 4]; t = t < 0 ? 0 : t > 1 ? 1 : t; const u = ex - dx * t, v = ez - dz * t, d = Math.sqrt(u * u + v * v); T[n] = d; if (d < m) m = d; } const o = [], lim = m + G * 1.4143; for (let n = 0; n < c.length; n++) if (T[n] <= lim) o.push(c[n]); e = { c: o, m }; L.set(key, e); } c = e.c; if (c.length < 6 || e.m > G * 14) break; } return c;
   }
+  trim() { this.lv[2].clear(); this.lv[3].clear(); } // building the scenery asks for places all over the coast; a round needs only those around it, and finds them again
   at(x, z) { // returns { d, nx, nz, seg }: distance (land +) and the unit normal of the nearest shore pointing inland
     const c = this.near(x, z), a = this.a; let b = 1e18, bi = -1, bt = 0; for (let n = 0; n < c.length; n++) { const s = c[n] * 7, ex = x - a[s], ez = z - a[s + 1], dx = a[s + 2], dz = a[s + 3]; let t = (ex * dx + ez * dz) * a[s + 4]; t = t < 0 ? 0 : t > 1 ? 1 : t; const u = ex - dx * t, v = ez - dz * t, d = u * u + v * v; if (d < b - 1e-9) { b = d; bi = c[n]; bt = t; } }
     const s = bi * 7; let nx = a[s + 5], nz = a[s + 6]; const o = bt <= 0 ? this.prev[bi] : bt >= 1 ? this.next[bi] : -1; if (o >= 0) { nx += a[o * 7 + 5]; nz += a[o * 7 + 6]; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; } const ex = x - a[s] - a[s + 2] * bt, ez = z - a[s + 1] - a[s + 3] * bt, q = this.q; q.d = Math.sqrt(b) * (ex * nx + ez * nz >= 0 ? 1 : -1); q.nx = nx; q.nz = nz; q.seg = bi; return q;
@@ -47,7 +48,7 @@ export function houses() { const b = bytes(C.HOUSES), o = []; const i16 = k => {
 // ---- where the sea cannot reach: capsules [ax, az, bx, bz, r] in world metres
 export const SHELTER = [[60, 25, 560, -150, 112], [522, -402, 530, -395, 34], [470, -440, 480, -438, 40], [-6420, 920, -6385, 960, 66], [-6410, 800, -6408, 800, 40], [5712, -1500, 5795, -1360, 52], [5940, -1712, 6030, -1705, 46], [-4230, 3200, -4200, 3500, 90]];
 let live = SHELTER; export const sheltered = () => live;
-export function openness(x, z) { let e = 1e9; for (const [ax, az, bx, bz, r] of live) { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - ax - dx * t, z - az - dz * t) - r; if (d < e) e = d; } return S(0, 70, e); }
+export function openness(x, z) { let e = 1e9; for (let i = 0; i < live.length; i++) { const q = live[i], ax = q[0], az = q[1], r = q[4], dx = q[2] - ax, dz = q[3] - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - ax - dx * t, z - az - dz * t) - r; if (d < e) e = d; } return S(0, 70, e); }
 
 // ---- local frames: anchor local point a on world point w, heading of local north = rot (degrees)
 export class Frame {
