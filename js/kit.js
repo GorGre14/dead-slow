@@ -6,13 +6,37 @@ export const AIR = {
   uHaze: { value: new THREE.Color(0.6, 0.7, 0.8) }, uHazeK: { value: 0.0012 }, uSunGlow: { value: new THREE.Color(1, 0.9, 0.7) }, uSunDir: { value: new THREE.Vector3(0.4, 0.6, 0.3) },
   uScatter: { value: new THREE.Color(0.01, 0.16, 0.2) }, uAbs: { value: new THREE.Vector3(0.42, 0.11, 0.09) }, uTime: { value: 0 },
   uWl: { value: new THREE.Vector3(0, 0, 0) }, // x, z and height of the wave the boat is on: the waterline there, still water further off
+  uAirT: null, uSub: { value: new THREE.Vector4(0, 0, 0, 0) }, uNear: { value: 0.12 }, uSunIn: { value: new THREE.Vector3(0, 1, 0) }, uSunW: { value: new THREE.Color(0, 0, 0) }, // for an eye close to the surface (deep.js): its height there, its slopes, 1 when in use; the sun as the water bends it, and its light
 };
+AIR.uAirT = AIR.uTime; // the same clock under a name no material uses for its own
 export const AIR_GLSL = `
-uniform vec3 uHaze, uSunGlow, uSunDir, uScatter, uAbs; uniform float uHazeK; uniform vec3 uWl; varying vec3 vWP;
+uniform vec3 uHaze, uSunGlow, uSunDir, uScatter, uAbs, uSunIn, uSunW; uniform float uHazeK, uNear, uAirT; uniform vec3 uWl; uniform vec4 uSub; varying vec3 vWP;
+// the surface near the eye is a plane; whether a pixel looks through air or water is decided where its ray meets the near plane. > 0: metres under
+float sunk(vec3 v){ vec3 q = v * (uNear / max(-(viewMatrix * vec4(v, 0.0)).z, .05)); return uSub.x + dot(q.xz, uSub.yz) - cameraPosition.y - q.y; }
+float surfAt(vec2 p){ vec2 d = p - cameraPosition.xz; float r = length(d); return (uSub.x + dot(d, uSub.yz)) * smoothstep(9.0, 2.0, r) + uSub.x * .5 * smoothstep(2.0, 9.0, r) * smoothstep(60.0, 9.0, r); }
+float dn3(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + dot(i, vec2(1.0, 57.0))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+// what open water looks like in a direction: bright above, dark below, with the sun's rays fanning out through it
+vec3 waterGlow(vec3 v){
+  float D = max(uSub.x - cameraPosition.y, 0.0), up = smoothstep(-1.0, 1.0, v.y); vec3 c = uScatter * vec3(.9, .96, 1.16) * (.9 + 4.2 * up * up) * exp(-uAbs * D * .42);
+  float s = max(dot(v, uSunIn), 0.0); vec3 a = normalize(cross(uSunIn, vec3(.31, .12, .94))), b = cross(uSunIn, a); vec2 q = vec2(dot(v, a), dot(v, b)); float an = atan(q.y, q.x);
+  float ray = dn3(vec2(an * 9.0 + 30.0, uAirT * .33)) * dn3(vec2(an * 21.0 + 80.0, uAirT * .47 + 9.0)); ray = smoothstep(.12, .62, ray) * smoothstep(.02, .2, length(q));
+  return c + (uSunW * .014 + uScatter * uSunW * .3) * exp(-uAbs * D * .5) * (pow(s, 3.0) * (.3 + 1.9 * ray) + pow(s, 48.0) * 1.6);
+}
+vec3 waterThin(float L){ return exp(-(uAbs * .42 + .045) * L); }
+float caustic(vec2 p){ vec2 q = mod(p * 1.1, 6.2831853) - 250.0, i = q; float c = 1.0, t = uAirT * .75; for (int n = 1; n < 5; n++) { float k = t * (1.0 - 3.2 / float(n)); i = q + vec2(cos(k - i.x) + sin(k + i.y), sin(k - i.y) + cos(k + i.x)); c += 1.0 / length(vec2(q.x / (sin(i.x + k) * 200.0), q.y / (cos(i.y + k) * 200.0))); } return pow(clamp(1.17 - pow(c / 4.0, 1.4), 0.0, 1.0), 8.0); }
 vec3 airy(vec3 c){
   vec3 d = vWP - cameraPosition; float L = length(d);
-  vec2 wq = vWP.xz - uWl.xy; float wl = uWl.z * exp(-dot(wq, wq) * .004), wd = wl - vWP.y;
-  if (wd > 0.005 && cameraPosition.y > wl) { float p = L * wd / max(cameraPosition.y - vWP.y, 0.05); vec3 T = exp(-uAbs * (p + 0.7 * wd)); c = c * T + uScatter * (1.0 - T); }
+  vec2 wq = vWP.xz - uWl.xy; float wl = uWl.z * exp(-dot(wq, wq) * .004);
+  if (uSub.w > .5) {
+    vec3 v = d / L; wl = surfAt(vWP.xz); float D = wl - vWP.y;
+    if (sunk(v) > 0.0) {
+      float in_ = D > 0.0 ? L : L * clamp((uSub.x - cameraPosition.y) / max(vWP.y - cameraPosition.y, .02), 0.0, 1.0);
+      if (D > 0.0) { vec2 cp = vWP.xz + uSunIn.xz / max(uSunIn.y, .3) * D; c *= exp(-uAbs * D * .4) * (1.35 + dot(uSunW, vec3(.33)) * 1.1 * (caustic(cp) - .15) * smoothstep(0.0, .5, D) * exp(-D * .1) * smoothstep(26.0, 8.0, L)); }
+      vec3 T = waterThin(in_); return c * T + waterGlow(v) * (1.0 - T);
+    }
+  }
+  float wd = wl - vWP.y, eye = uSub.w > .5 ? max(cameraPosition.y, wl + .04) : cameraPosition.y;
+  if (wd > 0.005 && eye > wl) { float p = L * wd / max(eye - vWP.y, 0.05); vec3 T = exp(-uAbs * (p + 0.7 * wd)); c = c * T + uScatter * (1.0 - T); }
   float s = pow(max(dot(d / L, uSunDir), 0.0), 6.0); vec3 hz = mix(uHaze, uSunGlow, s * 0.55);
   return mix(c, hz, (1.0 - exp(-L * uHazeK * 0.62)) * 0.92);
 }`;

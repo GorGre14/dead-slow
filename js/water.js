@@ -51,7 +51,7 @@ void main(){
 
 const VERT = `
 ${SEA_GLSL}
-uniform sampler2D uSim; uniform vec2 uSimO; uniform float uSpan, uSig, uBreak, uLev; uniform mat4 uMir; varying vec3 vWP; varying vec4 vM; varying vec4 vS; varying float vFo;
+uniform sampler2D uSim; uniform vec2 uSimO; uniform float uSpan, uSig, uBreak, uLev; uniform vec4 uSub; uniform mat4 uMir; varying vec3 vWP; varying vec4 vM; varying vec4 vS; varying float vFo;
 void main(){
   vec4 w = modelMatrix * vec4(position, 1.0); vec2 p = w.xz; float r = length(p - cameraPosition.xz), e = exposure(p), gap = max(.6, r * .042); vec3 d = vec3(0.0); vec4 br = vec4(0.0);
   for (int i = 0; i < ${NW}; i++) {
@@ -59,7 +59,9 @@ void main(){
     d += on * a * vec3(-uWv2[i].x * uSeaQ * sin(f), cos(f), -uWv2[i].y * uSeaQ * sin(f)); br += on * a * k * cos(vec4(f) + uWv2[i].z * vec4(0.0, .6, 1.5, 3.0)); // steepness now and a little earlier: foam stays on the water after the crest has gone through
   }
   d *= e; w.xyz += d; vec4 b = smoothstep(vec4(uBreak), vec4(uBreak + .9), br / uSig) * vec4(1.0, .8, .5, .24); vFo = max(max(b.x, b.y), max(b.z, b.w)) * smoothstep(.18, .5, e) * smoothstep(900.0, 250.0, r); vS = vec4(p, e, d.y);
-  vec2 q = (w.xz - uSimO) / uSpan + .5; if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) w.y += texture2D(uSim, q).r; vWP = w.xyz; vM = uMir * vec4(w.x, uLev, w.z, 1.0); gl_Position = projectionMatrix * viewMatrix * w;
+  vec2 q = (w.xz - uSimO) / uSpan + .5; if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) w.y += texture2D(uSim, q).r;
+  if (uSub.w > .5) { vec2 n = w.xz - cameraPosition.xz; w.y = mix(uSub.x + dot(n, uSub.yz), w.y, smoothstep(1.35, 3.4, length(n))); } // the same plane round the eye that kit.js tests against
+  vWP = w.xyz; vM = uMir * vec4(w.x, uLev, w.z, 1.0); gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = `
 ${AIR_GLSL}
@@ -69,7 +71,7 @@ float h3(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); r
 vec2 drops(vec2 p, float t){ vec2 i = floor(p), c = i + .25 + .5 * vec2(h3(i), h3(i + 9.7)) - p; float a = fract(t + h3(i + 3.1)), q = length(c), w = q - a * .42; return c / max(q, .02) * cos(w * 38.0) * exp(-w * w * 240.0) * (1.0 - a) * (1.0 - a); }
 void main(){
   vec2 p = vWP.xz, p0 = vS.xy; vec3 V = cameraPosition - vWP; float L = length(V); V /= L; float e = vS.z, hs = uHs * e;
-  { vec3 b = (uBoatI * vec4(vWP, 1.0)).xyz; float t = -b.z / uHullD.x + .5; if (b.y > .03 && t > .03 && t < .97) { float i = t * 8.0; int k = int(min(i, 7.0)); if (abs(b.x) < mix(uShape[k], uShape[k + 1], i - float(k)) * uHullD.y * .9) discard; } } // no sea inside the boat
+  bool below = uSub.w > .5 && sunk(-V) > 0.0; if (!below) { vec3 b = (uBoatI * vec4(vWP, 1.0)).xyz; float t = -b.z / uHullD.x + .5; if (b.y > .03 && t > .03 && t < .97) { float i = t * 8.0; int k = int(min(i, 7.0)); if (abs(b.x) < mix(uShape[k], uShape[k + 1], i - float(k)) * uHullD.y * .9) discard; } } // no sea inside the boat
   float g = texture2D(uGust, (p - uAdv) / ${GUST_TILE.toFixed(1)}).r * 2.0 - 1.0; float wnd = uWind * max(.15, 1.0 + uAmp * g) * mix(.75, 1.0, e);
   float rough = clamp(.018 + .0125 * wnd, 0.015, .2); // rms slope of the ripples
   vec2 d = uWdir, dp = vec2(-d.y, d.x); mat2 R = mat2(d.x, dp.x, d.y, dp.y); vec2 q = R * p0; // q.x runs downwind
@@ -82,6 +84,12 @@ void main(){
   gr *= e; float J = max(X.x * X.z - X.y * X.y, .18); sl += vec2(gr.x * X.z - gr.y * X.y, gr.y * X.x - gr.x * X.y) / J; lost = sqrt(lost) * e;
   vec4 sim = vec4(0.0); vec2 su = (p - uSimO) / uSpan + .5; if (su.x > 0.0 && su.y > 0.0 && su.x < 1.0 && su.y < 1.0) { float px = 1.0 / float(${N_SIM}); sim = texture2D(uSim, su); float a = texture2D(uSim, su + vec2(px, 0)).r - texture2D(uSim, su - vec2(px, 0)).r, b = texture2D(uSim, su + vec2(0, px)).r - texture2D(uSim, su - vec2(0, px)).r; sl += clamp(vec2(a, b) / (2.0 * px * uSpan) * 1.25, -1.0, 1.0); }
   if (uRain > 0.0) { float rf = smoothstep(26.0, 6.0, L) * uRain; if (rf > 0.0) sl += (drops(p * 2.7, uT * 1.7) + drops(p * 4.1 + 5.3, uT * 2.1) + drops(p * 6.3 + 1.7, uT * 2.4)) * .34 * rf; rough += .035 * uRain; }
+  if (below) { // seen from underneath: a round window with the whole sky in it, and outside that a mirror of the deep
+    vec3 v = -V, n = normalize(vec3(-sl.x * 1.15, 1.0, -sl.y * 1.15)); if (dot(n, v) > 0.0) n = -n; vec3 r = refract(v, n, 1.333), m = reflect(v, n); m.y = -abs(m.y); float open = dot(r, r) > .1 ? 1.0 : 0.0, F = open > .5 ? .02 + .98 * pow(1.0 - abs(dot(r, n)), 5.0) : 1.0; r.y = max(abs(r.y), .03); r = normalize(r);
+    vec3 sky = textureLod(uSky, r, 1.6 + 5.0 * rough).rgb * (1.0 + uFlash * 2.5) + uSunCol * uSunI * (1.0 - uCover) * (smoothstep(.9965, .9995, dot(r, uSunDir)) * 22.0 + pow(max(dot(r, uSunDir), 0.0), 90.0) * 1.1) * step(0.0, uSunDir.y);
+    float n2 = texture2D(uNoise, p0 * .47 + .3).b, n3 = texture2D(uNoise, p0 * 1.3 + .6).b, fd = min(max(sim.b, vFo), 1.2), fo = smoothstep(.98 - fd * .92, 1.22 - fd * .62, n2 * .6 + n3 * .5) * smoothstep(.02, .3, fd);
+    vec3 T = waterThin(L), deep = waterGlow(m) * .92 + uScatter * .5 * smoothstep(.2, 1.4, length(sl)), c = mix(sky * vec3(.82, .97, 1.0) * .62, deep, F); float A = mix(.62, 1.0, F); vec3 fc = (vec3(.5, .62, .64) * (uSunI * .1 + .12 - uNight * .1)); c = mix(c, fc, fo * .8); A = mix(A, 1.0, fo * .8);
+    float w = 1.0 - (T.r + T.g + T.b) / 3.0; gl_FragColor = vec4(c * T + waterGlow(v) * (1.0 - T), mix(A, 1.0, max(w, smoothstep(4.0, 16.0, L)))); if (L > 45.0) gl_FragColor = vec4(mix(gl_FragColor.rgb, waterGlow(v), smoothstep(45.0, 60.0, L)), 1.0); if (L > 60.0) gl_FragColor = vec4(waterGlow(v), 1.0); return; }
   vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y)); float hid = min(.36, sqrt(rough * rough * pow(1.0 - fadeA * .7, 2.0) + lost * lost)); // slopes too small to see widen the reflection
   float nv = max(dot(N, V), 0.02 + hid * .35); float F = .02 + .98 * pow(1.0 - nv, 5.0); F *= 1.0 - hid * 1.1;
   vec3 Rf = reflect(-V, N); Rf.y = abs(Rf.y) + hid * .55 * (1.0 - V.y); Rf = normalize(Rf);
@@ -164,12 +172,12 @@ export class Water {
   }
   // Mirror pass: the scene seen from below the surface, clipped at the waterline
   reflect(cam, w, h, keep = false) { // keep: last frame's mirror picture still does
-    this.survey(cam); this.mesh.position.set(Math.round(cam.position.x), 0, Math.round(cam.position.z)); const on = this.mirrorScale > 0 && cam.position.y > this.lev + 0.05; this.u.uMirOn.value = on ? 1 : 0; if (!on || keep) return;
+    this.survey(cam); this.mesh.position.set(Math.round(cam.position.x), 0, Math.round(cam.position.z)); const on = this.mirrorScale > 0 && cam.position.y > this.lev + 0.05; this.u.uMirOn.value = on ? 1 : 0; const near = AIR.uSub.value; if (near.w) this.u.uMirK.value *= Math.min(1, Math.max(0, (cam.position.y - this.lev - 0.05) * 4)); /* the mirror fades out as the eye comes down to the water */ if (!on || keep) return; const was = near.w; near.w = 0;
     const rw = Math.max(8, Math.round(w * this.mirrorScale)), rh = Math.max(8, Math.round(h * this.mirrorScale)); if (this.mir.width !== rw || this.mir.height !== rh) this.mir.setSize(rw, rh);
     const v = this.vc; cam.updateMatrixWorld(); v.fov = cam.fov; v.aspect = cam.aspect; v.near = cam.near; v.far = cam.far; v.projectionMatrix.copy(cam.projectionMatrix); v.layers.set(0); v.layers.enable(2); // 2: light versions made for the mirror
     const lev = this.lev || 0, p = cam.position.clone(); p.y = 2 * lev - p.y; const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); fwd.y = -fwd.y; up.y = -up.y; v.position.copy(p); v.up.copy(up); v.lookAt(p.clone().add(fwd)); v.updateMatrixWorld(); v.matrixWorldInverse.copy(v.matrixWorld).invert();
     this.mm.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
     const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -lev).applyMatrix4(v.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), P = v.projectionMatrix, e = P.elements, q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c.multiplyScalar(2 / c.dot(q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1 - 0.0005; e[14] = c.w; v.projectionMatrixInverse.copy(P).invert();
-    const r = this.r, au = r.shadowMap.autoUpdate, old = r.getRenderTarget(); const bg = this.scene.background; this.scene.background = null; this.mesh.visible = false; r.shadowMap.autoUpdate = false; r.setRenderTarget(this.mir); r.setClearColor(0x000000, 0); r.clear(); r.render(this.scene, v); r.setRenderTarget(old); r.shadowMap.autoUpdate = au; this.mesh.visible = true; this.scene.background = bg;
+    const r = this.r, au = r.shadowMap.autoUpdate, old = r.getRenderTarget(); const bg = this.scene.background; this.scene.background = null; this.mesh.visible = false; r.shadowMap.autoUpdate = false; r.setRenderTarget(this.mir); r.setClearColor(0x000000, 0); r.clear(); r.render(this.scene, v); r.setRenderTarget(old); r.shadowMap.autoUpdate = au; this.mesh.visible = true; this.scene.background = bg; near.w = was;
   }
 }

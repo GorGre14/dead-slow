@@ -17,6 +17,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **A boat that rides the waves**: she pitches, slams, planes, surfs and gets knocked flat, the crew hikes out to hold her up, and a careless gybe brings the boom over with a bang.
 - **Current, lee and sea bed**: water that sets along the coast, wind shadows under the cliffs, and an anchor that digs into mud and sand but drags through weed.
 - **First person**: press `I` and you look through Captain Tony's eyes, with his body under you. Walk the deck, sit on the bench or with your feet over the side, hold on when she heels, and go over the wires if you do not. `js/pov.js` is the shared camera and body.
+- **Go for a swim**: in first person you jump, dive, backflip or bomb off the rail, or a wave takes you over the side. Swim among the waves, go under and look up at the light, meet the fish and the jellyfish, run out of breath, and climb back up the ladder. If the boat leaves without you, the crew turns round and picks you up, in a storm too. `js/swimmer.js` is the swimming, `js/deep.js` the view below the surface.
 - **You are one of the crew**: in first person you drink, smoke, toast, dance and talk nonsense with friends who look at you. The evening builds up: double vision, a deck that sways, slurred words, and too much of it puts you out until a friend wakes you.
 - **Your own hands**: in first person you take hold of the rope itself. Pull it in hand over hand, let it slip, or let it fly. Hoist and drop the sails at the mast, throw the anchor from the bow and hold its chain, throw the mooring lines, and yank the starter cord until the motor catches. A sheet that pulls harder than you do runs away with you. Meanwhile a mate holds the course. `js/hands.js` draws the hands, `js/ropework.js` holds the weights and the friction.
 - **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder. There are two loudspeakers far too big for the boat, and vodka and wine straight from the bottle. Hands close around whatever they hold: glass, bottle, cigarette or e-cigarette.
@@ -60,6 +61,8 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | O | dance, and again for the next move |
 | K, B | somebody jumps in, everybody back aboard |
 | C, P, V | camera, predicted track, force arrows |
+| K, then W, S or X | in first person: jump in, as a dive, a backflip or a bomb |
+| W A S D, Space, X | in the water: swim where you look, up, down. Shift swims faster, E climbs the ladder, B calls the boat |
 | Shift + O | sunglasses on or off, in first person |
 | I | through your own eyes, and back. Mouse looks (click first), W A S D walks once you leave the helm with Enter, E uses or sits, Space holds on, Shift runs, X crouches, arrows look, Tab shows the instruments |
 | E or left button (Enter at the helm) | in first person: take hold of the rope, anchor or motor you look at. Hold it down, or press shortly and press again to let go. Mouse towards you pulls (or scroll), right button lets it slip, X lets it fly. Right button at the helm: the mouse moves the tiller. On a touch screen: tap to take hold and to let go, drag down to pull |
