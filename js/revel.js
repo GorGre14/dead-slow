@@ -87,21 +87,21 @@ export class Revel {
   facing(p) { return clamp(this.head(p).sub(this.eye).normalize().dot(this.dir)); }
   visit(id, T) {
     const C = this.G.company, p = C.people[id]; if (!p) return; if (this.guest && this.guest.id !== id) this.leave(); if (this.guest) { this.guest.T = Math.max(this.guest.T, T); return; } const me = this.pov.me, d = Math.hypot(p.pos.x - me.pos.x, p.pos.z - me.pos.z), seated = !!p.spot && /sit|rail|lounge|drink|kneesUp|tiller|wheel/.test(p.pose); this.guest = { id, T }; const wall = this.apart(me.pos.x, me.pos.z, p.pos.x, p.pos.z); if (!wall && !p.moving && (d < 1.35 && Math.abs(p.pos.y - me.pos.y) < 0.3 || seated && d < 2.2) || id === 'tony' && /tiller|wheel/.test(p.pose)) return;
-    const sp = this.beside(me); if (!sp) return; this.guest.came = true; p.hurry = true; p.pose = 'stand'; p.walk(C.D.route([p.pos.x, p.pos.y, p.pos.z], sp), sp);
+    const sp = this.beside(me, me.pose === 'supine' ? { x: this.eye.x, y: me.pos.y, z: this.eye.z } : me.pos); if (!sp) return; this.guest.came = true; p.hurry = true; p.pose = 'stand'; p.walk(C.D.route([p.pos.x, p.pos.y, p.pos.z], sp), sp);
   }
   // the boom between two people, with the sail stowed on it, is like a wall
   apart(ax, az, bx, bz) { const b = this.pov.boom(), dx = b.dx * b.L, dz = b.dz * b.L, ex = bx - ax, ez = bz - az, k = ex * dz - ez * dx; if (Math.abs(k) < 1e-6) return false; const cx = b.x - ax, cz = b.z - az, u = (cx * dz - cz * dx) / k, v = (cx * ez - cz * ex) / k; return u > -0.15 && u < 1.15 && v > 0 && v < 1; }
   // somewhere to stand close to you: in front if there is deck there, at your own height, and on your side of the boom
-  beside(me) {
+  beside(me, o) {
     const D = this.G.company.D, a0 = Math.atan2(this.dir.x, -this.dir.z), others = Object.values(this.G.company.people).filter(p => p !== me && p !== this.G.company.people[this.guest?.id]); let best = null, least = 1e9; for (let i = -9; i <= 9; i++) for (const r of [NEAR, 0.75, 1.2]) {
-      const a = a0 + i * Math.PI / 9, y = me.pos.x + Math.sin(a) * r, x = -me.pos.z + Math.cos(a) * r; if (this.pov.solid(x, y) || Math.abs(x) > D.H * 0.84) continue; const h = this.pov.ground(x, y), dh = Math.abs(h - me.pos.y); if (dh > 0.75 || others.some(p => Math.hypot(p.pos.x - y, -p.pos.z - x) < 0.42) || this.apart(me.pos.x, me.pos.z, y, -x)) continue; const c = Math.abs(i) * 0.1 + dh * 2.2 + Math.abs(r - NEAR); if (c < least) { least = c; best = [y, h, -x, Math.atan2(me.pos.x - y, -(me.pos.z + x)), 'stand', 0]; } } return best;
+      const a = a0 + i * Math.PI / 9, y = o.x + Math.sin(a) * r, x = -o.z + Math.cos(a) * r; if (this.pov.solid(x, y) || Math.abs(x) > D.H * 0.84) continue; const h = this.pov.ground(x, y), dh = Math.abs(h - o.y); if (dh > 0.75 || others.some(p => Math.hypot(p.pos.x - y, -p.pos.z - x) < 0.42) || this.apart(o.x, o.z, y, -x)) continue; const c = Math.abs(i) * 0.1 + dh * 2.2 + Math.abs(r - NEAR); if (c < least) { least = c; best = [y, h, -x, Math.atan2(o.x - y, -(o.z + x)), 'stand', 0]; } } return best;
   }
   leave() { const g = this.guest; this.guest = null; if (g?.came) { this.G.company.key[g.id] = null; this.G.company.scan = 0; } }
 
   // ---- ahead of the people: whose eyes are on you
   before(dt) {
     if (!this.on) { this.quit(); return; } const g = this.G, C = g.company, me = this.pov.me; this.see(); const gz = [this.eye.x, this.eye.y, this.eye.z];
-    if (this.guest) { this.guest.T -= dt; const p = C.people[this.guest.id]; if (!p || this.guest.T <= 0 || !this.holds(this.guest.id) || this.party.away(this.guest.id, true)) this.leave(); else { p.gaze = gz; if (this.guest.came && !p.moving) { p.spot[3] = Math.atan2(me.pos.x - p.pos.x, -(me.pos.z - p.pos.z)); p.pose = this.dancing || this.party.dancing && !this.lines.length && this.toast <= 0 ? this.guest.d ||= pick(DANCES) : 'stand'; } } }
+    if (this.guest) { this.guest.T -= dt; const p = C.people[this.guest.id]; if (!p || this.guest.T <= 0 || !this.holds(this.guest.id) || this.party.away(this.guest.id, true)) this.leave(); else { p.gaze = gz; if (this.guest.came && !p.moving) { const low = me.pose === 'supine', o = low ? this.eye : me.pos; p.spot[3] = Math.atan2(o.x - p.pos.x, -(o.z - p.pos.z)); p.pose = low ? 'crouch' : this.dancing || this.party.dancing && !this.lines.length && this.toast <= 0 ? this.guest.d ||= pick(DANCES) : 'stand'; } } }
     for (const id in C.people) { const p = C.people[id]; if (p === me || this.party.away(id, true)) continue; const d = this.head(p).distanceTo(this.eye), f = this.facing(p); let s = this.stare[id] || 0; s = d < 4 && f > 0.975 ? Math.min(3, s + dt) : Math.max(0, s - dt * 0.7); this.stare[id] = s;
       if (s > 0.5 || this.toast > 0 && d < 4 || this.speaking === me && d < 3 || this.offer?.id === id) p.gaze = gz; if (s > 2.4 && p.laugh <= 0 && p.say <= 0) { this.stare[id] = -6; p.laugh = 1.4; this.party.sfx.push({ t: 'laugh', id, fem: !!p.o.fem }); } }
     if (this.coming > 0) { this.coming -= dt; const p = C.people[this.met]; if (this.coming <= 0 || !p || !p.moving && !(p.via > 0)) { this.coming = 0; this.party.cheers(); } }
@@ -173,12 +173,16 @@ export class Revel {
   wake(D) {
     const P = this.party, near = () => this.nearest(5); for (const e of D.events.splice(0)) {
       if (e.t === 'hic') { this.sfx('hic'); if (Math.random() < 0.4) P.laugh(1, this.id); } else if (e.t === 'stage') { this.label(); const id = near(), L = STAGE[e.stage]; if (e.up && L) this.say(e.stage % 2 || !id ? [[this.id, pick(L.me)]] : [[id, pick(L.you)]]); }
-      else if (e.t === 'out') { this.still(); if (this.guest) this.leave(); this.offer = null; this.hold = 0; this.cig = null; this.lines.length = 0; this.fall(); this.sfx('thud'); P.laugh(4, this.id); } else if (e.t === 'awake') { const id = near(); this.lying = 5; if (id) { this.visit(id, 12); this.say([[id, pick(WAKE)], [this.id, pick(SELF.awake)]]); } } }
+      else if (e.t === 'out') { this.still(); if (this.guest) this.leave(); this.offer = null; this.hold = 0; this.cig = null; this.lines.length = 0; this.fall(); this.sfx('thud'); P.laugh(4, this.id); } else if (e.t === 'awake') { const id = this.guest?.id || near(); this.lying = 5; if (id) { this.visit(id, 12); this.say([[id, pick(WAKE)], [this.id, pick(SELF.awake)]]); } } }
   }
   // The lights go out where you stand. If the boat is at rest your friends carry you to the foredeck, and you wake up under the sky with their faces above you
   fall() {
-    const v = this.pov, s = this.G.round.sim.s, rest = Math.max(s.main, s.jib) < 0.1 && Math.abs(s.roll) < 0.2 && !v.world; if (v.place === 'away') return; if (v.place !== 'stand') v.up(); let done = false; this.lying = 0;
-    v.claim('out', { walk: false, look: false, pose: 'crouch', update: dt => { const c = v.claims.find(q => q.name === 'out'), me = v.me; if (rest && !done && this.drunk.eyes.lids >= 1 && this.drunk.out < 4) { done = true; const sp = this.G.company.sun[0]; me.place([...sp.slice(0, 4), 'supine', 0]); v.cut = true; v.yaw = -sp[3]; v.pitch = 0.75; c.pose = 'supine'; c.look = true; } if (!this.drunk.asleep && (this.lying -= dt) <= 0) { v.release('out'); v.up(); } } });
+    const v = this.pov, s = this.G.round.sim.s, rest = Math.max(s.main, s.jib) < 0.1 && Math.abs(s.roll) < 0.2 && !v.world; if (v.place === 'away') return; if (v.place !== 'stand') v.up(); let done = false, watch = 0; this.lying = 0;
+    v.claim('out', { walk: false, look: false, pose: 'crouch', update: dt => { const c = v.claims.find(q => q.name === 'out'), me = v.me; if (rest && !done && this.drunk.eyes.lids >= 1 && this.drunk.out < 4) { done = true; const sp = this.G.company.sun[0]; me.place([...sp.slice(0, 4), 'supine', 0]); v.cut = true; v.yaw = -sp[3]; v.pitch = 0.75; c.pose = 'supine'; c.look = true; watch = 1; } if (watch === 1 && !v.cut && me.pose === 'supine') { watch = 2; const id = this.nearest(9); if (id) this.visit(id, 14); } if (watch) this.nurse(dt); if (!this.drunk.asleep && (this.lying -= dt) <= 0) { v.release('out'); v.up(); } } });
+  }
+  // one of them kneels down next to your head, and that face is the first thing you see
+  nurse(dt) {
+    const v = this.pov, p = this.G.company.people[this.guest?.id]; if (!p || p.moving) return; if (!this.drunk.asleep && this.lying < 3) { if (this.lying < 1) v.pitch *= Math.exp(-dt * 4); return; } const h = this.head(p).sub(this.eye), k = 1 - Math.exp(-dt * 3), d = Math.atan2(-h.x, -h.z) - v.yaw; v.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * k; v.pitch += (clamp(Math.atan2(h.y, Math.hypot(h.x, h.z)), 0.2, 1.1) - v.pitch) * k;
   }
   // what the evening does to the picture: sway, the tilt of a swallow, the dance, and lying on the deck
   rig(r, dt) {
