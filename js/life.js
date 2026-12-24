@@ -106,5 +106,6 @@ export class Life {
   }
   far(e) { return Math.hypot(e.x - this.cam[0], e.z - this.cam[1]); }
   // how far the nearest running mower is, for the sound
+  nearest() { let b = 1e9, n = null; if (!this.night) for (const m of this.mowers) if (m.puff) { const d = Math.hypot(m.px - this.cam[0], m.pz - this.cam[1]); if (d < b) { b = d; n = [m.px, m.pz]; } } return n; }
   mower() { let b = 1e9; if (!this.night) for (const m of this.mowers) if (m.puff) b = Math.min(b, Math.hypot(m.px - this.cam[0], m.pz - this.cam[1])); return b; }
 }
