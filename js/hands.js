@@ -29,7 +29,7 @@ const SAY = {
 export class Hands {
   constructor(game) {
     this.game = game; this.needs = 0; this.side = 'R'; this.load = 0; this.g = null; this.phase = 0; this.rmb = false; this.told = {}; this.cool = {}; this.flow = 0;
-    this.group = new THREE.Group(); this.tail = new Rope(this.group, '#d9c23a', 0.008); this.cast = new Rope(this.group, '#f3f1e8', 0.011); this.coil = this.makeCoil();
+    this.group = new THREE.Group(); this.tail = new Rope(this.group, '#d9c23a', 0.008); this.cast = new Rope(this.group, '#f3f1e8', 0.011); this.coil = this.makeCoil(); this.hook = this.makeAnchor(); this.fists = [];
     const el = this.el = document.createElement('div'); el.id = 'grip'; el.hidden = true; el.innerHTML = '<b></b><i><i></i></i><span></span>'; document.getElementById('app').append(el);
     addEventListener('keyup', e => { if (e.code === 'KeyE') this.up(); }); addEventListener('mouseup', e => { if (e.button === 0) this.up(); if (e.button === 2) this.slip(false); }); addEventListener('mousedown', e => { if (e.button === 2 && this.on) this.slip(true); });
     addEventListener('contextmenu', e => { if (this.on) e.preventDefault(); }); addEventListener('blur', () => this.release()); addEventListener('wheel', e => { if (this.g?.rope) { if (e.deltaY > 0) this.pull(0.16); } }, { passive: true });
@@ -40,9 +40,11 @@ export class Hands {
   get on() { return !!(this.pov?.on && this.game.mode === 'play' && !this.game.paused && !this.game.pilot && this.pov.place !== 'away'); }
   makeCoil() { const B = new Builder(); for (let i = 0; i < 4; i++) { const P = []; for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; P.push([Math.cos(a) * (0.1 + i * 0.006), Math.sin(a) * (0.17 + i * 0.008), (i - 1.5) * 0.014]); } B.tube('rope', '#f3f1e8', P, 0.0085, 30, 5, true); } const m = B.mesh(); m.visible = false; return m; }
 
+  makeAnchor() { const B = new Builder(), Z = '#a7afb3'; B.bar('metal', Z, [0, 0.03, 0], [0, -0.42, 0], 0.013, 0.016, 8); B.tube('metal', Z, [[-0.03, 0.03, 0], [-0.03, 0.09, 0], [0.03, 0.09, 0], [0.03, 0.03, 0]], 0.007, 10, 5); for (const s of [1, -1]) B.quad('metal', Z, [0, -0.44, 0], [s * 0.17, -0.38, 0.05], [s * 0.1, -0.2, 0.17], [0, -0.3, 0.06], [0, 0, -5]).quad('metal', '#8d969b', [0, -0.445, -0.004], [s * 0.17, -0.385, 0.046], [s * 0.1, -0.205, 0.166], [0, -0.305, 0.054], [0, 0, 5]); const m = B.mesh(); m.visible = false; return m; }
+
   // a new round: the same hands on other ropes
   begin(round, model) {
-    this.release(); this.R = round; this.m = model; this.W = new Ropework(round); round.hands = this.W; this.was = null; this.shot = null; this.cast.hide(); this.tail.hide(); this.wasAt = null; model.body.add(this.group, this.coil); this.places(); for (const t of this.mine || []) this.pov.things.remove?.(t.id); this.mine = []; const add = t => { this.mine.push(t); this.pov.things.add(t); };
+    this.release(); this.R = round; this.m = model; this.W = new Ropework(round); round.hands = this.W; this.was = null; this.shot = null; this.cast.hide(); this.tail.hide(); this.wasAt = null; model.body.add(this.group, this.coil, this.hook); this.places(); for (const t of this.mine || []) this.pov.things.remove?.(t.id); this.mine = []; const add = t => { this.mine.push(t); this.pov.things.add(t); };
     const P = this.P, c = round.sim.ctl, s = round.sim.s, E = 'hand:', rope = (id, at, label, when, o = {}) => add({ id: E + id, at, r: o.r || 1.5, label, when: () => this.free && when(), use: () => this.grab({ id, rope: true, kind: o.kind || id, label: o.name || id }) });
     rope('main', () => P.main, () => 'Main sheet', () => s.main > 0.1, { name: 'Main sheet' });
     rope('jib', () => P.jib[this.lee], () => 'Jib sheet', () => s.jib > 0.1, { name: 'Jib sheet' });
@@ -62,7 +64,7 @@ export class Hands {
   // where everything is on this boat, in the boat's own coordinates
   places() {
     const m = this.m, b = this.R.b, H = b.loa / 2, q = m.q, D = V;
-    if (!q) { const foot = m.cabTop(0.7), z = -0.7; this.P = { main: D(0, 0.62, 2.98), mainLead: D(0, 0.3, 3.05), jib: [-1, 1].map(s => D(s * 0.86, 1.0, 1.62)), jibLead: [-1, 1].map(s => D(s * 0.86, 0.96, 1.62)), mainUp: D(0.05, foot + 1.25, z + 0.1), jibUp: D(-0.05, foot + 0.78, z + 0.1), mast: D(0, foot + 2.5, z + 0.08), bow: D(0, 1.12, -3.86), motor: D(-0.72, 1.16, H + 0.12), throttle: () => { const a = m.ob.rotation.y; return D(-0.72 - Math.sin(a) * 0.45, 0.92, H + 0.12 - Math.cos(a) * 0.45); }, boom: { z: -0.62, y: m.boomY, E: m.E } }; return; }
+    if (!q) { const foot = m.cabTop(0.7), z = -0.7; this.P = { main: D(0, 0.62, 2.98), mainLead: D(0, 0.3, 3.05), jib: [-1, 1].map(s => D(s * 0.86, 1.0, 1.62)), jibLead: [-1, 1].map(s => D(s * 0.86, 0.96, 1.62)), mainUp: D(0.05, foot + 1.25, z + 0.1), jibUp: D(-0.05, foot + 0.78, z + 0.1), mast: D(0, foot + 2.5, z + 0.08), bow: D(0, 1.12, -3.86), motor: D(-0.72, 1.16, H + 0.12), throttle: () => { m.ob.updateWorldMatrix(true, false); return m.body.worldToLocal(m.ob.localToWorld(D(0, 0.195, -0.41))); }, boom: { z: -0.62, y: m.boomY, E: m.E } }; return; }
     const wz = -(q.c0 + (q.c1 - q.c0) * 0.42), wy = q.sheer(q.c0) + 0.42, foot = m.r.foot, z = -m.r.mx; this.P = { main: D(0, m.sheetY + 0.3, m.sheetZ), mainLead: D(0, m.sheetY, m.sheetZ), jib: [-1, 1].map(s => D(s * (q.CW + 0.09), wy, wz)), jibLead: [-1, 1].map(s => D(s * (q.CW + 0.09), wy - 0.04, wz)), mainUp: D(0.08, foot + 1.35, z + 0.14), jibUp: D(-0.08, foot + 0.85, z + 0.14), mast: D(0, foot + 2.6, z + 0.12), bow: D(0, q.sheer(H) + 0.12, -H * 0.96), motor: null, throttle: null, boom: { z: z + 0.12, y: m.boomY, E: m.E } };
   }
   cleat(d) { const l = this.R.crew.line(d.id), sim = this.R.sim, bp = l?.bp || this.R.crew.cand[d.id]?.bp || sim.cl[d.from[0]], b = this.R.b, k = this.R.crew.defs.indexOf(d); return V(bp[1] * 0.97, b.freeStern + (bp[0] / b.loa + 0.5) * (b.freeBow - b.freeStern) + 0.1, -bp[0] + (d.rule === 'aft' ? 0.16 : d.rule === 'fwd' ? -0.16 : 0) + k * 0.001); }
@@ -80,7 +82,7 @@ export class Hands {
   handFor(g) { const st = this.tillerHand; if (st) return st === 'L' ? 'R' : 'L'; const h = this.game.revel?.holding, at = this.where(g), me = this.pov.me; if (h && !!h.L !== !!h.R) return h.L ? 'R' : 'L'; if (!at || !me) return 'R'; const p = me.g.worldToLocal(this.m.body.localToWorld(at.clone())); return p.x < 0 ? 'L' : 'R'; }
   where(g) { const P = this.P; return g.kind === 'main' ? P.main : g.kind === 'jib' ? P.jib[this.lee] : g.kind === 'motor' ? P.throttle() : g.kind === 'cord' ? P.motor : null; }
   up() { const g = this.g; if (!g || g.stuck) return; g.down = false; if (g.kind === 'throw') return this.launch(); if (g.kind === 'anchor') return this.heave(); if (g.t < 0.22 && g.kind !== 'cord') { g.stuck = true; return; } this.release(); }
-  release() { const g = this.g; if (!g) return; this.g = null; this.needs = 0; if (g.rope) { this.W.drop(g.id); this.W.held = null; } this.game.input.handSwing = 0; this.pov.release?.('hands'); this.tail.hide(); this.coil.visible = false; this.el.hidden = true; }
+  release() { const g = this.g; if (!g) return; this.g = null; this.needs = 0; if (g.rope) { this.W.drop(g.id); this.W.held = null; } this.game.input.handSwing = 0; this.pov.release?.('hands'); this.tail.hide(); this.coil.visible = this.hook.visible = false; this.el.hidden = true; }
   slip(on) { this.rmb = on; const g = this.g; if (g?.rope) this.W.slip(g.id, on); }
   fling() { const g = this.g; if (!g) return; if (g.rope) { const v = g.id === 'mainUp' && this.R.sim.s.main > 0.5; this.W.fling(g.id); const run = this.W.run[g.id]; this.g = { ...g, rope: false }; this.release(); this.W.run[g.id] = run; this.W.held = null; if (v) this.say('heap', 40); } else if (g.kind === 'motor') { this.W.kill(); this.release(); } else this.release(); }
 
@@ -113,6 +115,15 @@ export class Hands {
     this.arc(dt); this.flow = Math.max(0, this.flow - dt * 1.6); const h = this.g; if (!h) { this.needs = helm ? this.R.b.wheel ? 2 : 1 : 0; if (helm) this.side = this.tillerHand || 'L'; return; } h.t += dt; h.w = Math.min(1, h.w + dt * 5);
     if (h.rope) this.rope(h, dt, t, S); else this[h.kind](h, dt, t, S); if (this.g) this.panel(h);
   }
+  // a hand round a rope or a handle: at, and the way the rope runs through it, both in the boat's coordinates
+  fist(side, at, axis, grip, w) { this.pov.hand(side, { at, grip, w }); if (axis) this.fists.push({ side, at, axis, w }); }
+  // after pov.js has put the arms there: turn each wrist so that the rope runs through the fist, and move the arm to make up for it
+  fit() {
+    const me = this.pov?.me, L = this.fists; if (!L.length) return; this.fists = []; if (!me || !this.on) return; const Q = new THREE.Quaternion(), P = new THREE.Quaternion(), R = new THREE.Quaternion(), body = this.m.body; body.getWorldQuaternion(Q);
+    for (const f of L) { const h = me.j['ha' + f.side], ax = f.axis.clone().applyQuaternion(Q), aim = f.at.clone(); for (let i = 0; i < 2; i++) {
+      h.parent.updateWorldMatrix(true, false); h.parent.getWorldQuaternion(P); R.copy(P).multiply(h.quaternion); const z = V(0, 0, -1).applyQuaternion(R), a = z.dot(ax) < 0 ? ax.clone().negate() : ax, turn = new THREE.Quaternion().setFromUnitVectors(z, a), ang = 2 * Math.acos(clamp(Math.abs(turn.w), 0, 1)), lim = new THREE.Quaternion().slerp(turn, f.w * Math.min(1, 1.25 / (ang || 1)));
+      const q = P.clone().invert().multiply(lim.multiply(R)); h.quaternion.copy(q); h.updateWorldMatrix(false, true); if (i === 0) { aim.add(f.at).sub(body.worldToLocal(me.hand(f.side, V()))); me.reach(f.side, aim, f.w); } } }
+  }
   still(g) { return g.kind === 'line' ? !!this.R.crew.line(g.id) : g.kind === 'chain' ? !!this.R.sim.anchor : true; }
 
   // Hand over hand. Each hand travels the length of an arm with the rope, lets go and comes back for more, half a stroke after the other
@@ -120,9 +131,9 @@ export class Hands {
     const W = this.W, P = this.P, id = g.id; this.load = W.load(id) / ARM; this.count(g); const run = W.run[id], v = this.get(g), d = g.last == null ? 0 : (v - g.last) * this.len(g); g.last = v;
     // the hands follow the rope that really came in, and a little of the strain when none does
     this.phase += (d > 0 ? d : run ? d * 0.8 : 0) / STROKE + (W.bank[id] > 0.02 && d < 1e-4 ? Math.sin(t * 9) * dt * 0.15 : 0); g.pullT = (g.pullT || 0) - dt; if (d > 1e-4 && Math.floor(this.phase * 2) !== g.beat) { g.beat = Math.floor(this.phase * 2); this.tick(g, S); }
-    const [lead, dir] = this.line(g), shake = clamp(this.load - 0.7, 0, 1) * 0.008, at = k => { const f = ((this.phase + k) % 1 + 1) % 1, pulling = f < 0.62, a = pulling ? ease(f / 0.62) : 1 - ease((f - 0.62) / 0.38), p = lead.clone().addScaledVector(dir, 0.16 + a * STROKE); if (!pulling) p.add(V(0.03, 0.045, 0).multiplyScalar(Math.sin((f - 0.62) / 0.38 * Math.PI))); p.x += Math.sin(t * 71 + k) * shake; p.y += Math.sin(t * 83 + k * 3) * shake; return [p, pulling ? 1 : 0.4]; };
-    const both = !g.one, A = at(0), Z = at(0.5), O = g.hand, U = O === 'L' ? 'R' : 'L'; this.pov.hand(O, { at: A[0], grip: A[1], w: g.w }); if (both) this.pov.hand(U, { at: Z[0], grip: Z[1], w: g.w });
-    const far = both && Z[0].distanceTo(lead) > A[0].distanceTo(lead) ? Z[0] : A[0], end = far.clone().add(V(0.05, -0.5, 0.12)); this.tail.path((u, p) => { if (u < 0.6) p.lerpVectors(lead, far, u / 0.6); else { const k = (u - 0.6) / 0.4; p.lerpVectors(far, end, k); p.x += Math.sin(k * 7 + t) * 0.03 * k; p.z += k * k * 0.08; } });
+    const [lead, dir, root = lead] = this.line(g), shake = clamp(this.load - 0.7, 0, 1) * 0.008, at = k => { const f = ((this.phase + k) % 1 + 1) % 1, pulling = f < 0.62, a = pulling ? ease(f / 0.62) : 1 - ease((f - 0.62) / 0.38), p = lead.clone().addScaledVector(dir, 0.16 + a * STROKE); if (!pulling) p.add(V(0.03, 0.045, 0).multiplyScalar(Math.sin((f - 0.62) / 0.38 * Math.PI))); p.x += Math.sin(t * 71 + k) * shake; p.y += Math.sin(t * 83 + k * 3) * shake; return [p, pulling ? 1 : 0.4]; };
+    const both = !g.one, A = at(0), Z = at(0.5), O = g.hand, U = O === 'L' ? 'R' : 'L'; this.fist(O, A[0], dir, A[1], g.w); if (both) this.fist(U, Z[0], dir, Z[1], g.w);
+    const far = both && Z[0].distanceTo(lead) > A[0].distanceTo(lead) ? Z[0] : A[0], end = far.clone().add(V(0.05, -0.5, 0.12)); this.tail.path((u, p) => { if (u < 0.6) p.lerpVectors(root, far, u / 0.6); else { const k = (u - 0.6) / 0.4; p.lerpVectors(far, end, k); p.x += Math.sin(k * 7 + t) * 0.03 * k; p.z += k * k * 0.08; } });
     this.tail.mesh.material.color.set(g.kind === 'chain' ? '#7d858a' : g.kind === 'main' ? '#d9c23a' : g.kind === 'jib' ? '#3a4d8f' : g.kind === 'mainUp' ? '#c8372d' : g.kind === 'jibUp' ? '#3355a8' : '#f3f1e8');
     if (run && (g.hiss = (g.hiss || 0) - dt) <= 0) { g.hiss = 0.12; S.puff(g.kind === 'chain' ? 2600 : 1700, 1.2, 0.16, 0.1 + Math.min(0.2, this.load * 0.15)); }
   }
@@ -130,23 +141,23 @@ export class Hands {
   len(g) { const k = this.R.b.loa / 8; return { main: 8, jib: 4.6, mainUp: 8.8, jibUp: 7.4 }[g.kind] * k || 1; }
   // where the rope comes from and which way it is pulled: towards the chest, or down the mast
   line(g) {
-    const P = this.P, me = this.pov.me, chest = this.m.body.worldToLocal(me.j.chest.localToWorld(V(0, -0.02, -0.16)));
+    const P = this.P, me = this.pov.me, chest = this.m.body.worldToLocal(me.j.chest.localToWorld(V(g.hand === 'L' ? -0.06 : 0.06, -0.1, -0.22)));
     if (g.kind === 'mainUp' || g.kind === 'jibUp') { const x = g.kind === 'mainUp' ? 0.03 : -0.03, y = me.pos.y + 1.86 * (me.K || 1); return [V(P.mast.x + x, y, P.mast.z + 0.02), V(0, -1, 0.12).normalize()]; }
-    const from = g.kind === 'main' ? P.mainLead : g.kind === 'jib' ? P.jibLead[this.lee] : g.kind === 'chain' ? P.bow : this.cleat(this.R.crew.def(g.id)), d = chest.sub(from), l = d.length(); d.normalize(); return [from.clone().addScaledVector(d, Math.max(0, l - 0.16 - STROKE - 0.1)), d];
+    const from = g.kind === 'main' ? P.mainLead : g.kind === 'jib' ? P.jibLead[this.lee] : g.kind === 'chain' ? P.bow : this.cleat(this.R.crew.def(g.id)), d = chest.sub(from), l = d.length(); d.normalize(); return [from.clone().addScaledVector(d, Math.max(0, l - 0.16 - STROKE - 0.04)), d, from];
   }
   tick(g, S) { const v = 0.05 + 0.08 * clamp(this.load, 0, 1); if (g.kind === 'chain') { S.puff(2700, 3, 0.07, 0.16); S.tone(900, 700, 0.05, 0.03, 'square'); } else if (g.kind === 'jib') for (let i = 0; i < 3; i++) S.puff(2300, 7, 0.03, 0.13, 'bandpass', i * 0.05); else S.puff(800, 1.4, 0.13, v, 'bandpass', 0, 0.03); if (this.load > 0.6) S.tone(190, 130, 0.22, 0.035, 'sawtooth', 0, 0.06); }
 
-  motor(g, dt, t) { if (!this.R.sim.ctl.run) return this.release(); const p = this.P.throttle(), k = this.R.sim.s.rpm / 4000; this.count(g); p.x += Math.sin(t * 170) * 0.0025 * (0.4 + k); p.y += 0.02 + Math.sin(t * 143) * 0.002; this.load = Math.abs(this.R.sim.ctl.lever); this.pov.hand(g.hand, { at: p, grip: 0.95, w: g.w }); }
+  motor(g, dt, t) { if (!this.R.sim.ctl.run) return this.release(); const p = this.P.throttle(), k = this.R.sim.s.rpm / 4000; this.count(g); p.x += Math.sin(t * 170) * 0.0025 * (0.4 + k); p.y += 0.02 + Math.sin(t * 143) * 0.002; this.load = Math.abs(this.R.sim.ctl.lever); this.fist(g.hand, p, V(-Math.sin(this.m.ob.rotation.y), 0.18, -Math.cos(this.m.ob.rotation.y)).normalize(), 0.95, g.w); }
   cord(g, dt, t, S) {
     const from = this.P.motor.clone().add(V(0, 0, -0.06)), d = this.m.body.worldToLocal(this.pov.me.j.chest.localToWorld(V(0, 0, -0.1))).sub(from).normalize(); if (g.out < 0.05 && !g.v) g.v = 0;
     if (g.out > 0.5 && !g.done) { g.done = true; const q = this.W.cord(g.v); if (q === 'weak') { S.puff(300, 1.5, 0.12, 0.14); S.tone(90, 60, 0.15, 0.08, 'triangle'); } if (q === 'on') return this.release(); } if (g.done || !g.down) { g.out -= dt * 2.2; if (g.out <= 0.04) { g.out = 0; g.v = 0; g.done = false; } }
-    this.count(g); this.load = g.out; const p = from.clone().addScaledVector(d, 0.05 + g.out * 0.75); this.pov.hand(g.hand, { at: p, grip: 1, w: g.w }); this.tail.path((u, q) => q.lerpVectors(from, p, u)); this.tail.mesh.material.color.set('#22262a');
+    this.count(g); this.load = g.out; const p = from.clone().addScaledVector(d, 0.05 + g.out * 0.75); this.fist(g.hand, p, V(1, 0, 0), 1, g.w); this.tail.path((u, q) => q.lerpVectors(from, p, u)); this.tail.mesh.material.color.set('#22262a');
   }
   throw(g, dt, t) { // swinging the coil while the button is down
-    g.power = Math.min(1, g.power + dt / 1.3); const me = this.pov.me, sw = Math.sin(g.t * (4 + g.power * 3)), at = (x, y, z) => this.m.body.worldToLocal(me.j.chest.localToWorld(V(x, y, z))); const r = at(0.3, 0.02 + sw * 0.1, 0.02 + g.power * 0.12 - sw * 0.24), l = at(-0.2, -0.1, -0.36); this.needs = 2; this.load = g.power; this.pov.hand('R', { at: r, grip: 0.9, w: g.w }); this.pov.hand('L', { at: l, grip: 0.8, w: g.w });
+    g.power = Math.min(1, g.power + dt / 1.3); const me = this.pov.me, sw = Math.sin(g.t * (4 + g.power * 3)), at = (x, y, z) => this.m.body.worldToLocal(me.j.chest.localToWorld(V(x, y, z))); const r = at(0.3, 0.02 + sw * 0.1, 0.02 + g.power * 0.12 - sw * 0.24), l = at(-0.2, -0.1, -0.36); this.needs = 2; this.load = g.power; this.fist('R', r, null, 0.9, g.w); this.fist('L', l, null, 0.8, g.w);
     this.coil.visible = true; this.coil.position.copy(r).y -= 0.17; this.coil.rotation.set(sw * 0.5, this.pov.yaw || 0, 0); const to = this.cleat(this.R.crew.def(g.id)); this.tail.path((u, p) => { if (u < 0.5) p.lerpVectors(r, l, u * 2); else p.lerpVectors(l, to, u * 2 - 1); p.y -= Math.sin((u * 2 % 1) * Math.PI) * 0.12; }); this.tail.mesh.material.color.set('#f3f1e8');
   }
-  anchor(g, dt) { const k = ease(clamp(g.t / 0.7, 0, 1)), a = this.P.bow, me = this.pov.me, c = this.m.body.worldToLocal(me.j.chest.localToWorld(V(0, -0.12, -0.42))), p = a.clone().lerp(c, k * 0.8); this.needs = 2; this.load = 0.5; for (const [s, x] of [['L', -0.1], ['R', 0.1]]) this.pov.hand(s, { at: p.clone().add(V(x, 0, 0)), grip: 0.9, w: g.w }); this.tail.path((u, q) => q.lerpVectors(p, a, u)); this.tail.mesh.material.color.set('#7d858a'); }
+  anchor(g, dt) { const k = ease(clamp(g.t / 0.7, 0, 1)), a = this.P.bow, me = this.pov.me, c = this.m.body.worldToLocal(me.j.chest.localToWorld(V(0, -0.12, -0.42))), p = a.clone().lerp(c, k * 0.8); this.needs = 2; this.load = 0.5; for (const [s, x] of [['L', -0.1], ['R', 0.1]]) this.fist(s, p.clone().add(V(x * 0.35, s === 'L' ? 0 : -0.16, 0)), V(0, 1, 0), 0.9, g.w); this.hook.visible = true; this.hook.position.copy(p); this.tail.path((u, q) => q.lerpVectors(p, a, u)); this.tail.mesh.material.color.set('#7d858a'); }
 
   // At the helm the rudder talks back: a hard-pressed boat pulls the tiller out of straight, and the mouse with the right button pushes it
   tiller(dt) { const sim = this.R.sim, s = sim.s, c = sim.ctl, I = this.game.input, f = this.W.helmLoad, busy = I.on('KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight') || I.held.helm || this.rmb && !this.g; this.helmPull = clamp(f / 260, 0, 1.4); if (!busy && f > 60 && s.stw > 0.8) { const lee = Math.atan2(s.leeway + s.r * this.R.b.rudX, s.stw) / this.R.b.rudderMax; c.wheel += clamp(lee - c.wheel, -1, 1) * clamp((f - 60) / 900, 0, 0.3) * dt; } }
