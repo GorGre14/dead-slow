@@ -10,7 +10,7 @@ import { esc, stars } from '../ui-kit.js';
 import { route, WIDTH, CLUB } from './route.js';
 import { road, pickup, saloon } from './street.js';
 import { Club, PLACE } from './club.js';
-import { dress } from './wear.js';
+import { dress, tiara } from './wear.js';
 import { ClubMusic, BPM } from './music.js';
 import { Fire } from './fire.js';
 
@@ -29,7 +29,7 @@ export class Night {
     this.P = route(); this.len = this.P[this.P.length - 1].s; G.add(this.street = road(this.P)); this.club = new Club(); G.add(this.club.group); this.fire = new Fire(this.club.group, game.sound); this.fx = new Puffs(this.club.group); this.music = new ClubMusic(game.sound); this.car = pickup(); G.add(this.car.g); this.spk = speaker(0.62); this.spk.position.set(0.3, 0.61, 0.72); this.car.body.add(this.spk);
     this.lamps = Array.from({ length: 6 }, () => { const l = new THREE.PointLight('#fff', 0, 20, 1.7); G.add(l); return l; }); const h = this.head = new THREE.SpotLight('#ffe6bd', 320, 75, 0.5, 0.7, 1.6); this.car.body.add(h, h.target); h.position.set(0, 0.95, -2.5); h.target.position.set(0, -0.6, -20);
     // the same people who were on the boat, in something decent
-    const cast = CASTS[game.company?.cast] || CASTS.party; this.lads = cast === CASTS.lads; this.crew = Object.values(cast.people).map((id, i) => this.guest(id, i)); this.me = this.crew[0]; this.friends = this.crew.slice(1); this.girls = this.lads ? ['lana', 'neza', 'zala'].map((id, i) => this.guest(id, i + 5)) : [];
+    const cast = CASTS[game.company?.cast] || CASTS.party; this.lads = cast === CASTS.lads; this.crew = Object.values(cast.people).map((id, i) => this.guest(id, i)); this.me = this.crew[0]; this.friends = this.crew.slice(1); { const p = !this.lads && this.friends.find(f => f.o.fem); if (p) tiara(p.body); } this.girls = this.lads ? ['lana', 'neza', 'zala'].map((id, i) => this.guest(id, i + 5)) : [];
     this.traffic = Array.from({ length: 6 }, (_, i) => { const c = saloon(['#b3282d', '#d9dcdf', '#2f5d50', '#e2b33c', '#3a4048', '#7fa6bf'][i]); G.add(c); return { g: c, s: 260 + i * 210, o: i % 3 === 2 ? 1.75 : -1.75, v: i % 3 === 2 ? 6 : -11, kick: 0 }; }); const pc = saloon('#eef1f3', true); G.add(pc); this.cop = { g: pc, s: 640, o: -WIDTH / 2 + 0.3, v: 0, on: false, near: 0 };
     this.page(); this.az0 = game.cams.az; game.cams.set('chase'); game.cams.az = 0; game.cams.el = 0.3; game.cams.zoom = 1; this.down = e => this.key(e, true); this.upk = e => this.key(e, false); addEventListener('keydown', this.down); addEventListener('keyup', this.upk); this.blur = () => this.keys.clear(); addEventListener('blur', this.blur); this.lights(); if (drive) this.toDrive(); else this.toClub();
   }
