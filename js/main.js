@@ -110,7 +110,7 @@ class Game {
   option(k, v) { store.settings[k] = v; store.save(); if (k === 'quality') { this.tier = v === 'auto' ? START() : v; this.gov = null; this.quality(); } if (k === 'sound') v ? this.sound.start() : this.sound.stop(); this.prefs(); this.ui.settings?.(store.settings); }
 
   // what the settings do, apart from those that are looked up when they are needed
-  prefs() { const s = store.settings, S = this.sound; S.vol = 0.08 * s.volume; if (S.on) S.hush(!!S.quiet); this.tunes.gain = s.music / 8; this.cams.still = !s.shake; this.cams.feel = this.pov.feel = 0.4 + s.look * 0.12; this.pov.flip = s.invert; document.documentElement.dataset.hud = s.hud; }
+  prefs() { const s = store.settings, S = this.sound; S.vol = 0.08 * s.volume; if (S.on) S.hush(!!S.quiet); this.tunes.gain = s.music / 8; this.cams.steady = !s.shake; this.cams.feel = this.pov.sens = 0.4 + s.look * 0.12; this.pov.upside = s.invert; document.documentElement.dataset.hud = s.hud; }
 
   // ---- drawing size and quality
   quality() { const q = TIERS[this.tier]; this.water.mirrorScale = q.mirror; const s = this.sky.sun.shadow; if (s.mapSize.x !== q.shadow) { s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; } this.size(true); this.slow = 0; }

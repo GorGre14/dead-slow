@@ -22,7 +22,7 @@ export class Cams {
   next() { this.set(CAMS[(CAMS.indexOf(this.mode) + 1) % CAMS.length]); return this.mode; }
   // a new round: look from the open side, so the quay is behind the boat and the gap stays visible
   begin(round) { const s = round.sim.s, g = round.goal.g, tx = g.x ?? s.x, tz = g.z ?? s.z, bearing = Math.atan2(tx - s.x, -(tz - s.z)), rel = wrap(bearing - s.h), side = Math.hypot(tx - s.x, tz - s.z) < 3 ? (s.x > 0 ? 1 : -1) : -Math.sign(rel || 1); this.az = side * 20 * D; this.el = 25 * D; this.zoom = 1; this.head = s.h; this.cut = true; this.fo = null; this.touched = false; this.lookAz = this.lookEl = 0; }
-  bump(v) { if (this.still) return; this.shake = Math.min(1, this.shake + v * 0.9); }
+  bump(v) { if (this.steady) return; this.shake = Math.min(1, this.shake + v * 0.9); }
 
   update(dt, { model, sim, water, floor, menu, reduced, focus }) { // focus: [x, z] of the people, once there is no boat to look at // floor(x, z) → height of whatever is under the camera
     if (this.pov?.on) { this.shake = 0; this.cut = true; this.pov.view(this.cam, dt, reduced); this.pos.copy(this.cam.position); return; }

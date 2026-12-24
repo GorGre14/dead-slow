@@ -83,7 +83,7 @@ export class Pov {
     const y = h('ArrowLeft') - h('ArrowRight'), p = h('ArrowUp') - h('ArrowDown'); if (y || p) { this.turnTo = null; this.yaw = wrap(this.yaw + y * dt * 1.9); this.tip(p * dt * 1.2); }
   }
   tip(v) { const lim = this.place === 'away' ? 1.535 : 1.4; this.pitch = clamp(this.pitch + v, -lim, lim); }
-  look(dx, dy, k = 0.0022) { const L = this.owner?.look; if (L === false || typeof L === 'function' && L(dx, dy) === true) return; this.turnTo = null; k *= this.feel ?? 1; this.yaw = wrap(this.yaw - dx * k); this.tip((this.flip ? dy : -dy) * k); }
+  look(dx, dy, k = 0.0022) { const L = this.owner?.look; if (L === false || typeof L === 'function' && L(dx, dy) === true) return; this.turnTo = null; k *= this.sens ?? 1; this.yaw = wrap(this.yaw - dx * k); this.tip((this.upside ? dy : -dy) * k); }
   use() { if (this.game.paused) return; const t = this.target; if (!t) return; if (t.use) t.use(this); this.scanT = 0; }
   mouse() {
     const el = this.canvas, locked = () => document.pointerLockElement === el; let tap = null;
