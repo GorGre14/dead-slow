@@ -2,7 +2,7 @@
 // The line follows the real shore between the water and the first houses; the little bridge over the marina channel is ours.
 import { ground, shore } from '../geo.js';
 
-const WAY = [[-4062, 3344], [-4056, 3312], [-4056, 3270], [-4058, 3225], [-4068, 3180], [-4086, 3140], [-4096, 3110], [-4102, 3082], [-4118, 3066], [-4150, 3062], [-4186, 3056], [-4204, 3034], [-4216, 3006], [-4246, 2980], [-4286, 2960], [-4322, 2932], [-4348, 2904], [-4368, 2872], [-4386, 2840], [-4394, 2812], [-4400, 2784], [-4390, 2758], [-4374, 2730], [-4362, 2700], [-4350, 2660], [-4344, 2610], [-4346, 2560], [-4358, 2512], [-4376, 2472], [-4396, 2436], [-4424, 2408], [-4464, 2392], [-4510, 2385], [-4560, 2379], [-4610, 2374], [-4648, 2371]];
+const WAY = [[-4062, 3344], [-4056, 3312], [-4056, 3270], [-4058, 3225], [-4068, 3180], [-4086, 3140], [-4096, 3110], [-4102, 3082], [-4118, 3066], [-4150, 3062], [-4186, 3056], [-4204, 3034], [-4216, 3006], [-4246, 2980], [-4286, 2960], [-4322, 2932], [-4348, 2904], [-4368, 2872], [-4386, 2840], [-4394, 2812], [-4400, 2784], [-4390, 2758], [-4374, 2730], [-4362, 2700], [-4350, 2660], [-4344, 2610], [-4346, 2560], [-4358, 2512], [-4376, 2472], [-4396, 2436], [-4422, 2408], [-4450, 2392], [-4474, 2383], [-4494, 2379]];
 export const WIDTH = 7.4;
 const cat = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 
@@ -19,9 +19,9 @@ export function route(way = WAY, step = 2) {
 }
 
 // ---- the club, in world metres: middle of the deck and the height of its boards, and the ground the night needs clear of trees and cafe tables
-export const CLUB = { x: -4694, y: 2.72, z: 2388, w: [-30, 32], d: [-12, 12] };
+export const CLUB = { x: -4540, y: 2.72, z: 2396, w: [-30, 32], d: [-12, 12] };
 let line = null;
 export function nightGround(x, z) {
-  if (x < -4760 || x > -4040 || z < 2340 || z > 3370) return false; if (x > CLUB.x - 34 && x < CLUB.x + 66 && z > 2362 && z < 2404) return true;
+  if (x < -4760 || x > -4040 || z < 2340 || z > 3370) return false; if (x > CLUB.x - 34 && x < CLUB.x + 66 && z > CLUB.z - 26 && z < CLUB.z + 16) return true;
   line ||= route(WAY, 4); for (const p of line) if ((p.x - x) ** 2 + (p.z - z) ** 2 < 49) return true; return false;
 }
