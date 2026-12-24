@@ -235,8 +235,8 @@ class Standin {
 
 // All invented, all adults, in ordinary swimwear. id names the realistic body in js/bodies.js, the rest dresses the stand-in.
 export const CREW = {
-  // Captain Tony: cropped dark hair, stubble, sunglasses, red shorts, and arms he is proud of
-  tony: { id: 'tony', name: 'Captain Tony', h: 1.84, skin: '#c98d69', hair: '#1c1512', hairY: 0.12, hairBack: -0.45, hairFront: 0.62, stubble: '#8a6450', eyes: '#5a6250', shorts: '#c4161c', band: '#f2f2f0', arm: 1.24, build: 1.04, sh: 1.08, shades: 'eyes', leg: 0.19 },
+  // Captain Tony: lean, cropped dark hair, small round sunglasses, green shorts, barefoot
+  tony: { id: 'tony', name: 'Captain Tony', h: 1.84, skin: '#c98d69', hair: '#1c1512', hairY: 0.12, hairBack: -0.45, hairFront: 0.62, stubble: '#8a6450', eyes: '#5a6250', shorts: '#1f9d50', band: '#1f9d50', arm: 1.0, build: 0.95, sh: 1.0, shades: 'round', leg: 0.19 },
   iris: { id: 'iris', name: 'Iris', fem: true, h: 1.7, skin: '#d39c78', hair: '#231713', hairFront: 0.6, hairBack: -0.6, hairdo: 'bun', shades: 'eyes', lips: '#b04a44', swim: '#22406f', arm: 0.84, sh: 0.86, leg: 0.13 },
   vida: { id: 'vida', name: 'Vida', fem: true, h: 1.74, skin: '#c98f6a', hair: '#8a6540', hairFront: 0.6, hairBack: -0.6, hairdo: 'pony', lips: '#b2524c', eyes: '#3f5a6b', swim: '#e8604c', arm: 0.84, sh: 0.86, leg: 0.13 },
   // The lads: Nace, short fair hair and navy trunks; Bine, short dark hair, round amber sunglasses and royal blue trunks

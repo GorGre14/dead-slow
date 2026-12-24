@@ -26,10 +26,12 @@ const L = 'Lana', Z = 'Neža', A = 'Zala';
 Object.assign(BANTER.jump, { lana: ['Hold my bottle. Do not drink my bottle!', 'Is my hair dry? Not for long!'], neza: ['Straight in, no thinking!', 'If I lose the sunglasses, somebody dives.'], zala: ['Watch this. Everybody, watch this!', 'Move, or come with me!'], rok: ['Nobody is watching anyway.', 'Goodbye, cruel deck!'], miha: ['At least the sea wants me.', 'If I am not back in five minutes, wait longer.'] });
 BANTER.music.push([A, 'These speakers were for a festival. The festival wants them back.'], [L, 'I can feel it in the keel!'], [T, 'They weigh more than the anchor. Worth it.']);
 BANTER.cheers.push([Z, 'Na zdravje! Straight from the bottle, like a lady.'], [L, 'Na zdravje! To swimming before washing up.'], [A, 'Živjo! Pass the vodka, not the captain.']);
+BANTER.cheers.push([I, 'Na zdravje! To Havana, and to cola!'], [B, 'Na zdravje! The green one. Always the green one.']);
 BANTER.tipsy = [[A, 'Is the boat turning, or is it me?'], [B, 'I am not swaying. I am compensating.'], [Z, 'Who moved the mast?'], [T, 'Water for everybody. The other kind, the drinking kind.']];
 BANTER.chat.push(
   [[L, 'Who bought six bottles of vodka and one lemon?'], [N, 'It is a big lemon.']], [[A, 'How did the speakers get on board?'], [B, 'With a crane.'], [T, 'With my back.']], [[Z, 'What is in this bottle?'], [B, 'Refošk.'], [Z, 'And before that?'], [B, 'Diesel.']],
-  [[L, 'My phone says I walked nine kilometres today.'], [A, 'You were dancing.'], [L, 'On eight metres of boat.']], [[Z, 'Eight people on this boat. Is that legal?'], [T, 'Seven. Nace is ballast.']]);
+  [[L, 'My phone says I walked nine kilometres today.'], [A, 'You were dancing.'], [L, 'On eight metres of boat.']], [[I, 'How much rum is in this cola?'], [N, 'There is some cola in the rum.']], [[N, 'This is real Havana.'], [I, 'The city?'], [N, 'Three more and it will be.']], [[B, 'Laško or Union?'], [T, 'On this boat we do not say the second word.']], [[Z, 'Who put the Laško next to the engine?'], [B, 'It is mulled beer now.']],
+  [[Z, 'Eight people on this boat. Is that legal?'], [T, 'Seven. Nace is ballast.']]);
 
 // ---- five men and no girls. Rok and Miha take the places of Iris and Vida, here and in every other conversation
 const R = 'Rok', M = 'Miha'; export const GIRLS = [L, Z, A], LADS = { Iris: R, Vida: M };

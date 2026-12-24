@@ -52,7 +52,7 @@ export class Pov {
   sync(play) {
     const done = !!this.R?.done; if (done && !this.done) this.unlock(); this.done = done; // the result has buttons
     const v = play && this.cams.mode === 'eyes' && !!this.C; if (v === this.on) return; if (!v) return this.leave();
-    this.on = true; const id = this.id = this.C.people[this.want] ? this.want : 'tony', me = this.me = this.C.people[id]; this.place = me.free ? 'away' : this.C.helmsman === id ? 'helm' : 'stand'; this.world = me.free; this.C.player = { id, free: this.place !== 'helm', step: dt => this.step(dt) }; if (this.place === 'stand') this.up();
+    this.on = true; const id = this.id = this.C.people[this.want] ? this.want : 'tony', me = this.me = this.C.people[id]; this.place = me.free ? 'away' : this.C.helmsman === id ? 'helm' : 'stand'; this.world = me.free; this.C.player = { id, free: this.place !== 'helm', step: dt => this.step(dt) }; const lies = me.pose === 'recline'; if (this.place === 'stand') this.up(); if (lies) { this.C.player.free = true; this.sit([...this.C.bed.slice(0, 4), 'bask', 0]); } /* the captain was having a rest */
     this.yaw = this.place === 'helm' ? 0 : me.face; this.pitch = -0.08; this.cut = true; this.behead(me, true); this.ui.hidden = false; document.documentElement.classList.add('eyes'); this.emit('enter');
   }
   leave() {
@@ -121,12 +121,12 @@ export class Pov {
     const x = -p.z, y = p.x, s = sg(y), e = D.edge(clamp(x, -D.H + 0.05, D.H - 0.05)); if (Math.abs(y) > e + 0.05 || x > D.H * 0.78) return null;
     if (x > D.c0 + 0.2 && x < D.c1 - 0.1) { if (Math.abs(y) < D.benchIn) return null; const q = this.model.spot.sideS; return [s * Math.abs(q[0]), q[1], -clamp(x, D.c0 + 0.55, D.c1 - 0.4), -s * (HALF - 0.15), 'sit', q[1] - D.bench]; }
     if (x < D.c1) return null; if (e - Math.abs(y) < 0.34 && x < D.H * 0.62) return rail(Math.max(x, D.c1 + 0.25));
-    if (x > D.r1 && Math.abs(this.R.sim.s.roll) < 0.25) { const bed = this.bed(s); if (bed) return bed; }
+    if (x > D.r1 && Math.abs(this.R.sim.s.roll) < 0.25) { const bed = this.bed(); if (bed) return bed; }
     if (Math.hypot(x - this.R.b.mastX, y) < 0.35) return null; const Y = clamp(y, -e + 0.3, e - 0.3); return [Y, this.ground(x, Y), -x, -this.me.face, 'kneesUp', 0];
   }
-  // room to lie down on the foredeck, head towards the bow, on the side you look at or else the other one. Whoever sits there makes room (company.js)
-  bed(s) {
-    const D = this.D, H = D.H, x = D.r1 + Math.min(0.95, (H - D.r1) * 0.42), bag = this.model.jibBag?.visible; for (const e of bag ? [-1] : [s, -s]) { const y = e * Math.min(0.33, D.edge(x) - 0.32); if (Object.values(this.C.people).some(p => p !== this.me && !p.free && /supine|flat|recline/.test(p.pose) && Math.hypot(p.pos.x - y, p.pos.z + x) < 0.55)) continue; return [y, this.C.surfAround([y, 0, -x]) + 0.015, -x, Math.PI - e * 0.06, 'bask', 0]; } return null;
+  // room to lie down on the foredeck, head towards the bow, on port, where the cushion is, or else on the other side. Whoever sits there makes room (company.js)
+  bed() {
+    const D = this.D, H = D.H, x = D.r1 + Math.min(0.95, (H - D.r1) * 0.42), bag = this.model.jibBag?.visible; for (const e of bag ? [-1] : [-1, 1]) { const y = e * Math.min(0.33, D.edge(x) - 0.32); if (Object.values(this.C.people).some(p => p !== this.me && !p.free && /supine|flat|recline/.test(p.pose) && Math.hypot(p.pos.x - y, p.pos.z + x) < 0.55)) continue; return [y, this.C.surfAround([y, 0, -x]) + 0.015, -x, Math.PI - e * 0.06, 'bask', 0]; } return null;
   }
   sit(sp) { const me = this.me; me.drive = null; me.hurry = false; me.walk([], sp); me.pose = sp[4]; this.place = 'sit'; this.settling = true; this.vel.set(0, 0, 0); this.turnTo = -sp[3]; this.C.scan = 0; this.emit('sit', { spot: sp }); }
   // on your feet again, at the nearest place that carries them
