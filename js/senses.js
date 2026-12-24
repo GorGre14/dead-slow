@@ -62,7 +62,7 @@ export class Senses {
   }
   size(w, h) { if (this.w === w && this.h === h) return; this.w = w; this.h = h; this.soft.setSize(w >> 2, h >> 2); this.tmp.setSize(w >> 2, h >> 2); this.water.setSize(w >> 2, h >> 2); }
   swap() { this.glasses = !this.worn; this.worn = this.glasses; this.sound?.puff(3000, 2, 0.03, 0.05); return this.glasses; }
-  begin() { this.cut = true; this.drops.length = 0; this.film = this.lash = this.wet = this.lids = this.hold = 0; this.blinkT = 9; }
+  begin() { this.cut = true; this.sheet = null; this.drops.length = 0; this.film = this.lash = this.wet = this.lids = this.hold = 0; this.blinkT = 9; }
 
   // ---- water on the face
   splash(k, x = 0, y = 0, sound = null) {
@@ -93,6 +93,9 @@ export class Senses {
     const { cam, env, sim, spray, weather: W, party, deep, sky } = o, e = cam.position, s = sim.s, w = env.windAt(e.x, e.z, this._w ||= [0, 0]), f = this._f ||= new THREE.Vector3(); cam.getWorldDirection(f);
     const vx = s.u * Math.sin(s.h), vz = -s.u * Math.cos(s.h), ax = w[0] - vx, az = w[1] - vz, aw = Math.hypot(ax, az), into = aw > 0.3 ? -(ax * f.x + az * f.z) / aw : 0; this.windy = clamp((aw - 11) / 10) * clamp(into * 1.4);
     if (dt > 0 && under < 0.5) {
+      // the bow drops into a wave, and what it throws up comes aft on the wind a moment later
+      for (const q of o.ev || []) if (q.t === 'slam') { const S = Math.sin(s.h), C = Math.cos(s.h), aft = aw > 0.5 ? clamp((-ax * S + az * C) / aw + 0.25) : 0, d = Math.max(1, sim.b.loa * 0.42 - ((e.x - s.x) * S - (e.z - s.z) * C)), k = (0.25 + 0.75 * q.v) * aft * clamp((aw - 3) / 9) * clamp(1.5 - d / 9, 0.2, 1); if (k > 0.12 && !this.sheet) this.sheet = { t: 0.25 + d / Math.max(4, aw), k }; }
+      if (this.sheet && (this.sheet.t -= dt) < 0) { const k = this.sheet.k; this.sheet = null; this.splash(k * (0.35 + 0.65 * clamp(into + 0.3)), 0, -0.2); }
       let hit = 0, hx = 0, hy = 0; const see = (x, y, z, k, r) => { const dx = x - e.x, dy = y - e.y, dz = z - e.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > r * r) return; const a = dx * f.x + dy * f.y + dz * f.z; if (a < -0.05) return; hit += k; const m = cam.matrixWorld.elements; hx += (dx * m[0] + dy * m[1] + dz * m[2]) * k; hy += (dx * m[4] + dy * m[5] + dz * m[6]) * k; };
       if (spray?.live) { const P = spray.p, L = spray.life, TT = spray.T, z = spray.sz; for (let i = 0; i < L.length; i++) if (z[i] && L[i] < TT[i]) see(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], z[i] > 0.09 ? 2.2 : 0.8, 1.15); }
       if (W?.p && W.wasLive) { const Q = W.p; for (let i = 0; i < Q.life.length; i++) if (Q.life[i] > 0) see(Q.x[i * 3], Q.x[i * 3 + 1], Q.x[i * 3 + 2], Q.g[i] < 1 ? 0.35 : 1.2, 0.8 + Q.a[i * 3] * 0.35); }
