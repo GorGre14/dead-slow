@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { BODY, PEOPLE } from './bodies.js';
 import { patch } from './kit.js';
+import { DEV } from './device.js';
 
 const raw = s => { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; }, u16 = s => new Uint16Array(raw(s).buffer), V = (a, b, c) => Array.isArray(a) ? new THREE.Vector3(...a) : new THREE.Vector3(a, b, c), ID = new THREE.Quaternion();
 const FING = ['th', 'in', 'mi', 'ri', 'pi'], PARENT = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', jaw: 'head', clL: 'chest', clR: 'chest', shL: 'clL', shR: 'clR', elL: 'shL', elR: 'shR', twL: 'elL', twR: 'elR', haL: 'elL', haR: 'elR', hpL: 'hips', hpR: 'hips', knL: 'hpL', knR: 'hpR', ftL: 'knL', ftR: 'knR', toL: 'ftL', toR: 'ftR' };
@@ -102,7 +103,7 @@ function build(id) { // geometry and bind pose of one person, made once
   const inv = BODY.bones.map(b => new THREE.Matrix4().compose(b === 'hips' ? V(0, 0, 0) : J[b], R[b], V(1, 1, 1)).invert()), a = -off.elL.y, f = -off.haL.y, t = -off.knL.y, s = -off.ftL.y, foot = J.ftL.y - p.floor;
   const dim = { hipY: t + s + foot - off.hpL.y, upperArm: a, foreArm: f, thigh: t, shin: s, foot, hand: J.haL.distanceTo(J.miaL), shoulder: J.shR.toArray(), hip: J.hpR.toArray(), height: p.h, eye: J.eyL.toArray(), headTop: J.top.toArray(), head: J.head.toArray() };
   // far figure: every joint kept, one vertex in a small cluster
-  const far = simplify(P, N, T, ix, 0.021);
+  const far = simplify(P, N, T, ix, DEV.phone ? 0.032 : 0.021);
   q = { p, body, far, ...Object.fromEntries(['hair', 'brow', 'lash', 'eye', 'swim'].map(k => [k, part(p[k], p.at?.[k])])), off, inv, dim, J, morph, base: P.slice() }; made.set(id, q); return q;
 }
 function simplify(P, N, T, keep, c) { // vertex clustering: one place per cluster, so seams stay shut, but texture seams and limbs are kept apart; finer in the face and hands
@@ -151,10 +152,12 @@ export class Human {
     const add = (G, geo, m, o = {}) => { const s = new THREE.SkinnedMesh(geo, m); s.bind(this.skel, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = o.cast ?? true; s.receiveShadow = true; if (o.layer) s.layers.set(o.layer); G.add(s); return s; }, tint = m => (L.skintint && m.color.setRGB(...L.skintint), m), skin = mat('s' + id, () => tint(skinMat(texture(T.skin))));
     const g = q.body.clone(); g.setAttribute('position', q.body.attributes.position.clone()); g.attributes.position.setUsage(THREE.DynamicDrawUsage); this.body = add(near, g, skin); add(near, q.swim, mat('c' + id, () => clothMat(L.cloth, L.swim === 'shorts'))); add(near, q.eye, mat('e' + T.eye, () => eyeMat(texture(T.eye))), { cast: false });
     add(near, q.brow, mat('b' + id, () => softMat(texture(T.brow), L.browcol.map(v => v * v * 2.2), 0.86)), { cast: false }); add(near, q.lash, mat('l' + T.lash, () => softMat(texture(T.lash), [0.02, 0.016, 0.014], 0.8)), { cast: false }); const hm = mat('h' + id, () => hairMat(texture(T.hair), L.hairtint || [1, 1, 1])); this.hair = add(near, q.hair, hm);
-    add(far, q.far, mat('f' + id, () => tint(new THREE.MeshStandardMaterial({ map: texture(T.skin), roughness: 0.6 })))); add(far, q.swim, mat('c' + id)); add(far, q.eye, mat('e' + T.eye), { cast: false }); add(far, q.brow, mat('b' + id), { cast: false }); add(far, q.hair, hm); near.traverse(o => o.layers.set(1)); this.detail(true); if (id === 'vida' || L.cap) { const c = new THREE.Mesh(q.cap ||= fitCap(q), mat('cap', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide }))); c.castShadow = c.receiveShadow = true; if (L.cap < 0) c.rotation.y = Math.PI; this.j.head.add(c); } if (id === 'tony') this.j.twL.add(fitWatch(q)); this.grip = { L: 0.12, R: 0.12 }; this.holds = { L: null, R: null }; this.face = { blink: 0, smile: 0, open: 0 }; this._f = ''; this.t = Math.random() * 5; this.nextBlink = 1 + Math.random() * 3; this.gaze = new THREE.Vector2();
+    add(far, q.far, mat('f' + id, () => tint(new THREE.MeshStandardMaterial({ map: texture(T.skin), roughness: 0.6 })))); add(far, q.swim, mat('c' + id)); add(far, q.eye, mat('e' + T.eye), { cast: false }); add(far, q.brow, mat('b' + id), { cast: false }); add(far, q.hair, hm); near.traverse(o => o.layers.set(1)); if (DEV.phone) this.stunt(add); this.detail(true); if (id === 'vida' || L.cap) { const c = new THREE.Mesh(q.cap ||= fitCap(q), mat('cap', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide }))); c.castShadow = c.receiveShadow = true; if (L.cap < 0) c.rotation.y = Math.PI; this.j.head.add(c); } if (id === 'tony') this.j.twL.add(fitWatch(q)); this.grip = { L: 0.12, R: 0.12 }; this.holds = { L: null, R: null }; this.face = { blink: 0, smile: 0, open: 0 }; this._f = ''; this.t = Math.random() * 5; this.nextBlink = 1 + Math.random() * 3; this.gaze = new THREE.Vector2();
   }
+  // On a phone the light figure throws the shadow of the full one: it is drawn into the shadow map and nowhere else
+  stunt(add) { this.near.traverse(o => { o.castShadow = false; }); const m = this.shade = add(this.group, this.q.far.clone(), this.farG.children[0].material); m.onBeforeRender = () => m.geometry.setDrawRange(0, 0); m.onAfterRender = () => m.geometry.setDrawRange(0, Infinity); }
   // near: the full figure for the camera, the light one (layer 2) for the water's mirror only. Far: the light one for both
-  detail(near) { if (this._d === near) return; this._d = near; this.near.visible = near; this.farG.traverse(o => o.layers.set(near ? 2 : 0)); }
+  detail(near) { if (this._d === near) return; this._d = near; this.near.visible = near; if (this.shade) this.shade.visible = near; this.farG.traverse(o => o.layers.set(near ? 2 : 0)); }
   // joints that follow the others: shoulder blades, forearm twist, fingers, eyelids
   settle(dt = 0) {
     const j = this.j; for (const [s, k] of [['L', -1], ['R', 1]]) {
