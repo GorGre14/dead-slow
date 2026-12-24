@@ -91,7 +91,8 @@ export class Wreck {
   }
   // held against a wall or a ship's side by the sea, every wave drags her up and down it
   grind() {
-    const { sim } = this, v = Math.abs(sim.s.vHeave); if (this.poundT > 0 || v < 0.55) return; for (const [o, c] of sim.contacts) if (HARD[o.kind] > 0.8 && sim.time - Math.max(c.h, c.f) < 0.1) { const at = sim.q && [sim.q.cx, sim.q.cz], p = at ? sim.toBody(at[0], at[1]) : [0, sim.b.beam / 2]; this.poundT = 1.1; this.wear('hull', 0.022 * v / this.hard); this.wear('mast', 0.006 * v); if (sim.parts.hull < 0.75 && this.rnd() < 0.3) this.hole(clamp(p[0], -sim.b.loa * 0.4, sim.b.loa * 0.42), Math.sign(p[1] || 1) * sim.b.beam * 0.42, 0.003 + 0.004 * v); this.say('pound', { v: v * 0.6, at: at || [sim.s.x, sim.s.z] }); sim.damage += Math.round(70 * v); return; }
+    const { sim } = this, v = Math.abs(sim.s.vHeave); if (this.poundT > 0 || v < 0.55) return; for (const [o, c] of sim.contacts) if (HARD[o.kind] > 0.8 && (sim.time - c.h < 0.1 || (v > 1.1 && sim.time - c.f < 0.1))) { // the fenders take the ordinary chop
+      const at = sim.q && [sim.q.cx, sim.q.cz], p = at ? sim.toBody(at[0], at[1]) : [0, sim.b.beam / 2]; this.poundT = 1.1; this.wear('hull', 0.022 * v / this.hard); this.wear('mast', 0.006 * v); if (sim.parts.hull < 0.75 && this.rnd() < 0.3) this.hole(clamp(p[0], -sim.b.loa * 0.4, sim.b.loa * 0.42), Math.sign(p[1] || 1) * sim.b.beam * 0.42, 0.003 + 0.004 * v); this.say('pound', { v: v * 0.6, at: at || [sim.s.x, sim.s.z] }); sim.damage += Math.round(70 * v); return; }
   }
   // through each hole with the difference between the levels inside and outside: orifice flow. Leaning away from a hole helps, less and less as she fills
   leak(dt) {
