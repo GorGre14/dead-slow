@@ -28,7 +28,7 @@ export class RescueBoat {
   // world: group for the scene;  deps { height(x,z), party, sos }
   constructor(R, world, { height, party, sos }) {
     Object.assign(this, { R, height, party, sos }); const { G, blue } = build(); this.g = new THREE.Group(); this.body = G; this.g.add(G); this.blue = blue; world.add(this.g); this.ph = 'launch'; this.t = 0; this.wait = 24; this.v = 0; this.seats = {}; this.towed = 0; this.g.visible = false; this.path();
-    const on = new Set(Object.values(party.people).map(p => p.o.id)), who = ['rok', 'miha', 'iris', 'vida', 'lana', 'fair'].filter(id => !on.has(id)); while (who.length < 2) who.push('rok'); this.crew = [[who[0], [0, DECK, 1.12, 0, 'wheel', 0]], [who[1], [0.5, DECK, -3.05, 0.4, 'ready', 0]]].map(([id, sp]) => { const p = new Person(CREW[id], Human); G.add(p.g); p.place(sp); const v = vest(); v.scale.setScalar(p.K * 1.02); p.j.chest.add(v); p.update(1 / 30, 0); return p; });
+    const on = new Set(Object.values(party.people).map(p => p.o.id)), who = ['big', 'buzz', 'short', 'bun', 'rok', 'miha'].filter(id => !on.has(id)); while (who.length < 2) who.push('big'); this.crew = [[who[0], [0, DECK, 1.12, 0, 'wheel', 0]], [who[1], [0.5, DECK, -3.05, 0.4, 'ready', 0]]].map(([id, sp]) => { const p = new Person(CREW[id], Human); G.add(p.g); p.place(sp); const v = vest(); v.scale.setScalar(p.K * 1.02); p.j.chest.add(v); p.update(1 / 30, 0); return p; });
     const r = this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6), std({ color: '#f2c14e', roughness: 0.9 })); r.visible = false; world.add(r);
   }
   // from open water in the straightest clear line towards those who need it

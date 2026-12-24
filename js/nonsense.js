@@ -45,7 +45,7 @@ export const TALK = {
     [['dark', 'I wrote a song.'], ['me', 'Sing it.'], ['dark', 'It is instrumental.']],
   ],
   tony: [
-    [['me', 'Tony, do you know where we are?'], ['tony', 'On the boat.'], ['me', 'And the boat?'], ['tony', 'Under us. So far.']],
+    [['me', 'Toni, do you know where we are?'], ['tony', 'On the boat.'], ['me', 'And the boat?'], ['tony', 'Under us. So far.']],
     [['tony', 'A captain never leaves the helm.'], ['me', 'You left it twice for a sandwich.'], ['tony', 'The sandwich was in distress.']],
   ],
 };

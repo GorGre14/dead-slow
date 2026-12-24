@@ -37,7 +37,7 @@ export class Revel {
   get on() { return !!this.pov.on && !!this.pov.me; }
   get id() { return this.on ? this.pov.id : null; }
   get drinkName() { return BAR[this.kind][1]; }
-  get name() { return this.G.company.people[this.guest?.id]?.o.name; }
+  get name() { return this.G.company.people[this.guest?.id]?.o.name || 'them'; }
 
   // a new round, a new evening
   begin(keep = false) {
@@ -47,7 +47,7 @@ export class Revel {
   }
   // look at a friend and press E
   thing(id) {
-    const g = this.G; this.pov.things.add({ id: 'talk-' + id, r: 2.6, at: () => { const p = g.company.people[id]; return V(p.pos.x, p.pos.y + p.hipY + p.dim.eye[1], p.pos.z); }, label: () => this.offer?.id === id && this.offer.act !== 'cheers' ? this.offer.label : 'Talk to ' + (g.company.people[id]?.o.name || ''), when: () => id !== this.id && !!g.company.people[id] && !this.party.away(id, true) && !this.drunk.asleep, use: () => this.offer?.id === id ? this.take() : this.talk(id) });
+    const g = this.G; this.pov.things.add({ id: 'talk-' + id, r: 2.6, at: () => { const p = g.company.people[id]; return V(p.pos.x, p.pos.y + p.hipY + p.dim.eye[1], p.pos.z); }, label: () => this.offer?.id === id && this.offer.act !== 'cheers' ? this.offer.label : 'Talk to ' + (g.company.people[id]?.o.name || 'them'), when: () => id !== this.id && !!g.company.people[id] && !this.party.away(id, true) && !this.drunk.asleep, use: () => this.offer?.id === id ? this.take() : this.talk(id) });
   }
 
   // ---- what the player can ask for

@@ -60,6 +60,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
 }
 @media (max-width: 380px) { #n-dial { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .want { box-shadow: 0 0 0 3px var(--mag); } }
+#say-who:empty { display: none; }
 /* first person at the party: what is in your hands */
 #revel { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 12px; width: max-content; max-width: calc(100% - 28px); color: #fff; text-shadow: 0 0 3px #000c, 0 1px 2px #000c; pointer-events: none; opacity: .85; } #revel[hidden] { display: none; } #revel b { font-weight: 700; } #revel button { all: unset; box-sizing: border-box; min-height: 32px; padding: 4px 2px; font-size: 14px; font-weight: 600; cursor: pointer; pointer-events: auto; display: inline-flex; align-items: center; } #revel button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; } #revel kbd { margin-right: 6px; text-shadow: none; } #pov #pov-tip.quiet { bottom: 64px; }
 @media (pointer: fine) { .eyes:not(.glance) #q-fast { display: none; } }

@@ -84,7 +84,7 @@ const ZERO = [0, 0, 0], A1 = V3(), A2 = V3(), A3 = V3(), M1 = new THREE.Matrix4(
 
 export class Person {
   constructor(look, Body = null) {
-    this.o = look; const b = this.body = Body ? new Body(look.id) : new Standin(look); this.j = b.j; this.dim = b.dim; this.grip = b.grip; this.K = b.dim.height / 1.78; this.g = new THREE.Group(); this.g.add(b.group); this.cur = {}; for (const n of POSED) this.cur[n] = [0, 0, 0];
+    this.o = look; const b = this.body = Body ? new Body(look.id, look.cool, look.hot, look.bare) : new Standin(look); this.j = b.j; this.dim = b.dim; this.grip = b.grip; this.K = b.dim.height / 1.78; this.g = new THREE.Group(); this.g.add(b.group); this.cur = {}; for (const n of POSED) this.cur[n] = [0, 0, 0];
     this.pose = 'stand'; this.pos = V3(); this.t = Math.random() * 9; this.path = []; this.face = this.wantFace = this.cyc = this.pace = this.duck = this.lean = this.pitch = this.yaw = this.nod = this.via = this.gait = this.say = this.smile = this.act = 0; this.gaze = null; this.hurry = false; this.work = 1; this.hipY = b.dim.hipY; this.hx = [0, 0, 0]; this.off = 0; this.ik = 1; this.feet = [0, 1].map(i => ({ x: (i ? 1 : -1) * 0.1, f: 0, p: 0, y: 0, o: 0.12 })); this.fk = [0, 1].map(() => [QN(), QN(), QN()]);
     this.beat = this.laugh = this.spin = this.tw = 0; this.tipsy = 0; this.blue = this.free = this.still = false; this.drive = null; this.gripTo = { L: null, R: null }; this.mw = {}; this.mo = Object.fromEntries([...POSED, ...LEGS].map(n => [n, [0, 0, 0]])); this.mh = [0, 0, 0, 0, 0]; this.mf = [[0, 0, 0, 0], [0, 0, 0, 0]];
     this.wear(look);
@@ -94,7 +94,7 @@ export class Person {
     const d = this.dim, e = [d.eye[0] - d.head[0], d.eye[1] - d.head[1], d.eye[2] - d.head[2]], ex = Math.abs(e[0]); if (o.shades && !this.body.shades) {
       const B = new Builder(), r = o.shades === 'round', w = r ? 0.0225 : 0.0285, h = r ? 0.0225 : 0.019, pw = r ? 2 : 3, y0 = e[1] - 0.001, z0 = e[2] - 0.0235, q = (s, a, k, dz = 0) => { const c = Math.cos(a), n = Math.sin(a), m = Math.pow(Math.pow(Math.abs(c), pw) + Math.pow(Math.abs(n), pw), -1 / pw) * k, x = m * c * w; return [s * (ex + 0.0015 + x), y0 + m * n * h * (r ? 1 : n > 0 ? 0.92 : 1.08), z0 + dz + 3.2 * (x + 0.022) ** 2]; };
       for (const s of [-1, 1]) { const rows = [0.02, 0.55, 1].map(k => { const v = []; for (let i = 0; i <= 20; i++) v.push(q(s, i / 20 * Math.PI * 2, k, -0.0022 * (1 - k * k))); return v; }); B.sheet('gloss', o.lens || '#0c0d10', rows, [0, y0, 0.05]); const rim = []; for (let i = 0; i < 20; i++) rim.push(q(s, i / 20 * Math.PI * 2, 1.03)); B.tube('gloss', o.rim || '#131417', rim, r ? 0.0019 : 0.0026, 24, 5, true); const a = q(s, r ? 0.15 : 0.35, 1.04); B.tube('gloss', o.rim || '#131417', [a, [s * (ex + 0.0425), a[1], a[2] + 0.02], [s * (ex + 0.0455), a[1] - 0.002, z0 + 0.075], [s * (ex + 0.044), a[1] - 0.018, z0 + 0.112]], 0.0019, 10, 4); }
-      B.tube('gloss', o.rim || '#131417', [q(-1, Math.PI, 1.02), [0, y0 + 0.006, z0 - 0.001], q(1, Math.PI, 1.02)], 0.0019, 8, 5); this.shades = B.mesh(); this.j.head.add(this.shades); }
+      B.tube('gloss', o.rim || '#131417', [q(-1, Math.PI, 1.02), [0, y0 + 0.006, z0 - 0.001], q(1, Math.PI, 1.02)], 0.0019, 8, 5); this.shades = B.mesh(); if (o.up) { const py = y0 - 0.018, pz = z0 + 0.112; this.shades.position.set(0, py + 0.022, pz); for (const c of this.shades.children) c.position.set(0, -py, -pz); this.shades.rotation.x = 0.95; this.shades.scale.setScalar(1.12); } this.j.head.add(this.shades); }
   }
 
   place(sp) { this.spot = sp; this.path = []; this.leg = null; this.pos.set(sp[0], sp[1], sp[2]); this.face = this.wantFace = -sp[3]; if (sp[4]) this.pose = this.was = sp[4]; this.via = 0; this.snap = true; }
@@ -233,31 +233,4 @@ class Standin {
   }
 }
 
-// All invented, all adults, in ordinary swimwear. id names the realistic body in js/bodies.js, the rest dresses the stand-in.
-export const CREW = {
-  // Captain Tony: lean, cropped dark hair, small round sunglasses, green shorts, barefoot
-  tony: { id: 'tony', name: 'Captain Tony', h: 1.84, skin: '#c98d69', hair: '#1c1512', hairY: 0.12, hairBack: -0.45, hairFront: 0.62, stubble: '#8a6450', eyes: '#5a6250', shorts: '#1f9d50', band: '#1f9d50', arm: 1.0, build: 0.95, sh: 1.0, shades: 'round', leg: 0.19 },
-  iris: { id: 'iris', name: 'Iris', fem: true, h: 1.7, skin: '#d39c78', hair: '#231713', hairFront: 0.6, hairBack: -0.6, hairdo: 'bun', shades: 'eyes', lips: '#b04a44', swim: '#22406f', arm: 0.84, sh: 0.86, leg: 0.13 },
-  vida: { id: 'vida', name: 'Vida', fem: true, h: 1.74, skin: '#c98f6a', hair: '#8a6540', hairFront: 0.6, hairBack: -0.6, hairdo: 'pony', lips: '#b2524c', eyes: '#3f5a6b', swim: '#e8604c', arm: 0.84, sh: 0.86, leg: 0.13 },
-  // The lads: Nace, short fair hair and navy trunks; Bine, short dark hair, round amber sunglasses and royal blue trunks
-  fair: { id: 'fair', name: 'Nace', h: 1.83, skin: '#d6a27c', hair: '#a8875a', hairY: 0.12, hairBack: -0.45, hairFront: 0.62, eyes: '#5b7f94', shorts: '#23436f', arm: 1.08, build: 1.0, sh: 1.03, leg: 0.07 },
-  dark: { id: 'dark', name: 'Bine', h: 1.86, skin: '#cf9873', hair: '#2a2019', hairY: 0.14, hairBack: -0.42, hairFront: 0.64, stubble: '#a87e64', eyes: '#4a3524', shorts: '#2746b8', arm: 1.0, build: 0.97, sh: 1.02, shades: 'round', rim: '#c8842a', lens: '#2a1a0c', leg: 0.07 },
-  // more friends, mixed from the bodies above (MIX in js/human.js): Lana, blonde in turquoise; Neža, red-haired in yellow; Zala, black hair and white; Rok, green trunks and his cap on backwards; Miha, ginger in orange
-  lana: { id: 'lana', name: 'Lana', fem: true, h: 1.69, skin: '#d8a583', hair: '#d9b777', hairFront: 0.6, hairBack: -0.6, hairdo: 'pony', eyes: '#4f7f9b', swim: '#1f9d94', arm: 0.84, sh: 0.86, leg: 0.13 },
-  neza: { id: 'neza', name: 'Neža', fem: true, h: 1.78, skin: '#dcae90', hair: '#8c3a1c', hairFront: 0.6, hairBack: -0.6, hairdo: 'bun', shades: 'round', rim: '#f2efe6', lens: '#23141c', swim: '#e8b92c', arm: 0.84, sh: 0.86, leg: 0.13 },
-  zala: { id: 'zala', name: 'Zala', fem: true, h: 1.7, skin: '#a06c4c', hair: '#15100f', hairFront: 0.6, hairBack: -0.6, hairdo: 'pony', eyes: '#3a2618', swim: '#f0efe8', arm: 0.84, sh: 0.86, leg: 0.13 },
-  rok: { id: 'rok', name: 'Rok', h: 1.81, skin: '#bd8260', hair: '#3a2a1c', hairY: 0.14, hairBack: -0.42, hairFront: 0.64, stubble: '#90684e', eyes: '#55663f', shorts: '#1f7a45', arm: 1.16, build: 1.02, sh: 1.04, leg: 0.07 },
-  miha: { id: 'miha', name: 'Miha', h: 1.73, skin: '#dba98a', hair: '#a4552a', hairY: 0.12, hairBack: -0.45, hairFront: 0.62, eyes: '#8a6a3a', shorts: '#d9781f', arm: 0.96, build: 0.95, sh: 0.98, leg: 0.07 },
-};
-// friends of friends, for a crowded boat (FRIENDS in js/human.js)
-const FEM = [['maja', 'Maja', 1.66], ['eva', 'Eva', 1.73], ['tina', 'Tina', 1.67], ['nika', 'Nika', 1.8], ['sara', 'Sara', 1.71], ['ana', 'Ana', 1.65]], DUDES = [['luka', 'Luka', 1.83], ['jan', 'Jan', 1.79], ['matic', 'Matic', 1.77], ['ziga', 'Žiga', 1.88], ['tilen', 'Tilen', 1.87], ['gasper', 'Gašper', 1.75], ['anze', 'Anže', 1.82], ['blaz', 'Blaž', 1.84], ['urban', 'Urban', 1.81], ['jure', 'Jure', 1.89], ['domen', 'Domen', 1.72], ['nejc', 'Nejc', 1.87], ['vid', 'Vid', 1.76], ['aljaz', 'Aljaž', 1.9], ['bor', 'Bor', 1.8]];
-for (const [id, name, h] of FEM) CREW[id] = { ...CREW.lana, id, name, h, hair: '#4a3222', swim: '#a3305a' }; for (const [id, name, h] of DUDES) CREW[id] = { ...CREW.rok, id, name, h };
-// Who is on board: { post on the boat: id in CREW }. company.js explains the posts; company.cast is the key of the cast in use
-export const CASTS = {
-  party: { name: 'The whole party', people: Object.fromEntries(['tony', 'iris', 'vida', 'fair', 'dark', 'lana', 'neza', 'zala'].map(id => [id, id])) },
-  lads: { name: 'Only dudes', people: { tony: 'tony', iris: 'rok', vida: 'miha', fair: 'fair', dark: 'dark' } }, // nobody came
-};
-const MORE = { party: ['rok', 'maja', 'miha', 'eva', 'luka', 'tina', 'jan', 'nika', 'matic', 'sara', 'ziga', 'ana'], lads: DUDES.map(q => q[0]) };
-// the same for any number of people, five to twenty: { post: id in CREW }. 0 is the usual number. The first five have posts, so they always come along
-export function castOf(kind, n = 0) { const L = Object.entries((CASTS[kind] || CASTS.party).people); if (n) { for (const id of MORE[kind] || MORE.party) if (L.length < n) L.push([id, id]); L.length = Math.min(L.length, n); } return Object.fromEntries(L); }
-export const usual = kind => Object.keys((CASTS[kind] || CASTS.party).people).length;
+export { CREW, CASTS, GANG, castFor, dressed, usual } from './cast.js';

@@ -10,9 +10,9 @@ import { RescueBoat } from './rescue.js';
 import { WreckView, upturned, ring } from './wreck-view.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], S = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-const T = 'Tony', I = 'Iris', D = 'Vida', N = 'Nace', B = 'Bine', K = 'Koper Rescue';
+const T = 'Toni', I = 'iris', D = 'vida', N = 'fair', B = 'dark', K = 'Koper Rescue'; // ids, only the captain has a name: coach.js
 const SAY = {
-  crash: [[T, 'That rock is not on my chart!'], [B, 'We have stopped. Why have we stopped?'], [N, 'I flew! Did anybody see me fly?'], [I, 'Tony! You said you know every rock!'], [T, 'Everybody still here? Count yourselves.']],
+  crash: [[T, 'That rock is not on my chart!'], [B, 'We have stopped. Why have we stopped?'], [N, 'I flew! Did anybody see me fly?'], [I, 'Toni! You said you know every rock!'], [T, 'Everybody still here? Count yourselves.']],
   thrown: [[T, 'People in the water! Turn her round, engine in neutral when you get there!'], [I, 'They went over! Keep pointing at them!'], [B, 'Two seconds ago he was holding my beer!']],
   hole: [[T, 'There is a hole in my boat. There is a HOLE in my BOAT!'], [N, 'Good news, we have a swimming pool.'], [D, 'Why are my feet wet?'], [B, 'I found the leak. It is all of it.']],
   bail: [[T, 'Buckets! Everybody bails!'], [N, 'I have never bailed this fast for anyone.'], [I, 'Less talking, more bucket!']],
@@ -23,9 +23,9 @@ const SAY = {
   adrift: [[N, 'I spy with my little eye something beginning with W.'], [B, 'If anybody finds a flip-flop, left foot, forty-four.'], [D, 'My phone is in there. Forty photos of my lunch.'], [I, 'Hold on to each other. And to the crate. Mostly the crate.'], [T, 'Nobody panic. I have done this before. Twice.'], [N, 'The speaker still works! It is a miracle!']],
   perch: [[B, 'Best seat in the house.'], [N, 'Technically we are still on board.']], ring: [[T, 'Ring! Grab the ring!'], [I, 'Ring is in the water, hold on tight!']], back: [[N, 'I am back. What did I miss?'], [T, 'Towel for the hero. And hands off the wheel.'], [D, 'Never. Do. That. Again.']],
   joke: [[K, 'You have run out of ice. That is not an emergency, Blue Balls.'], [K, 'Channel sixteen is not for song requests.'], [K, 'Say again? No, we will not bring beer.']],
-  call: [[T, 'Mayday, mayday, mayday! This is sailing boat Blue Balls!'], [K, 'Say again the name of your vessel?'], [T, 'BLUE. BALLS.'], [K, 'We are sorry to hear that. Boat is on its way.']], phone: [[T, 'Phone still works. Mayday, this is Tony, we are swimming.'], [K, 'Tony. Again?']],
+  call: [[T, 'Mayday, mayday, mayday! This is sailing boat Blue Balls!'], [K, 'Say again the name of your vessel?'], [T, 'BLUE. BALLS.'], [K, 'We are sorry to hear that. Boat is on its way.']], phone: [[T, 'Phone still works. Mayday, this is Toni, we are swimming.'], [K, 'Toni. Again?']],
   coming: [[I, 'Blue light! I can see a blue light!']], here: [[K, 'Good evening, sailors. One at a time, please.'], [K, 'Swim to the side, we pull you in. Bottles stay in the sea.']], help: [[K, 'Pump is coming across. Who parked this?']], tow: [[K, 'Towline is on. Do not steer, please. You have done enough.']], bye: [[K, 'You are afloat, more or less. Straight to the yard with her!']], home: [[K, 'All on board, everybody counted. Who wants tea?'], [T, 'Does anybody know a cheap boat?']],
-  fetch: [['Lana', 'You came! We have been singing for two hours!'], ['Zala', 'Our boat is upside down. It was not like that before.'], ['Neža', 'Is that music? They have MUSIC!']], got: [['Lana', 'I love you all. Who are you?'], ['Neža', 'Is there vodka on this rescue?'], ['Zala', 'Best rescue ever. Is the captain single?'], [T, 'Welcome on board Blue Balls. Yes, really.'], [B, 'Five minutes ago we were sad. Look at us now!']],
+  fetch: [['lana', 'You came! We have been singing for two hours!'], ['zala', 'Our boat is upside down. It was not like that before.'], ['neza', 'Is that music? They have MUSIC!']], got: [['lana', 'I love you all. Who are you?'], ['neza', 'Is there vodka on this rescue?'], ['zala', 'Best rescue ever. Is the captain single?'], [T, 'Welcome on board Blue Balls. Yes, really.'], [B, 'Five minutes ago we were sad. Look at us now!']],
 };
 function pail() { const G = new Builder(); G.bar('matte', '#d5302a', [0, -0.2, 0], [0, 0.04, 0], 0.1, 0.135, 16); G.bar('matte', '#8e1c18', [0, 0.036, 0], [0, 0.045, 0], 0.12, 0.12, 16); G.tube('metal', '#c9ced2', [[-0.13, 0.03, 0], [-0.1, 0.14, 0], [0.1, 0.14, 0], [0.13, 0.03, 0]], 0.006, 14, 5); return G.mesh(); }
 
@@ -124,7 +124,7 @@ export class Sos {
     const all = Object.keys(P.people); if (w.lost && !this.R.lost && (this.home || all.every(id => P.sw[id]?.ph === 'saved') && this.boat?.ph === 'leaving' && this.boat.t > 6)) this.lose();
     this.screen(dt);
   }
-  lose() { const R = this.R, over = this.w.over; R.lost = { title: over ? 'Bottom up, everybody safe' : 'She is on the bottom', say: pick([[T, 'The boat is gone, but we are all here. And Nace saved a bottle.'], [N, 'Same time next week? With another boat?'], [T, 'A boat is only money. A lot of money. Nobody talk to me.']]) }; R.done = true; }
+  lose() { const R = this.R, over = this.w.over; R.lost = { title: over ? 'Bottom up, everybody safe' : 'She is on the bottom', say: pick([[T, 'The boat is gone, but we are all here. And somebody saved a bottle.'], [N, 'Same time next week? With another boat?'], [T, 'A boat is only money. A lot of money. Nobody talk to me.']]) }; R.done = true; }
   // what is due to be said now, as main.js wants it
   speak(dt) { for (const q of this.q) q.t -= dt; const i = this.q.findIndex(q => q.t <= 0); if (i < 0 || (this.mute = (this.mute || 0) - dt) > 0) return null; const [{ l }] = this.q.splice(i, 1); this.mute = 2.4; if (this.q.length > 5) this.q.length = 5; return { who: l[0], text: l[1], tone: this.w.hurt || this.w.lost ? 'warn' : 'calm' }; }
   screen(dt) {
