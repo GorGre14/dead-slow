@@ -12,7 +12,7 @@ export class Round {
   constructor(sc, { boat = 'pi702', wind = null, t0 = 20, from = null } = {}) {
     this.sc = sc; this.b = BOATS[boat]; const venue = (from && sc.startVenue?.[from]) || sc.venue; this.from = from;
     this.H = buildHarbour(this.b, 5 + sc.id.length * 7, venue, !!sc.far); const rot = this.rot = this.H.frame.rot;
-    const w = { ...sc.wind, stream: sc.stream || 0, race: sc.race || null, ...(wind || {}) }; if (wind?.from == null) w.from = norm((wind?.true ?? sc.wind.true) - rot);
+    const w = { ...sc.wind, stream: sc.stream || 0, race: sc.race || null, ...(wind || {}) }; if (wind?.from == null) w.from = norm((wind?.true ?? sc.wind.true) - rot); if (sc.far || sc.free) w.coast = this.H.frame;
     const o = sc.setup(this.H, this.b, { from, wind: w.from }); this.o = o; const g = o.goal, L = this.b.loa;
     this.H.finish([[o.start.x, o.start.z, L * 0.9], ...(g.x != null ? [[g.x, g.z, L * 0.7]] : []), ...(o.clear || [])], { far: !!sc.far });
     this.env = new Env({ ...w, t0 }); for (let i = 0; i < 200; i++) this.env.step(0.1);
@@ -31,7 +31,9 @@ export class Round {
     this._c += dt; if (this._c > 0.045) { if (!this.done && this.goal.check(this.sim, this.crew, this._c)) this.done = true; this._c = 0; }
   }
   // The crew on the sheets: keep the sails just past luffing
-  trim(dt) { const s = this.sim.s, c = this.sim.ctl; if (s.main + s.jib < 0.2) return; const A = Math.abs(s.awa) * 57.2958; if (A < 26 && s.stw < 0.75 && this.sim.time > 2 && s.gear === 0) c.backJib = true; else if (A > 40 || s.stw > 1.3 || s.gear) c.backJib = false; const want = Math.min(1, Math.max(0, 1 - (A - 21 - 5) / 77)); c.sheet += Math.max(-0.28 * dt, Math.min(0.2 * dt, want - c.sheet)); }
+  trim(dt) { const s = this.sim.s, c = this.sim.ctl; if (s.main + s.jib < 0.2) return; const A = Math.abs(s.awa) * 57.2958; const up = c.wheel * Math.sign(s.awa) > 0.5; // helm hard over towards the wind: she is trying to tack
+    if (this.sim.time > 2 && s.gear === 0 && (A < 26 && s.stw < 0.75 || up && A < 38 && s.stw < 1.1)) c.backJib ||= Math.abs(c.wheel) > 0.5 && A < 38 ? Math.sign(c.wheel) : -s.side; else if (A > 40 || s.stw > 1.3 || s.gear) c.backJib = 0; // the crew holds the jib out so that it pushes the bow the way the helm wants to go, and keeps at it until she sails again
+    const want = Math.min(1, Math.max(0, 1 - (A - 21 - 5) / 77 - Math.max(0, Math.abs(s.roll) - 0.4) * 1.6)); c.sheet += Math.max((Math.abs(s.roll) > 0.5 ? -1.1 : -0.28) * dt, Math.min(0.2 * dt, want - c.sheet)); }
   score() {
     const s = this.sim, bill = Math.round(s.damage / 10) * 10, par = this.sc.par || 120;
     const hull = s.hits.filter(h => h.hull && h.v > 0.05).length, over = this.time / par;

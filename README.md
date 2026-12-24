@@ -9,7 +9,9 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **The coast from Koper to Piran**, built from open map data: harbours, piers, houses, cliffs, church towers, port cranes and moored boats.
 - **18 exercises**: Izola, Piran, Strunjan and Koper, a trip from Izola to Piran, and free sailing along the whole coast.
 - **Four boats**: Blue Balls, a light 8 m sport boat, and three larger yachts of 28, 38 and 46 feet.
-- **Boat handling**: wind and gusts, leeway, prop walk, mooring lines, fenders, anchor and chain, sails, and damage with a repair bill.
+- **Boat handling**: wind and gusts, leeway, prop walk, mooring lines, fenders, sails, and damage with a repair bill.
+- **A boat that rides the waves**: she pitches, slams, planes, surfs and gets knocked flat, the crew hikes out to hold her up, and a careless gybe brings the boom over with a bang.
+- **Current, lee and sea bed**: water that sets along the coast, wind shadows under the cliffs, and an anchor that digs into mud and sand but drags through weed.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
 
 ![The start menu, a sea chart of the coast](docs/menu.jpg)
@@ -48,7 +50,7 @@ On a phone, drag the lever and the helm and use the buttons. A gamepad works too
 npm test
 ```
 
-An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`.
+An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`. `node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor.
 
 ## Good to know
 

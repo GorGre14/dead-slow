@@ -24,7 +24,7 @@ export const BOATS = {
     thruster: 0, thrX: 0,
     ceShift: -0.95,
     cx: 2.8, cy: 10, ceX: 0.2, ceK: 0.13, ceH: 2.4,
-    mastX: 0.7, mainA: 16.5, jibA: 13, hull: '#0b7fcb', stripe: '#f7f9fa', boot: '#131d33', teak: false, wheel: false, outboard: true,
+    plane: 0.105, mastX: 0.7, mainA: 16.5, jibA: 13, hull: '#0b7fcb', stripe: '#f7f9fa', boot: '#131d33', teak: false, wheel: false, outboard: true,
   },
   galeb: {
     ...base, id: 'galeb', name: 'Galeb 28', type: 'Long-keeled classic, 1974',

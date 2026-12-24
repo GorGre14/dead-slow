@@ -104,7 +104,7 @@ export class Water {
     const pos = [], idx = [], S = 168, rad = [0.01]; let r = 0.55, st = 0.55; while (r < 9000) { rad.push(r); if (r > 34) st *= 1.075; r += st; } for (const q of rad) for (let i = 0; i < S; i++) { const a = i / S * Math.PI * 2; pos.push(Math.cos(a) * q, 0, Math.sin(a) * q); } for (let j = 0; j < rad.length - 1; j++) for (let i = 0; i < S; i++) { const a = j * S + i, b = j * S + (i + 1) % S, c = a + S, d = b + S; idx.push(a, b, c, b, d, c); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, depthWrite: true })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; scene.add(this.mesh);
-    this.o = new THREE.Vector2(1e9, 0); this.h = 0; this.vh = 0; this.pt = 0; this.vp = 0; this.rl = 0; this.vr = 0;
+    this.o = new THREE.Vector2(1e9, 0); this.h = 0; this.pt = 0; this.rl = 0;
   }
   setSky(sky) { const u = this.u, t = sky.t; u.uSky.value = sky.rt.texture; u.uSunI.value = t.sunI; u.uSunCol.value.set(t.sun); u.uNight.value = t.night || 0; }
   setFrame() { sheltered().slice(0, 8).forEach(([a, b, c, d, r], i) => { this.u.uShel.value[i].set(a, b, c === a && d === b ? c + 0.01 : c, d); this.u.uShelR.value[i] = r; }); } // after frame.use()
@@ -115,14 +115,10 @@ export class Water {
   }
   setBoat(b) { this.su.uHull.value.set(b.loa, b.beam / 2, 0.055 * Math.sqrt(b.canoe / 0.3)); this.u.uHullD.value.set(b.loa, b.beam / 2); this.su.uShape.value = this.u.uShape.value = Array.from({ length: 9 }, (_, i) => halfBreadth(b, i / 8)); }
   setWind(env) { this.sea = Math.min(0.62, 0.02 + 0.0175 * Math.pow(env.mean, 1.34)); this.u.uSea.value = this.sea; const d = env.from * Math.PI / 180; this.u.uWdir.value.set(-Math.sin(d), Math.cos(d)); this.u.uWind.value = env.mean; this.u.uAmp.value = env.amp; }
-  clear() { for (const t of [this.a, this.b]) { this.r.setRenderTarget(t); this.r.clear(); } this.r.setRenderTarget(null); this.o.set(1e9, 0); this.h = this.vh = this.pt = this.vp = this.rl = this.vr = 0; }
+  clear() { for (const t of [this.a, this.b]) { this.r.setRenderTarget(t); this.r.clear(); } this.r.setRenderTarget(null); this.o.set(1e9, 0); this.h = this.pt = this.rl = 0; }
   height(x, z, t) { let s = 0; const d = this.u.uWdir.value; for (const [l, o, a] of W) { const k = 2 * Math.PI / l, w = Math.sqrt(9.81 * k), c = Math.cos(o), n = Math.sin(o), f = (x * (d.x * c - d.y * n) + z * (d.x * n + d.y * c)) * k - t * w, sn = Math.sin(f); s += a * (sn + 0.18 * (sn * sn - 0.5)); } return s * this.sea * (0.05 + 0.95 * openness(x, z)); }
-  // how the swell moves the boat: heave, pitch and roll, each with its own natural period
-  ride(sim, dt, t) {
-    const L = sim.b.loa * 0.36, B = sim.b.beam * 0.36, H = (a, b) => { const p = sim.toWorld(a, b); return this.height(p[0], p[1], t); }, f = H(L, 0), a = H(-L, 0), s = H(0, B), p = H(0, -B), m = (f + a + s + p) / 4;
-    const w = 26 / Math.sqrt(sim.b.loa), k = (x, v, tgt, om, z) => { v += ((tgt - x) * om * om - 2 * z * om * v) * dt; return [x + v * dt, v]; }; dt = Math.min(dt, 0.04);
-    [this.h, this.vh] = k(this.h, this.vh, m, w * 0.45, 0.45); [this.pt, this.vp] = k(this.pt, this.vp, Math.atan2(f - a, 2 * L), w * 0.42, 0.35); [this.rl, this.vr] = k(this.rl, this.vr, Math.atan2(p - s, 2 * B) * 0.7, 2.2, 0.3); return this;
-  }
+  // The physics rides the waves (seakeeping.js). What is drawn follows it.
+  ride(sim) { this.h = sim.s.heave; this.pt = sim.s.pitch; this.rl = 0; return this; }
   step(sim, dt, env) {
     const U = this.su, s = sim.s, c = Math.sin(s.h), n = -Math.cos(s.h), px = SPAN / N_SIM, ox = Math.round(s.x / px) * px, oz = Math.round(s.z / px) * px; if (Math.abs(ox - this.o.x) > SPAN) { this.clear(); this.o.set(ox, oz); U.uB.value.set(s.x, s.z, c, n); }
     U.uB0.value.copy(U.uB.value); U.uB.value.set(s.x, s.z, c, n); U.uShift.value.set((ox - this.o.x) / SPAN, (oz - this.o.y) / SPAN); this.o.set(ox, oz); U.uO.value.copy(this.o); const f = env.streamAt(s.x, s.z); U.uFlow.value.set(f[0], f[1]); U.uDt.value = Math.min(dt, 1 / 40); U.uSeed.value = Math.floor(performance.now() / 90) % 97;
