@@ -1,6 +1,6 @@
 // Free sailing: from every starting place there must be a way out to open water. Finds one on a grid and then motors it: node test/leave.mjs [boat]
 import { SCENARIOS } from '../js/scenarios.js'; import { Round, DT } from '../js/game.js'; import { Pilot } from '../js/pilot.js'; import { pointPoly } from '../js/physics.js'; import { openness } from '../js/harbour.js';
-const sc = SCENARIOS.find(s => s.free), boats = process.argv[2] ? [process.argv[2]] : ['pi702', 'galeb', 'burin', 'maestral'], G = 4;
+const sc = SCENARIOS.find(s => s.free && s.starts), boats = process.argv[2] ? [process.argv[2]] : ['pi702', 'galeb', 'burin', 'maestral'], G = 4;
 for (const from of Object.keys(sc.starts)) for (const boat of boats) {
   const r = new Round(sc, { boat, from }), H = r.H, b = r.b, s = r.sim.s, q = {}, memo = new Map(), X = s.x, Z = s.z;
   const gap = (i, j) => { const k = i * 8192 + j; let v = memo.get(k); if (v == null) { const x = X + i * G, z = Z + j * G; v = H.depth(x, z) < b.draft + 0.4 ? -1 : 12; if (v > 0) for (const o of H.near(x, z, 12)) v = Math.min(v, o.pts ? pointPoly(x, z, o.pts, q).d : Math.hypot(o.x - x, o.z - z) - o.r); memo.set(k, v); } return v; };
