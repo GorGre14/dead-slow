@@ -1,8 +1,9 @@
 // The brands on board: Havana Club with cola, and Laško. Real sizes, in metres; the labels are painted here, no pictures are loaded.
 //
-//   DRINKS[kind](G)     builds 'rum', 'havana', 'beer' or 'can' into the group G and returns { top, r, grip } for held() in party-fx.js. +y is up, the front of a label looks to -z
+//   DRINKS[kind](G)     builds 'rum', 'havana', 'beer', 'can', 'cup' (plastic, with whatever is left) or 'olives' (a jar and a spoon) into the group G and returns { top, r, grip } for held() in party-fx.js. +y is up, the front of a label looks to -z
 //   bottleOf(kind)      'rum', 'cola' or 'beer' to stand about
 //   G.userData.level(v) how full the glass of Havana and cola is, 0 .. 1
+//   coolbox(k)          a black foam box full of ice, k = 0 .. 2 for what sticks out of it;  cushion(), cloth(deck, x, y)   for the captain's afternoon on the foredeck
 //   pourStream()        what runs from a bottle:  set(from, to) in world coordinates, or set(null)
 import * as THREE from 'three';
 import { Builder, std, canvasTex } from './kit.js';
@@ -41,7 +42,8 @@ const cola = () => canvasTex(512, 160, (x, w, h) => { x.fillStyle = '#d3121f'; x
 
 let MAT = null; const mats = () => MAT ||= {
   clear: std({ color: '#eef6f8', roughness: 0.05, transparent: true, opacity: 0.17, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 }), rum: std({ color: '#ecd487', roughness: 0.05, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 }), brown: std({ color: '#4a2408', roughness: 0.08, transparent: true, opacity: 0.9, side: THREE.DoubleSide, envMapIntensity: 1.5 }),
-  mix: std({ color: '#5a2208', emissive: '#2a0d02', roughness: 0.35, side: THREE.DoubleSide, envMapIntensity: 0.35 }), thin: std({ color: '#cfe0e4', roughness: 0.06, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 0.8 }), dark: std({ color: '#1b0a05', roughness: 0.12, envMapIntensity: 1.3 }), ice: std({ color: '#f4fbff', roughness: 0.08, transparent: true, opacity: 0.5, envMapIntensity: 1.8 }), alu: std({ color: '#c9ccd0', roughness: 0.28, metalness: 0.9 }),
+  mix: std({ color: '#2e0f04', emissive: '#160602', roughness: 0.35, side: THREE.DoubleSide, envMapIntensity: 0.35 }), thin: std({ color: '#cfe0e4', roughness: 0.06, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 0.8 }), dark: std({ color: '#1b0a05', roughness: 0.12, envMapIntensity: 1.3 }), ice: std({ color: '#f4fbff', roughness: 0.08, transparent: true, opacity: 0.5, envMapIntensity: 1.8 }), alu: std({ color: '#c9ccd0', roughness: 0.28, metalness: 0.9 }),
+  plastic: std({ color: '#f6f8f8', roughness: 0.3, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }), olives: std({ map: canvasTex(512, 116, (x, w, h) => { x.fillStyle = '#20301a'; x.fillRect(0, 0, w, h); x.textAlign = 'center'; text(x, 'OLIVE', w / 2, h * 0.68, '800 62px "Barlow Condensed", "Arial Narrow", sans-serif', '#f3ecd0'); }), roughness: 0.6 }),
   lasko: std({ map: lasko(1024, 448), roughness: 0.55 }), canTex: std({ map: lasko(1024, 720, true), roughness: 0.3, metalness: 0.35 }), havana: std({ map: havana(), roughness: 0.7 }), cola: std({ map: cola(), roughness: 0.4 }),
 };
 
@@ -59,7 +61,24 @@ function mixed(G) { // a tall glass, ice up to the rim, a wedge of lime and a st
   const B = new Builder(); B.bar('gloss', '#141414', [0.008, -0.03, 0.008], [0.017, 0.125, 0.016], 0.0028, 0.0028, 8); const Y = 0.074, X = -0.031; B.disc('matte', '#3f8f2a', [X, Y, -0.0022], [X, Y, 0.0022], 0.0195, 20); for (const s of [-1, 1]) { B.disc('matte', '#e9f3c4', [X, Y, s * 0.0022], [X, Y, s * 0.0026], 0.0172, 20); for (let i = 0; i < 7; i++) { const a = i / 7 * 2 * Math.PI; B.disc('gloss', '#a9d15a', [X + Math.cos(a) * 0.0102, Y + Math.sin(a) * 0.0102, s * 0.0026], [X + Math.cos(a) * 0.0102, Y + Math.sin(a) * 0.0102, s * 0.0029], 0.0043, 8); } } G.add(B.mesh(), lathe([[0.001, -0.07], [0.0275, -0.0695], [0.032, 0.07], [0.0308, 0.0705], [0.0264, -0.06], [0.001, -0.0605]], M.thin));
   G.userData.level = v => { v = Math.min(1, Math.max(0.02, v)); body.scale.y = v; for (const [m, d] of ice) m.position.y = Math.max(y0 + 0.012, y0 + (y1 - y0) * v + d + (1 - v) * 0.006); }; return { top: 0.07, r: 0.032, grip: { how: 'round', r: 0.0298, y: -0.03 } };
 }
-export const DRINKS = { rum, havana: mixed, beer, can };
+function cup(G) { // the usual plastic cup
+  const M = mats(), B = new Builder(); G.add(lathe([[0.001, -0.052], [0.0245, -0.051], [0.0355, 0.05], [0.0368, 0.052], [0.0355, 0.054], [0.0345, 0.05], [0.0235, -0.049]], M.plastic), lathe([[0.001, -0.048], [0.0238, -0.047], [0.0312, 0.02], [0.0005, 0.0204]], M.mix)); return { top: 0.054, r: 0.035, grip: { how: 'round', r: 0.0292, y: -0.014 } };
+}
+function olives(G) { // the big jar, half eaten
+  const M = mats(), B = new Builder(); let k = 7; const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 46; i++) { const a = rnd() * 6.283, r = 0.026 * Math.sqrt(rnd()), y = -0.056 + rnd() * 0.082, u = [Math.cos(a) * r, y, Math.sin(a) * r], v = rnd() * 6.283; B.cap('gloss', ['#6f7a24', '#7f8a2c', '#5d6a1f'][i % 3], u, [u[0] + 0.007 * Math.cos(v), y + 0.003, u[2] + 0.007 * Math.sin(v)], 0.0075, 8); }
+  B.bar('steel', '#cfd3d6', [0.006, 0.01, 0.004], [0.03, 0.125, 0.016], 0.0022, 0.0028, 8); G.add(B.mesh(), lathe([[0.001, -0.068], [0.034, -0.067], [0.0375, -0.06], [0.0375, 0.036], [0.031, 0.05], [0.031, 0.066], [0.0325, 0.068], [0.0305, 0.069]], M.clear), band(0.0379, 0.0379, -0.04, 0.012, M.olives)); return { top: 0.068, r: 0.031, grip: { how: 'round', r: 0.0382, y: -0.03 } };
+}
+// ---- the picnic: foam boxes from the market, packed with ice
+export function coolbox(k = 0) {
+  const G = new THREE.Group(), B = new Builder(), C = '#1d1e20', W = 0.35, H = 0.36, t = 0.032, e = (W - t) / 2; B.box('matte', C, 0, 0.02, 0, W, 0.04, W); for (const s of [-1, 1]) { B.box('matte', C, s * e, H / 2, 0, t, H, W); B.box('matte', C, 0, H / 2, s * e, W - 2 * t, H, t); }
+  let q = 11 + k * 97; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, n = 130, ice = new THREE.InstancedMesh(new THREE.BoxGeometry(0.026, 0.022, 0.026), std({ color: '#eef7fb', roughness: 0.16, envMapIntensity: 1.3 }), n), o = new THREE.Object3D(); for (let i = 0; i < n; i++) { o.position.set((rnd() - 0.5) * 0.27, H - 0.075 + rnd() * 0.03, (rnd() - 0.5) * 0.27); o.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); o.updateMatrix(); ice.setMatrixAt(i, o.matrix); } B.box('matte', '#dfeaf0', 0, H - 0.1, 0, W - 2 * t, 0.05, W - 2 * t); ice.receiveShadow = true; G.add(B.mesh(), ice);
+  const S = [['beer', 'beer', 'cola', 'beer', 'can', 'can'], ['can', 'can', 'can', 'beer', 'can', 'cola'], ['cola', 'rum', 'beer', 'can', 'cola', 'beer']][k % 3]; S.forEach((kind, i) => { const b = kind === 'can' ? new THREE.Group() : bottleOf(kind); if (kind === 'can') can(b); const x = (i % 3 - 1) * 0.088 + (rnd() - 0.5) * 0.02, z = (i < 3 ? -1 : 1) * 0.066 + (rnd() - 0.5) * 0.02; b.position.set(x, H - (kind === 'can' ? 0.05 : 0.09), z); b.rotation.set((rnd() - 0.5) * 0.5, rnd() * 6, (rnd() - 0.5) * 0.5); G.add(b); }); return G;
+}
+export function cushion() { const g = new THREE.SphereGeometry(1, 28, 18), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = v => Math.sign(v) * Math.pow(Math.abs(v), 0.55); p.setXYZ(i, f(x) * 0.26, y * 0.085 * (1 - 0.35 * Math.max(Math.abs(x), Math.abs(z))), f(z) * 0.2); } g.computeVertexNormals(); const m = new THREE.Mesh(g, std({ color: '#1fa9a0', roughness: 0.92 })); m.castShadow = m.receiveShadow = true; return m; }
+export function cloth(deck, x, y) { // a big blue sheet thrown on the deck; follows it, with folds
+  const n = 34, g = new THREE.PlaneGeometry(1, 1, n, n), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = p.getY(i), X = x + v * 1.7 + 0.05 * Math.sin(u * 7), e = Math.max(0.08, deck.edge(X) - 0.06), Y = Math.min(e, Math.max(-e, y + u * 0.95 + 0.06 * Math.sin(v * 6 + 1))); p.setXYZ(i, Y, deck.surf(X, Y) + 0.012 + 0.011 * (1 + Math.sin(u * 21 + 3.5 * Math.sin(v * 5))) * (0.5 + 0.5 * Math.sin(v * 9 + u * 4)), -X); } g.computeVertexNormals(); const m = new THREE.Mesh(g, std({ color: '#0f62c4', roughness: 0.9, side: THREE.DoubleSide })); m.receiveShadow = true; return m;
+}
+export const DRINKS = { rum, havana: mixed, beer, can, cup, olives };
 export function bottleOf(kind) {
   const G = new THREE.Group(); if (kind === 'rum') rum(G, false); else if (kind === 'beer') beer(G, false); else { const M = mats(), B = new Builder(); G.add(lathe([[0.001, -0.12], [0.034, -0.118], [0.04, -0.105], [0.04, 0.02], [0.037, 0.034], [0.041, 0.05], [0.034, 0.105], [0.015, 0.15], [0.0135, 0.165]], M.dark), band(0.0406, 0.0406, -0.05, 0.012, M.cola)); B.bar('gloss', '#d3121f', [0, 0.163, 0], [0, 0.182, 0], 0.0152, 0.0152, 16); G.add(B.mesh()); } return G;
 }
