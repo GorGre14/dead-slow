@@ -211,6 +211,22 @@ export const SCENARIOS = [
     setup(H) { H.mark('Red mark', ...CUPS.leeward, '#d5302a'); return { rig: 'alongside', start: { x: -40, z: 60, h: 245 - H.frame.rot, kn: 2 }, goal: { type: 'free' } }; },
   },
   {
+    id: 'mayday', venue: 'race', title: 'Five girls, one rescue', place: 'Off Piran, wind getting up', diff: 3, time: 'storm', wind: wind(245, 19, 27, { shift: 10 }), par: 420, far: true, trim: true, crew: 'lads',
+    goal: 'A boat has turned over off Punta and five girls are in the water. Fetch them, all five.',
+    brief: 'Five men, one boat, no girls. And then the radio says: five girls in the water off Punta, who is closest? You are closest.',
+    how: ['Go to the arrow. The hull is red and upside down, they are sitting on it.', 'Stop within fifteen metres, a little upwind, and let her drift down to them. They jump by themselves.', 'Engine in neutral when somebody is close. The crew throws the ring and pulls them to the ladder.', 'Do not hit the wreck, and do not lose your own people.'],
+    titles: ['', 'Everybody on board, somehow', 'Heroes, slightly dented', 'Best day of their lives'],
+    setup(H) { return { rig: 'alongside', start: { x: -60, z: 80, h: 40 - H.frame.rot, kn: 2 }, cast: { x: 95, z: -95, h: 0.8, ids: ['lana', 'neza', 'zala', 'g1', 'g2'], who: { lana: 'lana', neza: 'neza', zala: 'zala', g1: 'iris', g2: 'vida' } }, goal: { type: 'rescue', hold: 2 } }; },
+  },
+  {
+    id: 'rocks', venue: 'moon', title: 'On the rocks', place: 'Under the Strunjan cliffs, engine dead', diff: 4, time: 'burja', wind: wind(20, 31, 44, { shift: 8 }), par: 300, noEngine: true, far: true, trim: true,
+    goal: 'The engine is dead and the wind blows onto the cliffs. Get everybody home, with the boat or without her.',
+    brief: 'There is a bottle of sea water in the diesel, or the other way round. The cliffs are two minutes away and they are not moving.',
+    how: ['Shift and H calls for help. The boat from Koper needs a good minute, so call early.', 'The anchor may hold her off long enough. Lots of chain.', 'Or get a sail up and try to claw out. It is blowing hard and sails tear.', 'If she goes, she goes. Everybody off, stay together, and wave at the blue light.'],
+    titles: ['', 'All safe, boat gone', 'Towed home, a bit shorter', 'Saved, boat and all'],
+    setup(H) { const s = H.L(-2950, -700); return { rig: 'anchor', start: { x: s[0], z: s[1], h: 110 - H.frame.rot, kn: 1 }, goal: { type: 'survive', hold: 3 } }; },
+  },
+  {
     id: 'open', venue: 'marina', title: 'The whole coast', place: 'Koper to Piran', diff: 0, time: 'golden', wind: wind(312, 7, 10), free: true,
     goal: 'No task and no clock. Set your own weather and go where you like.',
     brief: 'Koper, Izola, Strunjan and Piran at true scale, engine and sails, any berth that is empty.',
@@ -230,5 +246,5 @@ export const SCENARIOS = [
 ];
 // Where each exercise is on the coast (world metres) and the wind in its own frame
 const SPOT = { first: [-36, 46], finger: [-54, -12], backout: [-66, -12], blownoff: [46, -66], gap: [45, -66], sternto: [-48, -62], anchor: [-30, -62], raft: [45, -62], ferry: [124, -8], pinned: [45, -66], lunch: [20, -40], buoy: [30, 6], dead: [-33, -18], daysail: [-100, -400], cans: [0, 330], coasthop: [-3000, -900], bora: [-57, -12], open: [0, -300], neverin: [-60, 60], burja: [-60, 420] };
-SPOT.lads = [2, 22];
+SPOT.lads = [2, 22]; SPOT.mayday = [90, -90]; SPOT.rocks = [-20, 220];
 for (const s of SCENARIOS) { const F = VENUES[s.venue].frame; s.wind.from = ((s.wind.true - F.rot) % 360 + 360) % 360; s.at = F.world(...SPOT[s.id]); s.harbour = VENUES[s.venue].name; }

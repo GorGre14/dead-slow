@@ -44,6 +44,11 @@ export class Sail {
       const m = std({ map: numberTex(number), transparent: true, roughness: 0.6, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -3 }); this.nums = [1, -1].map(s => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array(75), 3)); const U = [], I = []; for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) U.push(s > 0 ? 1 - i / 4 : i / 4, j / 4); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const a = j * 5 + i; s > 0 ? I.push(a, a + 5, a + 1, a + 1, a + 5, a + 6) : I.push(a, a + 1, a + 5, a + 1, a + 6, a + 5); } q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(I); const me = new THREE.Mesh(q, m); me.frustumCulled = false; this.mesh.add(me); return { me, s }; });
     }
   }
+  // torn, 0 whole .. 3 in ribbons: gaps along the seams, from the leech inwards, and panels that are simply gone
+  rip(l) {
+    const all = this.whole ||= Array.from(this.geo.index.array); if (!l) this.geo.setIndex(all); else { const { nu, nv } = this, out = []; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const h = Math.abs(Math.sin(j * 12.9 + i * 4.1)), u = i / nu, seam = j % 6 === 3, gone = seam && u > 1 - 0.34 * l - 0.1 * h || l > 1 && (j % 6 === 4 || j % 6 === 2) && u > 1.25 - 0.3 * l + 0.15 * h || l > 2 && u > 0.2 && h > 0.62; if (!gone) out.push(...all.slice((j * nu + i) * 6, (j * nu + i) * 6 + 6)); } this.geo.setIndex(out); }
+    if (this.nums) for (const n of this.nums) n.me.visible = l < 2;
+  }
   point(u, v, o) {
     const { E, kind } = this, S = o.side; let lx, ly, c;
     if (kind === 'main') { lx = this.tack[0]; ly = this.tack[1] + this.P * o.raise * v; c = E * ((1 - v) * 0.96 + 0.04 + 0.17 * Math.sin(Math.PI * Math.pow(v, 0.9))); }

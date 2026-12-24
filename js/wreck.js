@@ -27,7 +27,7 @@ export class Wreck {
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   say(t, o = {}) { this.sim.events.push({ t, ...o }); }
   get lost() { return this.over || this.state !== 'afloat'; }
-  get hurt() { return this.sim.water > 60 || this.holes.length > 0; }
+  get hurt() { const w = this.sim.water; this.wet = w > (this.wet ? 10 : 60); return this.wet || this.holes.some(h => !h.plug); }
   // what it costs to put right; a boat on the sea bed costs a boat
   get bill() { const p = this.sim.parts; let s = 0; for (const k in PRICE) if (k !== 'foils' || this.sim.b.foils) s += PRICE[k] * (1 - p[k]) * (this.base.mass / 2150); if (this.state !== 'afloat') s = Math.max(s, 24000 * this.base.mass / 2150); return Math.round(s / 10) * 10; }
   wear(k, d) { const p = this.sim.parts, was = p[k]; if (!(d > 0) || was <= 0) return; p[k] = Math.max(0, was - d); if (p[k] < 0.02) p[k] = 0; if (!p[k]) this.gone(k); }
@@ -39,7 +39,7 @@ export class Wreck {
     if (e > HOLE) this.hole(p[0], p[1], 0.0035 * Math.pow(e - HOLE + 0.6, 1.6)); this.jolt(e, at);
   }
   // people keep going when the boat stops
-  jolt(e, at) { if (e < 1.5) return; const s = this.sim.s, S = Math.sin(s.h), C = Math.cos(s.h); this.say('crash', { v: e, at: [...at], n: Math.min(5, Math.floor((e - 1.5) * 1.15 + this.rnd() * 0.8)), dir: [S * s.u + C * s.v, -C * s.u + S * s.v] }); }
+  jolt(e, at) { if (e < 1.5 || this.lost) return; const s = this.sim.s, S = Math.sin(s.h), C = Math.cos(s.h); this.say('crash', { v: e, at: [...at], n: Math.min(5, Math.floor((e - 1.5) * 1.15 + this.rnd() * 0.8)), dir: [S * s.u + C * s.v, -C * s.u + S * s.v] }); }
   // what she is sitting on: right under a rocky shore it is rock, whatever the chart says
   ground() { const { sim } = this; return sim.near.some(o => o.kind === 'rock') ? 'rock' : bedAt(sim.world, sim.s.x, sim.s.z).name; }
   // the keel finds the bottom at v m/s
@@ -47,14 +47,14 @@ export class Wreck {
     if (this.state !== 'afloat') return; const { sim } = this, s = sim.s, bed = this.bed = this.ground(), k = (BED[bed] || 0.3) / this.hard; this.wear('keel', 0.05 * k * v * v); if (sim.b.foils && v > this.wing * 0.6) this.wear('foils', 1); if (v * k > 1.4) { this.wear('rudder', 0.12 * v * k); if (sim.parts.keel < 0.75 && sim.parts.keel > 0) this.hole(sim.b.loa * 0.06, 0.1, 0.002 * v, true); } this.jolt(v * k * 0.75, [s.x, s.z]);
   }
   hole(x, y, a, keel = false) {
-    a *= 0.75 + this.rnd() * 0.6; const b = this.sim.b, near = this.holes.find(h => !h.plug && Math.hypot(h.x - x, h.y - y) < 0.7); if (near) { near.a = Math.min(0.07, near.a + a); near.grew = true; } else { if (this.holes.length > 7) return; this.holes.push({ x: clamp(x, -b.loa * 0.48, b.loa * 0.47), y, a: Math.min(0.06, a), side: y < 0 ? -1 : 1, keel, plug: 0 }); } this.say('hole', { a });
+    a *= 0.75 + this.rnd() * 0.6; const b = this.sim.b, big = 0.06 * (b.loa / 7) ** 2, near = this.holes.find(h => !h.plug && Math.hypot(h.x - x, h.y - y) < 0.7); if (near) { near.a = Math.min(big * 1.2, near.a + a); near.grew = true; } else { if (this.holes.length > 7) return; this.holes.push({ x: clamp(x, -b.loa * 0.48, b.loa * 0.47), y, a: Math.min(big, a), side: y < 0 ? -1 : 1, keel, plug: 0 }); } if (!this.over) this.say('hole', { a });
   }
   plug() { const h = this.holes.filter(q => q.plug < 1).sort((a, b) => b.a - a.a)[0]; if (h) { h.plug = 1; this.say('plug'); } return h; } // a cushion, a T-shirt and somebody's back
   drown() { const { sim } = this; if (!sim.parts.engine) return; sim.parts.engine = 0; sim.engineOk = false; sim.s.gear = 0; sim.s.rpm = 0; sim.ctl.lever = 0; this.say('drowned'); }
   gone(k) {
     const { sim } = this, s = sim.s, b = sim.b; if (k === 'mast') { sim.ctl.mainUp = sim.ctl.jibOut = false; s.main = s.jib = 0; sim.swing = null; this.fell = Math.abs(s.roll) > 0.12 ? Math.sign(s.roll) : -(s.side || 1); b.cx *= 0.8; b.cy *= 0.55; b.ceH *= 0.45; this.say('mast', { side: this.fell }); }
     else if (k === 'main' || k === 'jib') this.say('rip', { id: k }); else if (k === 'rudder') this.say('rudder'); else if (k === 'foils') this.say('foils'); else if (k === 'keel') this.dropKeel();
-    else if (k === 'hull') this.hole((this.rnd() - 0.4) * b.loa * 0.6, this.rnd() < 0.5 ? -1 : 1, 0.05);
+    else if (k === 'hull') this.hole((this.rnd() - 0.4) * b.loa * 0.6, this.rnd() < 0.5 ? -1 : 1, 0.05 * (b.loa / 7) ** 2); // a big boat opens up a big hole
   }
   // the bulb and the fin stay on the rock, with a good part of her weight. What is left has no reason to stay upright
   dropKeel() {

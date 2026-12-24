@@ -9,7 +9,7 @@ const L = 8, H = L / 2, BLUE = '#0b7fcb', WHITE = '#f4f6f6', NAVY = '#131d33', S
 const CAB0 = -1.28, CAB1 = 1.85, CW = 0.66, SOLE = 0.24;
 
 export const sheer = x => 0.82 + 0.2 * Math.pow((x + H) / L, 1.25);
-function bottom(x) { // canoe body, rising to a rounded stern above the water
+export function bottom(x) { // canoe body, rising to a rounded stern above the water
   const t = (x + H) / L; let y = -0.33 * (1 - Math.pow(Math.abs((t - 0.5) / 0.52), 2.4)) - 0.02;
   if (t > 0.9) y = Math.max(y, -0.33 * (1 - Math.pow(0.4 / 0.52, 2.4)) - 0.02 + (t - 0.9) * -0.4);
   if (x < -3.3) { const k = Math.min(1, (-3.3 - x) / 0.7); y = y * (1 - k) + (-0.05 + 0.4 * (1 - Math.sqrt(1 - k * k * 0.999))) * k; }
@@ -20,7 +20,7 @@ export function skin(spec, x, k) {
   const t = Math.min(1, (x + H) / L); let b = halfBreadth(spec, t) * spec.beam / 2; if (x < -3.85) b -= 0.16 * (1 - Math.sqrt(Math.max(0, 1 - ((-3.85 - x) / 0.15) ** 2)));
   const w = S(0.5, 1, t) * 0.92, U = Math.pow(1 - Math.pow(1 - k, 3), 1 / 2.5), Vv = Math.pow(k, 0.72); return Math.max(0.012, b * (U * (1 - w) + Vv * w)) * (1 - 0.018 * S(0.93, 1, k));
 }
-const hullAt = (spec, x, y, side, out = 0) => { const y0 = bottom(x), k = (y - y0) / (sheer(x) - y0); return [side * (skin(spec, x, k) + out), y, -x]; };
+export const hullAt = (spec, x, y, side, out = 0) => { const y0 = bottom(x), k = (y - y0) / (sheer(x) - y0); return [side * (skin(spec, x, k) + out), y, -x]; };
 
 export class PI702 {
   constructor(spec) {

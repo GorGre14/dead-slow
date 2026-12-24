@@ -7,7 +7,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 ## What is in it
 
 - **The coast from Koper to Piran**, built from open map data: harbours, piers, houses, cliffs, church towers, port cranes and moored boats.
-- **21 exercises**: Izola, Piran, Strunjan and Koper, a trip from Izola to Piran, free sailing along the whole coast, a summer storm off Piran, and a burja that arrives while you sail.
+- **23 exercises**: Izola, Piran, Strunjan and Koper, a trip from Izola to Piran, free sailing along the whole coast, a summer storm off Piran, and a burja that arrives while you sail.
 - **Sea and sky**: waves that grow with wind, fetch and shelter, breaking crests, surf, rain, lightning and nine kinds of sky. `js/sea.js` holds the wave model that both the picture and the physics read.
 - **The real Port of Koper**: berths, gantry cranes, container stacks, car fields, ore heaps and the cruise quay where the harbour guide puts them, with big ships alongside and at anchor. They are solid.
 - **Traffic**: a trip boat, a fishing boat with its gulls, the Venice ferry, the pilot, a tug, a container ship and a pirate party ship. They sound the horn when you are in the way.
@@ -15,6 +15,8 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **Four boats**: Blue Balls, a light 8 m sport boat, and three larger yachts of 28, 38 and 46 feet.
 - **Boat handling**: wind and gusts, leeway, prop walk, mooring lines, fenders, sails, and damage with a repair bill.
 - **A boat that rides the waves**: she pitches, slams, planes, surfs and gets knocked flat, the crew hikes out to hold her up, and a careless gybe brings the boom over with a bang.
+- **Wreck her**: rocks, quays and ships knock holes in the hull, bend the rudder, drown the engine, tear the sails, bring the mast down and snap the keel off. Without a keel she turns over, and full of water she sinks. The crew bails with buckets and stuffs cushions in the holes, but a big hole wins.
+- **Mayday**: people get thrown in, hold on to each other, sit on the upturned hull and complain. Call Koper Rescue and an orange boat comes out, throws a ring, picks everybody up, hands out foil blankets and tows you off if there is still a boat to tow. Two exercises are about nothing else: "On the rocks", and "Five girls, one rescue", where you are the rescue boat.
 - **Current, lee and sea bed**: water that sets along the coast, wind shadows under the cliffs, and an anchor that digs into mud and sand but drags through weed.
 - **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder. There are two loudspeakers far too big for the boat, and vodka and wine straight from the bottle. Hands close around whatever they hold: glass, bottle, cigarette or e-cigarette.
 - **Two crews**: the whole party of eight, or only dudes, who are sad because no girls came. In the exercise of that name you cheer them up.
@@ -48,6 +50,7 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | G, H | anchor, heave in |
 | M, N | music and dancing, cheers |
 | K, B | somebody jumps in, everybody back aboard |
+| Shift + H | call for help |
 | C, P, V | camera, predicted track, force arrows |
 | F | fast forward in open water |
 | R, Esc | start again, pause |
@@ -60,7 +63,7 @@ On a phone, drag the lever and the helm and use the buttons. A gamepad works too
 npm test
 ```
 
-`node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor, `node test/land.mjs` checks the coast and `node test/ships.mjs` the big ships. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`.
+`node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor, `node test/land.mjs` checks the coast `node test/ships.mjs` the big ships and `node test/wreck.mjs` what breaks and what sinks. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`.
 
 ## Good to know
 

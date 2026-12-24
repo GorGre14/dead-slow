@@ -37,6 +37,7 @@ export class Input {
     if (e.ctrlKey || e.metaKey || !this.round || performance.now() - this.alive > 600) return; const el = document.activeElement, tag = el && el.tagName, k = e.code; if (tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'INPUT' && el.type !== 'range' && el.type !== 'checkbox') return;
     const own = tag === 'INPUT' && el.type === 'range' && k.startsWith('Arrow'), click = (tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'INPUT') && (k === 'Space' || k === 'Enter'); if (own || click) return;
     if (e.repeat) { if (this.keys.has(k)) e.preventDefault(); return; }
+    if (k === 'KeyH' && e.shiftKey) { e.preventDefault(); return this.act('sos'); }
     const meta = { Escape: 'pause', KeyC: 'camera', KeyV: 'vectors', KeyP: 'ghost', KeyR: 'restart', KeyM: 'music', KeyK: 'jump', KeyB: 'aboard', KeyN: 'cheers' }[k]; if (meta) { e.preventDefault(); return this.act(meta); } if (k === 'KeyF') return this.fast(); if (!this.enabled) return;
     const d = /^(?:Digit|Numpad)([0-9])$/.exec(k); let hit = true;
     if (d) { const n = +d[1]; if (!n) this.letGo('*'); else { const id = this.lineId(n); if (id) { if (e.altKey) this.letGo(id); else this.lineDown(id, e.shiftKey ? 'ease' : 'haul'); } this.keys.set(k, id); return e.preventDefault(); } }

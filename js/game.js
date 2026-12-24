@@ -36,9 +36,9 @@ export class Round {
     if (this.sim.time > 2 && s.gear === 0 && (A < 26 && s.stw < 0.75 || up && A < 38 && s.stw < 1.1)) c.backJib ||= Math.abs(c.wheel) > 0.5 && A < 38 ? Math.sign(c.wheel) : -s.side; else if (A > 40 || s.stw > 1.3 || s.gear) c.backJib = 0; // the crew holds the jib out so that it pushes the bow the way the helm wants to go, and keeps at it until she sails again
     const want = Math.min(1, Math.max(0, 1 - (A - 21 - 5) / 77 - Math.max(0, Math.abs(s.roll) - 0.4) * 1.6)); c.sheet += Math.max((Math.abs(s.roll) > 0.5 ? -1.1 : -0.28) * dt, Math.min(0.2 * dt, want - c.sheet)); }
   score() {
-    const s = this.sim, bill = Math.round(s.damage / 10) * 10, par = this.sc.par || 120;
+    const s = this.sim, w = s.wreck, broke = w.lost || w.holes.length || Object.keys(s.parts).some(k => s.parts[k] < 0.7 && (k !== 'foils' || s.b.foils)), bill = Math.round((w.state === 'afloat' && !w.over ? s.damage : 0) / 10) * 10 + (broke ? w.bill : 0), par = this.sc.par || 120;
     const hull = s.hits.filter(h => h.hull && h.v > 0.05).length, over = this.time / par;
-    let stars = 3; if (bill > 60 || s.maxImpact > 0.42 || over > 1.6) stars = 2; if (bill > 700 || s.maxImpact > 0.9) stars = 1; if (bill > 6000) stars = 0;
+    let stars = 3; if (bill > 60 || s.maxImpact > 0.42 || over > 1.6) stars = 2; if (bill > 700 || s.maxImpact > 0.9) stars = 1; if (bill > 6000) stars = 0; if (this.goal.g.type === 'rescue' && !w.lost) stars = Math.max(1, stars); if (this.goal.g.type === 'survive') stars = w.lost ? 1 : bill > 6000 ? 2 : 3; // coming home is the exercise
     return { stars, bill, time: this.time, par, maxImpact: s.maxImpact, hull, shifts: this.moves, maxSog: this.maxSog, worstLine: s.worstLine, hits: s.hits };
   }
 }
