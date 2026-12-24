@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Builder, sheetGeo, canvasTex, std, mats } from './kit.js';
 import { halfBreadth } from './boats.js';
 import { Sail, sailMaterial } from './sails.js';
-import { deckwork, hardware, outboard, Trim } from './pi702-detail.js';
+import { deckwork, hardware, outboard, extension, Trim } from './pi702-detail.js';
 
 const S = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 const L = 8, H = L / 2, BLUE = '#0a72d2', WHITE = '#f4f6f6', NAVY = '#131d33', STEEL = '#c9ced2', ALU = '#b9bfc4';
@@ -124,18 +124,18 @@ export class PI702 {
     for (const y of [0.12, 0.42]) R.box('metal', ALU, 0, y, -0.03, 0.07, 0.035, 0.08);
     const path = new THREE.CubicBezierCurve3(new THREE.Vector3(0, 0.6, 0.06), new THREE.Vector3(0, 1.02, 0.02), new THREE.Vector3(0, 1.2, -0.8), new THREE.Vector3(0, 1.17, -1.75)), rows = []; for (let i = 0; i <= 18; i++) { const u = i / 18, p = path.getPoint(u), t = path.getTangent(u), nx = -t.z, ny = t.y, w = 0.034 - 0.012 * u, h = 0.062 - 0.03 * u; const up = new THREE.Vector3(0, nx, ny).normalize(); const r = []; for (let j = 0; j <= 10; j++) { const a = j / 10 * Math.PI * 2; r.push([w * Math.cos(a), p.y + up.y * h * Math.sin(a), p.z + up.z * h * Math.sin(a)]); } rows.push(r); } R.sheet('gloss', WHITE, rows, 'ring');
     for (const u of [0.52, 0.64]) { const p = path.getPoint(u); R.box('matte', '#16181a', 0, p.y, p.z, 0.066, 0.105, 0.07, 0, -0.25); } R.ball('matte', '#1a1c1e', 0, 1.2, -1.68, 0.026); this.rudder.add(R.mesh()); this.body.add(this.rudder); this.tillerTip = new THREE.Vector3(0, 1.21, -1.68);
-    // tiller extension: from the tiller to wherever the helmsman sits
-    const X = new Builder(); X.bar('matte', '#1a1c1e', [0, 0, 0], [0, 1, 0], 0.011, 0.011, 7); this.ext = X.mesh(); this.body.add(this.ext);
+    extension(this); // to wherever the helmsman sits
     outboard(this);
   }
 
   // Put the helmsman's hand on the extension. Returns nothing; call after people have been posed.
   steerHand(p, side) {
     this.rudder.updateWorldMatrix(true, false); const tip = this.body.worldToLocal(this.rudder.localToWorld(this.tillerTip.clone())), ch = this.body.worldToLocal(p.j.chest.localToWorld(new THREE.Vector3(side === 'L' ? -0.2 : 0.2, -0.02, -0.3)));
-    const d = ch.sub(tip), l = Math.min(0.92, Math.max(0.3, d.length())); d.normalize(); const hand = tip.clone().addScaledVector(d, l); p.reach(side, hand); this.setExt(tip, d, l + 0.1);
+    const d = ch.sub(tip), l = Math.min(0.92, Math.max(0.3, d.length())); d.normalize(); const hand = tip.clone().addScaledVector(d, l); p.reach(side, hand); this.setExt(tip, d, l);
   }
   restExt() { this.rudder.updateWorldMatrix(true, false); const tip = this.body.worldToLocal(this.rudder.localToWorld(this.tillerTip.clone())); this.setExt(tip, new THREE.Vector3(0.12, -0.1, 1).normalize(), 0.85); } // nobody holds it: it lies along the tiller
-  setExt(tip, d, l) { this.ext.position.copy(tip); this.ext.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); this.ext.scale.set(1, l, 1); }
+  // l: from the tiller to the bar of the loop, where the hand is. The tube slides in and out, the loop keeps its size and stands upright
+  setExt(tip, d, l) { const { pole, loop } = this.ext.userData, z = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), x = new THREE.Vector3().crossVectors(d, z); this.ext.position.copy(tip); this.ext.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, d, z)); pole.scale.y = l - loop.userData.reach; loop.position.y = l - loop.userData.reach; }
 
   spots(spec) { // where people can be: [x, y, z, facing, seat]
     const dk = x => sheer(x) + 0.02;
