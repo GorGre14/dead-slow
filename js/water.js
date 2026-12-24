@@ -136,7 +136,7 @@ export class Water {
   blow(env) { // the part that changes while the wind gets up
     const u = this.u, S = this.waves; this.mean = env.mean; this.sea = Math.min(1.2, S.hs * S.level * 0.55); u.uWind.value = env.mean; u.uAmp.value = env.amp;
     // how much of the sea is white at this wind (Monahan), and how steep a wave has to be to belong to that share
-    const c = Math.min(0.3, 3.84e-6 * Math.pow(env.mean * (1 + env.amp * 0.4), 3.41)), q = Math.sqrt(-2 * Math.log(Math.max(c, 1e-5))); u.uBreak.value = q - (2.30753 + 0.27061 * q) / (1 + 0.99229 * q + 0.04481 * q * q) - 0.1;
+    const c = Math.min(0.22, 3.84e-6 * Math.pow(env.mean * (1 + env.amp * 0.4), 3.41)), q = Math.sqrt(-2 * Math.log(Math.max(c, 1e-5))); u.uBreak.value = q - (2.30753 + 0.27061 * q) / (1 + 0.99229 * q + 0.04481 * q * q) - 0.1;
   }
   clear() { for (const t of [this.a, this.b]) { this.r.setRenderTarget(t); this.r.clear(); } this.r.setRenderTarget(null); this.spl.length = 0; this.o.set(1e9, 0); this.h = this.vh = this.pt = this.vp = this.rl = this.vr = 0; }
   height(x, z, t) { return this.waves ? this.waves.height(x, z, t) : 0; }

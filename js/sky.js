@@ -35,7 +35,7 @@ const float BASE = 1.1; float TOP(){ return BASE + .75 + thick * .55; }
 float dens(vec3 p, bool fine){
   float h = (p.y - BASE) / (TOP() - BASE); if (h < 0. || h > 1.) return 0.;
   float big = texture(uN, vec3(p.xz * .043, .31)).r, a = texture(uN, p * vec3(.16, .21, .16) + vec3(.13, 0., .57)).r, solid = step(.99, cover);
-  float c = mix(cover * .95 + (big - .5) * .9, .92 + (big - .5) * .5, solid); c = max(c, bank.z * smoothstep(7., 13., dot(p.xz, bank.xy)) * (.8 + .5 * big)); // the wall of cloud that sits on the Karst edge when the burja blows
+  float c = mix(cover * .95 + (big - .5) * .9, .92 + (big - .5) * .5, solid); c = max(c, bank.z * smoothstep(7., 13., dot(p.xz, bank.xy)) * clamp(.35 + 1.1 * big - .3 * smoothstep(.3, .75, h) * (1. - a), .5, 1.)); // the wall of cloud that sits on the Karst edge when the burja blows
   float prof = smoothstep(0., .1, h) * smoothstep(1., mix(.25, .5, c), h), v = a * prof - (1. - c) * .62 - .12;
   if (fine && v > 0.) v -= (1. - texture(uN, p * .83 + .2).g) * .2 * (1. - smoothstep(.0, .5, v)); return clamp(v * 5., 0., 1.);
 }
