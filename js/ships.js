@@ -141,12 +141,12 @@ export class Ships {
   place(frame) { this.frame = frame; const g = this.group, o = frame.local(0, 0); g.rotation.y = frame.th; g.position.set(o[0], 0, o[1]); g.updateMatrixWorld(true); for (const e of this.list) if (e.wake) e.wake.pts.length = 0; }
   // The ones under way are solid too: they join what the harbour reports as near. Their outlines are kept up to date in update().
   join(H) { const F = H.frame, near = H.near, all = this.list.filter(e => e.moves).map(e => ({ e, kind: 'ship', h: 3, name: e.o.name, R: Math.hypot(e.o.L, e.o.B) / 2, pts: null, cx: 0, cz: 0 })); this.solid = all; this.solids(F); H.near = (x, z, r) => { const out = near(x, z, r); for (const o of all) if ((o.cx - x) ** 2 + (o.cz - z) ** 2 < (o.R + r) ** 2) out.push(o); return out; }; }
-  solids(F) { for (const o of this.solid || []) { const c = F.local(o.e.o.x, o.e.o.z); o.cx = c[0]; o.cz = c[1]; o.pts = outline(o.e.o).map(p => F.local(p[0], p[1])); o.box = null; } }
+  solids(F, dt = 0) { for (const o of this.solid || []) { const c = F.local(o.e.o.x, o.e.o.z); if (dt > 0 && dt < 0.2) o.vel = [(c[0] - o.cx) / dt, (c[1] - o.cz) / dt]; o.cx = c[0]; o.cz = c[1]; o.pts = outline(o.e.o).map(p => F.local(p[0], p[1])); o.box = null; } }
   time(sky) { this.lamps.visible = !!sky.t.night; }
   // me: the boat you sail, in the local frame. height(x, z): the sea in the local frame. Returns vessels that sounded the horn.
   update(t, dt, cam, me, height) {
     if (!this.frame) return []; const F = this.frame, sea = height ? (X, Z) => { const l = F.local(X, Z); return height(l[0], l[1]); } : () => 0; let w = null; if (me) { w = F.world(me.x, me.z); this.me.x = w[0]; this.me.z = w[1]; } const horns = dt ? this.traffic.step(dt, me ? this.me : null) : [], c = F.world(cam.position.x, cam.position.z);
-    if (dt) this.solids(F);
+    if (dt) this.solids(F, dt);
     for (const e of this.list) { const { o, g } = e, d = Math.hypot(o.x - c[0], o.z - c[1]) - o.L / 2, big = o.L > 80; if (e.moves) { g.position.set(o.x, 0, o.z); g.rotation.y = -o.deg * K; } if (!big && d < 900) { const q = o.deg * K, r = o.L * 0.3, a = sea(o.x + Math.cos(q) * r, o.z + Math.sin(q) * r), b = sea(o.x - Math.cos(q) * r, o.z - Math.sin(q) * r); g.position.y = (a + b) * 0.4; g.rotation.z = Math.atan2(a - b, r * 2) * 0.6 + (e.moves ? Math.min(0.03, o.v * 0.0035) : 0); g.rotation.x = Math.sin(t * 0.9 + e.ph) * 0.02; }
       e.m.castShadow = d < 90; const l = d < 2600 ? 0 : 1; if (e.m.layers.mask !== 1 << l) e.m.layers.set(l); if (e.p) e.p.visible = d < 1500; if (e.wake) { e.wake.mesh.visible = d < 2600; if (dt && e.wake.mesh.visible) e.wake.step(null, d < 500 ? sea : () => 0.1, t); } g.updateMatrixWorld(true); }
     if (this.lamps.visible) { const P = this.lamps.geometry.attributes.position; this.lampAt.forEach(([e, a, h], i) => { this.v.set(a, h, 0).applyMatrix4(e.g.matrix); P.setXYZ(i, this.v.x, this.v.y, this.v.z); }); P.needsUpdate = true; } return horns;

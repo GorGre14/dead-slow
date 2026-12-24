@@ -47,9 +47,9 @@ export class Seakeeping {
     const buoy = F, w = this.b.foil; if (w) { const L = this.wings(sim, dt, mean, w); F += L; M -= L * (3 * s.pitch + 1.6 * s.vPitch); s.wet += (clamp(buoy / (this.b.mass * G), 0, 1.2) - s.wet) * Math.min(1, dt * 12); o.roll *= Math.min(1, s.wet); }
     // damping works against the water she sits in, not against the sea bed
     const vw = this.eta == null || !sea ? 0 : clamp((mean - this.eta) / dt, -4, 4); this.eta = mean;
-    s.vHeave += (F - this.b.mass * G - this.cz * (s.vHeave - vw)) / this.mz * dt; s.heave += s.vHeave * dt;
+    const wr = sim.light ? null : sim.wreck, W = wr ? wr.weight() : this.b.mass * G; if (wr) F += wr.prop(s); if (!wr || wr.state === 'afloat') { s.vHeave += (F - W - this.cz * (s.vHeave - vw)) / this.mz * dt; s.heave += s.vHeave * dt;
     const lift = clamp((Math.abs(s.stw) / this.vh - 0.9) / 0.5, 0, 1) * (this.b.plane ? 0.045 : 0.015) * (w ? Math.min(1, s.wet) : 1); // bow comes up as she gets onto the plane
-    s.vPitch += (M + this.kp * lift - this.cp * s.vPitch) / this.Iy * dt; s.pitch += s.vPitch * dt;
+    s.vPitch += (M + this.kp * lift - this.cp * s.vPitch) / this.Iy * dt; s.pitch += s.vPitch * dt; }
     if (sea) this.surf(sim, dt, o.X);
     return o;
   }

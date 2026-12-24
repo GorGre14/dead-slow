@@ -13,7 +13,7 @@ export class Round {
   // wind: { true: compass degrees or from: local degrees, wind, gust, shift, stream, waves } overrides the scenario's weather, any part of it.
   // kit: what the workshop put on her (workshop.js). round.b is this round's own copy of the boat record
   constructor(sc, { boat = 'pi702', wind = null, t0 = 20, from = null, kit = null } = {}) {
-    this.sc = sc; this.b = fitOut(BOATS[boat], kit); const sea = WAVES[this.b.kit.waves]; const venue = (from && sc.startVenue?.[from]) || sc.venue; this.from = from;
+    this.sc = sc; this.b = fitOut(BOATS[boat], kit); this.b.keel = this.b.keel.map(k => ({ ...k })); /* a wreck changes them */ const sea = WAVES[this.b.kit.waves]; /* what breaks today is whole again tomorrow */ const venue = (from && sc.startVenue?.[from]) || sc.venue; this.from = from;
     this.H = buildHarbour(this.b, 5 + sc.id.length * 7, venue, !!sc.far); const rot = this.rot = this.H.frame.rot;
     const w = { ...sc.wind, stream: sc.stream || 0, race: sc.race || null, ...(wind || {}) }; if (wind?.from == null) w.from = norm((wind?.true ?? sc.wind.true) - rot); if (sc.far || sc.free) w.coast = this.H.frame;
     const o = sc.setup(this.H, this.b, { from, wind: w.from }); this.o = o; const g = o.goal, L = this.b.loa;
@@ -40,9 +40,9 @@ export class Round {
     const want = Math.min(1, Math.max(0, 1 - (A - 21 - 5) / 77 - Math.max(0, Math.abs(s.roll) - 0.4) * 1.6)); const to = v => v + Math.max((Math.abs(s.roll) > 0.5 ? -1.1 : -0.28) * dt, Math.min(0.2 * dt, want - v)), who = this.autoTrim;
     if (who !== 'jib') c.sheet = to(c.sheet); if (c.jibSheet != null && who !== 'main') { c.jibSheet = to(c.jibSheet); if (who === true && Math.abs(c.jibSheet - c.sheet) < 0.01) c.jibSheet = null; } }
   score() {
-    const s = this.sim, bill = Math.round(s.damage / 10) * 10, par = this.sc.par || 120;
+    const s = this.sim, w = s.wreck, broke = w.lost || w.holes.length || Object.keys(s.parts).some(k => s.parts[k] < 0.7 && (k !== 'foils' || s.b.foils)), bill = Math.round((w.state === 'afloat' && !w.over ? s.damage : 0) / 10) * 10 + (broke ? w.bill : 0), par = this.sc.par || 120;
     const hull = s.hits.filter(h => h.hull && h.v > 0.05).length, over = this.time / par;
-    let stars = 3; if (bill > 60 || s.maxImpact > 0.42 || over > 1.6) stars = 2; if (bill > 700 || s.maxImpact > 0.9) stars = 1; if (bill > 6000) stars = 0;
+    let stars = 3; if (bill > 60 || s.maxImpact > 0.42 || over > 1.6) stars = 2; if (bill > 700 || s.maxImpact > 0.9) stars = 1; if (bill > 6000) stars = 0; if (this.goal.g.type === 'rescue' && !w.lost) stars = Math.max(1, stars); if (this.goal.g.type === 'survive') stars = w.lost ? 1 : bill > 6000 ? 2 : 3; // coming home is the exercise
     return { stars, bill, time: this.time, par, maxImpact: s.maxImpact, hull, shifts: this.moves, maxSog: this.maxSog, worstLine: s.worstLine, hits: s.hits };
   }
 }

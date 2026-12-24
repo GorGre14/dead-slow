@@ -68,12 +68,12 @@ void main(){
 const FRAG = `
 ${AIR_GLSL}
 ${SEA_GLSL}
-varying vec4 vM; varying vec4 vS; varying float vFo; uniform sampler2D uSim, uMirT, uNoise, uGust, uShore; uniform samplerCube uSky; uniform vec2 uSimO, uAdv, uWdir; uniform float uSpan, uWind, uAmp, uSunI, uMirOn, uMirK, uNight, uHs, uCover, uRain, uFlash; uniform vec3 uSunCol, uShoreO; uniform mat4 uBoatI; uniform vec2 uHullD; uniform float uShape[9];
+varying vec4 vM; varying vec4 vS; varying float vFo; uniform sampler2D uSim, uMirT, uNoise, uGust, uShore; uniform samplerCube uSky; uniform vec2 uSimO, uAdv, uWdir; uniform float uSpan, uWind, uAmp, uSunI, uMirOn, uMirK, uNight, uHs, uCover, uRain, uFlash; uniform vec3 uSunCol, uShoreO; uniform mat4 uBoatI; uniform vec2 uHullD; uniform float uShape[9], uGun;
 float h3(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 drops(vec2 p, float t){ vec2 i = floor(p), c = i + .25 + .5 * vec2(h3(i), h3(i + 9.7)) - p; float a = fract(t + h3(i + 3.1)), q = length(c), w = q - a * .42; return c / max(q, .02) * cos(w * 38.0) * exp(-w * w * 240.0) * (1.0 - a) * (1.0 - a); }
 void main(){
   vec2 p = vWP.xz, p0 = vS.xy; vec3 V = cameraPosition - vWP; float L = length(V); V /= L; float e = vS.z, hs = uHs * e;
-  bool below = uSub.w > .5 && sunk(-V) > 0.0; if (!below) { vec3 b = (uBoatI * vec4(vWP, 1.0)).xyz; float t = -b.z / uHullD.x + .5; if (b.y > .03 && t > .03 && t < .97) { float i = t * 8.0; int k = int(min(i, 7.0)); if (abs(b.x) < mix(uShape[k], uShape[k + 1], i - float(k)) * uHullD.y * .9) discard; } } // no sea inside the boat
+  bool below = uSub.w > .5 && sunk(-V) > 0.0; if (!below) { vec3 b = (uBoatI * vec4(vWP, 1.0)).xyz; float t = -b.z / uHullD.x + .5; if (b.y > .03 && b.y < uGun && t > .03 && t < .97) { float i = t * 8.0; int k = int(min(i, 7.0)); if (abs(b.x) < mix(uShape[k], uShape[k + 1], i - float(k)) * uHullD.y * .9) discard; } } // no sea inside the boat
   float g = texture2D(uGust, (p - uAdv) / ${GUST_TILE.toFixed(1)}).r * 2.0 - 1.0; float wnd = uWind * max(.15, 1.0 + uAmp * g) * mix(.75, 1.0, e);
   float rough = clamp(.018 + .0125 * wnd, 0.015, .2); // rms slope of the ripples
   vec2 d = uWdir, dp = vec2(-d.y, d.x); mat2 R = mat2(d.x, dp.x, d.y, dp.y); vec2 q = R * p0; // q.x runs downwind
@@ -123,7 +123,7 @@ export class Water {
     this.sim = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: FS_VERT, fragmentShader: SIM_FRAG, depthTest: false, depthWrite: false })); this.sim.frustumCulled = false; this.ss = new THREE.Scene(); this.ss.add(this.sim); this.oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.mir = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType }); this.vc = new THREE.PerspectiveCamera(); this.mm = new THREE.Matrix4();
     const u = this.u = { ...AIR, uT: { value: 0 }, uHs: { value: 0.1 }, uSeaQ: { value: 1 }, uSeaLv: { value: 1 }, uSig: { value: 0.1 }, uBreak: { value: 3 }, uWv: { value: Array.from({ length: NW }, () => new THREE.Vector4()) }, uWv2: { value: Array.from({ length: NW }, () => new THREE.Vector4()) }, uLee: { value: null }, uFr: { value: new THREE.Vector4(0, 0, 1, 0) }, uLeeM: { value: new THREE.Vector4() }, uLeeN: { value: new THREE.Vector2(1, 1) }, uShore: { value: null }, uShoreO: { value: new THREE.Vector3(1e9, 0, SHORE_N * SHORE_ST) },
-      uWdir: { value: new THREE.Vector2(0, 1) }, uSim: { value: null }, uSimO: { value: new THREE.Vector2() }, uSpan: { value: SPAN }, uMir: { value: this.mm }, uMirT: { value: this.mir.texture }, uMirK: { value: 1 }, uLev: { value: 0 }, uNoise: { value: noiseTex() }, uGust: { value: gustTex() }, uSky: { value: null }, uAdv: { value: new THREE.Vector2() }, uWind: { value: 3 }, uAmp: { value: 0.2 }, uSunI: { value: 3 }, uSunCol: { value: new THREE.Color() }, uCover: { value: 0 }, uRain: { value: 0 }, uFlash: { value: 0 }, uMirOn: { value: 1 }, uNight: { value: 0 }, uBoatI: { value: new THREE.Matrix4().makeTranslation(0, -1e6, 0) }, uHullD: { value: new THREE.Vector2(8, 1.35) }, uShape: U.uShape, uShel: { value: Array.from({ length: MAX_SHEL }, () => new THREE.Vector4(1e6, 0, 1e6 + 1, 0)) }, uShelR: { value: new Array(MAX_SHEL).fill(1) } };
+      uWdir: { value: new THREE.Vector2(0, 1) }, uSim: { value: null }, uSimO: { value: new THREE.Vector2() }, uSpan: { value: SPAN }, uMir: { value: this.mm }, uMirT: { value: this.mir.texture }, uMirK: { value: 1 }, uLev: { value: 0 }, uNoise: { value: noiseTex() }, uGust: { value: gustTex() }, uSky: { value: null }, uAdv: { value: new THREE.Vector2() }, uWind: { value: 3 }, uAmp: { value: 0.2 }, uSunI: { value: 3 }, uSunCol: { value: new THREE.Color() }, uCover: { value: 0 }, uRain: { value: 0 }, uFlash: { value: 0 }, uMirOn: { value: 1 }, uNight: { value: 0 }, uBoatI: { value: new THREE.Matrix4().makeTranslation(0, -1e6, 0) }, uHullD: { value: new THREE.Vector2(8, 1.35) }, uGun: { value: 1e3 }, uShape: U.uShape, uShel: { value: Array.from({ length: MAX_SHEL }, () => new THREE.Vector4(1e6, 0, 1e6 + 1, 0)) }, uShelR: { value: new Array(MAX_SHEL).fill(1) } };
     const tex8 = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; }; this.tex8 = tex8; u.uLee.value = tex8(new Uint8Array([255]), 1, 1); this.sh = { d: new Uint8Array(SHORE_N * SHORE_N), row: -1, x: 1e9, z: 1e9 }; u.uShore.value = tex8(new Uint8Array(SHORE_N * SHORE_N), SHORE_N, SHORE_N); this.rocks = []; this.spl = [];
     const pos = [], idx = [], S = 224, rad = [0.01]; let r = 0.55, st = 0.55; while (r < 9000) { rad.push(r); if (r > 34) st *= 1.05; r += st; } for (const q of rad) for (let i = 0; i < S; i++) { const a = i / S * Math.PI * 2; pos.push(Math.cos(a) * q, 0, Math.sin(a) * q); } const cell = (j, i, to) => { const a = j * S + i, b = j * S + (i + 1) % S, c = a + S, d = b + S; to.push(a, b, c, b, d, c); }, J = rad.findIndex(q => q > 40), out = []; for (let j = 0; j < J; j++) for (let i = 0; i < S; i++) cell(j, i, idx);
     for (let i = 0; i < S * 2; i++) for (let j = J; j < rad.length - 1; j++) cell(j, i % S, out); // further out it is stored spoke by spoke, twice round, so that one range covers whichever way you look
@@ -137,7 +137,7 @@ export class Water {
   // An invisible lid across the gunwales: it writes depth after the boat is drawn, so no sea shows inside the cockpit.
   lid(b, body) {
     const n = 24, P = [], I = [], G = t => b.freeStern + (b.freeBow - b.freeStern) * Math.pow(t, 1.5) - 0.06; for (let i = 0; i <= n; i++) { const t = 0.012 + i / n * 0.976, y = halfBreadth(b, t) * b.beam * 0.485; P.push(-y, G(t), (0.5 - t) * b.loa, y, G(t), (0.5 - t) * b.loa); if (i < n) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.DoubleSide })); m.renderOrder = 4; m.layers.set(1); m.name = 'lid'; body.add(m); return m;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.DoubleSide })); m.renderOrder = 4; m.layers.set(1); m.name = 'lid'; this.lids = (this.lids || []); this.lids.push(m); body.add(m); return m;
   }
   setBoat(b, body = null) { this.body = body; this.su.uHull.value.set(b.loa, b.beam / 2, 0.055 * Math.sqrt(b.canoe / 0.3)); this.u.uHullD.value.set(b.loa, b.beam / 2); this.su.uShape.value = this.u.uShape.value = Array.from({ length: 9 }, (_, i) => halfBreadth(b, i / 8)); }
   setWind(env) { // after setFrame(): takes over the round's waves
@@ -150,7 +150,7 @@ export class Water {
     // how much of the sea is white at this wind (Monahan), and how steep a wave has to be to belong to that share
     const c = Math.min(0.22, 3.84e-6 * Math.pow(env.mean * (1 + env.amp * 0.4), 3.41)), q = Math.sqrt(-2 * Math.log(Math.max(c, 1e-5))); u.uBreak.value = q - (2.30753 + 0.27061 * q) / (1 + 0.99229 * q + 0.04481 * q * q) - 0.1;
   }
-  clear() { for (const t of [this.a, this.b]) { this.r.setRenderTarget(t); this.r.clear(); } this.r.setRenderTarget(null); this.spl.length = 0; this.o.set(1e9, 0); this.h = this.pt = this.rl = 0; }
+  clear() { for (const t of [this.a, this.b]) { this.r.setRenderTarget(t); this.r.clear(); } this.r.setRenderTarget(null); this.spl.length = 0; this.o.set(1e9, 0); this.h = this.lvl = this.pt = this.rl = 0; }
   height(x, z, t) { return this.waves ? this.waves.height(x, z, t) : 0; }
   // something falls in: a ring and foam, radius in metres, strength about 1 for a person jumping
   splash(x, z, radius = 0.5, strength = 1) { if (this.spl.length < 12) this.spl.push([x, z, radius, strength]); }
@@ -161,7 +161,10 @@ export class Water {
     if (s.row >= SHORE_N) { s.row = -1; const t = this.u.uShore.value; t.image.data.set(s.d); t.needsUpdate = true; this.u.uShoreO.value.set(x0, z0, W); this.rocks = s.list; }
   }
   // The physics rides the waves (seakeeping.js). What is drawn follows it.
-  ride(sim) { this.up = Math.max(0, sim.s.fly > 0.2 ? sim.s.up : 0); this.dry = sim.b.foil ? 1 - Math.min(1, sim.s.wet) : 0; this.h = sim.s.heave; this.pt = sim.s.pitch; this.rl = 0; return this; }
+  ride(sim) {
+    const w = sim.wreck; this.up = Math.max(0, sim.s.fly > 0.2 ? sim.s.up : 0); this.dry = sim.b.foil ? 1 - Math.min(1, sim.s.wet) : 0; this.h = this.lvl = sim.s.heave; this.pt = sim.s.pitch; this.rl = 0; this.u.uGun.value = 1e3; if (w?.lost) { this.lvl = this.height(sim.s.x, sim.s.z, sim.env.t); this.u.uGun.value = w.over || w.state === 'sunk' ? -1e3 : Math.min(sim.b.freeStern, sim.b.freeBow) * 0.9; } // a boat that is going down no longer keeps the sea out
+    for (const l of this.lids || []) if (l.parent === this.body) l.visible = !w?.lost; return this;
+  }
   step(sim, dt, env) {
     const U = this.su, s = sim.s, c = Math.sin(s.h), n = -Math.cos(s.h), px = SPAN / N_SIM, ox = Math.round(s.x / px) * px, oz = Math.round(s.z / px) * px; if (Math.abs(ox - this.o.x) > SPAN) { this.clear(); this.o.set(ox, oz); U.uB.value.set(s.x, s.z, c, n); }
     U.uB0.value.copy(U.uB.value); U.uB.value.set(s.x, s.z, c, n); U.uShift.value.set((ox - this.o.x) / SPAN, (oz - this.o.y) / SPAN); this.o.set(ox, oz); U.uO.value.copy(this.o); const f = env.streamAt(s.x, s.z); U.uFlow.value.set(f[0], f[1]); U.uDt.value = Math.min(dt, 1 / 40); U.uSeed.value = Math.floor(performance.now() / 90) % 97;
@@ -172,7 +175,7 @@ export class Water {
   }
   frame(t, env) {
     const u = this.u; u.uT.value = t % 3600; u.uAdv.value.set(env.adv[0], env.adv[1]); if (this.waves) { if (env.rise) this.blow(env); u.uSeaLv.value = this.waves.level; this.waves.waves.forEach((w, i) => { u.uWv.value[i].z = (w[4] - w[2] * t) % 6.283185307; }); }
-    const sea = this.h - (this.up || 0); /* on her wings she is above the water she is over */ this.lev += (sea - this.lev) * 0.2; u.uLev.value = this.lev; const e = this.waves ? this.waves.hsAt(this.o.x, this.o.y) : 0; u.uMirK.value = e > 1e-9 ? 1 - 0.8 * Math.min(1, Math.max(0, (e - 0.5) / 1.3)) : 1; AIR.uWl.value.set(this.o.x, this.o.y, sea); if (this.body) u.uBoatI.value.copy(this.body.matrixWorld).invert();
+    const sea = (this.lvl ?? this.h) - (this.up || 0); /* on her wings she is above the water she is over */ this.lev += (sea - this.lev) * 0.2; u.uLev.value = this.lev; const e = this.waves ? this.waves.hsAt(this.o.x, this.o.y) : 0; u.uMirK.value = e > 1e-9 ? 1 - 0.8 * Math.min(1, Math.max(0, (e - 0.5) / 1.3)) : 1; AIR.uWl.value.set(this.o.x, this.o.y, sea); if (this.body) u.uBoatI.value.copy(this.body.matrixWorld).invert();
   }
   // the part of the outer sea that is in front of the camera; waves lean over a few metres, so with a margin
   sector(cam) { const v = this.view.aim(cam, { pad: 0.2 }), S = this.spokes, k = S / 6.283185307, a = Math.floor((v.yaw - v.half) * k), n = v.all ? S : Math.min(S, Math.ceil(v.half * 2 * k) + 1); this.outer.geometry.setDrawRange(((a % S) + S) % S * this.spoke, n * this.spoke); }

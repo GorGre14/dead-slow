@@ -55,7 +55,7 @@ export class Coach {
   constructor(round) { this.R = round; this.t = 0; this.wait = 0; this.queue = []; this.cool = {}; this.scan = 0; this.quiet = 0; this.calm = 0; this.n = 0; this.last = {}; this.flags = {}; this.ev = []; this.seen = new Set(); }
   // with only dudes on board, what Iris and Vida would say comes from the two who took their places
   called(l) { if (l && this.lads && LADS[l.who]) l.who = LADS[l.who]; return l; }
-  aboard(l) { return !this.lads || !GIRLS.includes(l[0]); }
+  aboard(l) { return !this.lads || this.mixed || !GIRLS.includes(l[0]); }
   pool(k) { return this.lads && BLUE[k].some(c => !said.has(c[0][1])) ? BLUE[k] : LINES[k].filter(c => c.every(l => this.aboard(l))); }
   intro() { const l = LINES.intro[this.R.sc.id] || LINES.intro.any; this.wait = 7; return { who: T, text: l, tone: 'calm' }; }
   end(score) { const E = LINES.end, L = this.R.sc.social ? BLUE.end : score.stars >= 3 ? E.three : score.stars === 0 || score.bill > 700 ? E.bad : score.bill > 60 ? E.bill : E.two, l = pick(L) || L[0]; said.add(l[1]); this.queue = []; return { who: l[0], text: l[1], tone: score.stars === 0 ? 'bad' : 'calm', keep: true }; }
