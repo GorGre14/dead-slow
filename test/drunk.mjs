@@ -1,0 +1,12 @@
+// How an evening goes: node test/drunk.mjs
+import { Drunk, STAGES } from '../js/drunk.js';
+let seed = 7; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647, fails = [], ok = (n, v, s = '') => { console.log((v ? 'DONE ' : 'FAIL ') + n + ' ' + s); if (!v) fails.push(n); };
+const run = (T, f = () => {}, d = new Drunk({ random })) => { const ev = []; let top = 0; for (let i = 0; i < T * 60; i++) { f(d, i); d.update(1 / 60); ev.push(...d.events.splice(0).map(e => ({ ...e, at: i / 60 }))); top = Math.max(top, d.level); for (const v of [d.level, ...Object.values(d.sway), ...Object.values(d.stagger), ...Object.values(d.eyes)]) if (!Number.isFinite(v)) throw new Error('not a number'); } return { d, ev, top }; };
+{ const { d, ev } = run(300); ok('sober', d.level === 0 && Math.max(...Object.values(d.sway).map(Math.abs)) === 0 && !ev.length && Object.values(d.eyes).every(v => v === 0)); }
+{ const { d, top } = run(90, (d, i) => { if (i % 300 === 0 && i < 1800) d.drink('beer'); }); ok('one beer', top > 0.1 && top < 0.32, STAGES[d.stage] + ' ' + top.toFixed(2)); }
+{ const { top, ev } = run(480, (d, i) => { if (i % 960 === 0) d.drink('beer'); }); ok('beer all evening', top > 0.4 && top < 0.95 && !ev.some(e => e.t === 'out'), top.toFixed(2)); }
+{ const { ev, d } = run(150, (d, i) => { if (i % 180 === 0 && i < 1800 && !d.asleep) d.drink('vodka'); }); const o = ev.find(e => e.t === 'out'), a = ev.find(e => e.t === 'awake'); ok('ten vodkas put you on the deck', !!o && !!a && a.at - o.at > 5 && a.at - o.at < 9, o ? 'out after ' + o.at.toFixed(0) + ' s, now ' + STAGES[d.stage] : ''); }
+{ const { d, ev } = run(500, () => {}, new Drunk({ random }).load({ blood: 1.4 })); ok('it wears off', d.level < 0.2, d.level.toFixed(2)); const s = ev.filter(e => e.t === 'stage'); ok('stages go down one by one', s.every((e, i) => !e.up && (!i || e.stage < s[i - 1].stage))); }
+{ const a = new Drunk({ random }).load({ blood: 1.6 }), b = new Drunk({ random }).load(a.save()); b.shock(1); run(3, () => {}, a); run(3, () => {}, b); ok('cold water clears the head', b.level < a.level * 0.7, a.level.toFixed(2) + ' to ' + b.level.toFixed(2)); }
+{ const d = new Drunk({ random }).load({ blood: 1.7 }); console.log('     ' + d.slur('This summer is the best summer, seriously.')); ok('sober speech is untouched', new Drunk().slur('seriously') === 'seriously'); }
+process.exit(fails.length ? 1 : 0);

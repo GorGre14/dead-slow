@@ -29,7 +29,7 @@
   if (!ok) stop('This game draws the harbour with WebGL 2, and this browser does not offer it. Try a current version of Chrome, Edge, Safari or Firefox, with hardware acceleration switched on.');
   else if (!HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) stop('This browser is too old for the game. Any browser from 2023 or later will do.');
   else {
-    const files = 52, seen = () => performance.getEntriesByType('resource').filter(r => /\.js(\?|$)/.test(r.name)); let last = '';
+    const files = 57, seen = () => performance.getEntriesByType('resource').filter(r => /\.js(\?|$)/.test(r.name)); let last = '';
     const tick = () => { if (window.dsStopped || !document.getElementById('loading')) return; const r = seen(), kb = Math.round(r.reduce((s, q) => s + (q.decodedBodySize || q.encodedBodySize || 0), 0) / 1024); if (last === '' || step.textContent === last) { last = r.length ? `Fetching the chart, ${r.length} files${kb ? `, ${kb} kB` : ''}` : 'Fetching the chart'; step.textContent = last; bar.value = Math.min(80, r.length / files * 80); } else bar.value = Math.min(97, bar.value + 3.5); setTimeout(tick, 200); }; tick();
     addEventListener('error', e => { const f = e.target && e.target.src; if (f) stop('A file did not arrive: ' + f.split('/').pop() + '. Check the connection and reload the page.'); }, true);
     addEventListener('unhandledrejection', e => { if (document.getElementById('loading') && /import|module|fetch/i.test(String(e.reason))) stop('A part of the game did not arrive. Check the connection and reload the page.'); });

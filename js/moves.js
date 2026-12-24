@@ -19,6 +19,11 @@ export const POSED_MOVES = {
   sitDance: { s: 1, g: 0.1, legs: [0.11, 0.13, 0.42, 0.46], spine: [0.04, 0, 0], shL: [2.5, 0, -0.4], shR: [2.5, 0, 0.4], elL: [0.6, 0, 0], elR: [0.6, 0, 0] },
   sitClap: { s: 1, g: 0.05, legs: [0.11, 0.13, 0.42, 0.46], spine: [0, 0, 0], chest: [-0.08, 0, 0], shL: [0.75, -0.5, -0.05], shR: [0.75, 0.5, 0.05], elL: [1.3, 0, 0], elR: [1.3, 0, 0], haL: [0, -0.4, 0], haR: [0, 0.4, 0] },
   duck: { g: 0.6, legs: [0.5, 0.18, 0.2, -0.16, 0, -0.6], spine: [-0.45, 0, 0], chest: [-0.35, 0, 0], head: [-0.1, 0, 0], shL: [2.0, 0, -0.5], shR: [2.0, 0, 0.5], elL: [2.1, 0, 0], elR: [2.1, 0, 0] },
+  // a boat with nobody on it to impress
+  mope: { s: 1, g: 0.35, legs: [0.11, 0.17, 0.42, 0.46], spine: [-0.3, 0, 0], chest: [-0.34, 0, 0], neck: [-0.12, 0, 0], head: [-0.22, 0, 0], shL: [0.95, 0, -0.06], shR: [0.95, 0, 0.06], elL: [0.75, 0, 0], elR: [0.75, 0, 0], haL: [0, -0.6, 0.35], haR: [0, 0.6, -0.35] },
+  chin: { s: 1, g: 0.75, legs: [0.11, 0.17, 0.42, 0.46], spine: [-0.26, 0, 0], chest: [-0.3, 0, 0], neck: [0.02, 0, 0], head: [0.1, 0, 0.14], shL: [1.0, 0.25, 0.02], elL: [2.25, 0, 0], haL: [-0.2, -0.4, 0], shR: [0.9, 0, 0.06], elR: [0.8, 0, 0], haR: [0, 0.6, -0.3] },
+  railMope: { s: 1, g: 0.35, spine: [-0.2, 0, 0], chest: [-0.36, 0, 0], neck: [-0.1, 0, 0], head: [-0.2, 0, 0], hpL: [1.42, 0, -0.1], hpR: [1.42, 0, 0.14], knL: [-1.25, 0, 0], knR: [-1.08, 0, 0], ftL: [-0.35, 0, 0], ftR: [-0.3, 0, 0], shL: [0.8, 0, -0.08], shR: [0.8, 0, 0.08], elL: [0.75, 0, 0], elR: [0.75, 0, 0], haL: [0, -0.8, 0.25], haR: [0, 0.8, -0.25] },
+  gloom: { g: 0.15, legs: [0.985, 0.1, 0.05, -0.04], spine: [-0.09, 0, 0], chest: [-0.2, 0, 0], neck: [-0.1, 0, 0], head: [-0.3, 0, 0], shL: [0.14, 0, -0.04], shR: [0.14, 0, 0.04], elL: [0.16, 0, 0], elR: [0.16, 0, 0], haL: [0, -0.5, 0.1], haR: [0, 0.5, -0.1] },
   // off the boat
   leap: { ...water, shL: [2.2, 0, -0.7], shR: [2.2, 0, 0.7], elL: [0.4, 0, 0], elR: [0.4, 0, 0], hpL: [0.9, 0, -0.1], hpR: [0.2, 0, 0.1], knL: [-1.2, 0, 0], knR: [-0.6, 0, 0], ftL: [-0.5, 0, 0], ftR: [-0.6, 0, 0] },
   bomb: { ...water, g: 0.7, spine: [-0.42, 0, 0], chest: [-0.4, 0, 0], head: [-0.2, 0, 0], shL: [1.25, 0, -0.12], shR: [1.25, 0, 0.12], elL: [0.75, 0, 0], elR: [0.75, 0, 0], hpL: [2.15, 0, -0.08], hpR: [2.15, 0, 0.08], knL: [-2.3, 0, 0], knR: [-2.3, 0, 0], ftL: [-0.3, 0, 0], ftR: [-0.3, 0, 0] },
@@ -59,6 +64,11 @@ export const MOVES = {
   sitDance(b, A) { const s = sin(PI * b), c = cos(2 * PI * b); A('spine', 0, 0, 0.13 * s); A('chest', 0, 0.12 * s, 0.05 * s); A('head', -0.06 * c, 0, -0.1 * s); A('shL', 0, 0, 0.26 * s); A('shR', 0, 0, 0.26 * s); A('elL', 0.2 * c); A('elR', 0.2 * c); },
   sitClap(b, A) { const c = cos(2 * PI * b), o = 0.5 - 0.5 * c; A('spine', 0, 0, 0.07 * sin(PI * b)); A('head', -0.08 * c); A('shL', 0, 0.42 * o - 0.1, -0.05 * o); A('shR', 0, -0.42 * o + 0.1, 0.05 * o); },
   sway(b, A) { const s = sin(PI * b), c = cos(2 * PI * b); A('spine', 0, 0, 0.06 * s); A('chest', 0, 0.05 * s, 0.03 * s); A('head', -0.07 * c, 0, -0.05 * s); }, // nodding along where they are
+
+  // a long breath in, and all of it out again, with a shake of the head
+  sigh(b, A, H, F, t) { const u = (t / 7.5) % 1, i = UP(sin(PI * (u / 0.22))) * (u < 0.22), o = u > 0.2 && u < 0.6 ? sin(PI * (u - 0.2) / 0.4) : 0; A('chest', 0.16 * i - 0.09 * o); A('spine', 0.06 * i - 0.05 * o); A('head', 0.16 * i - 0.12 * o, 0.16 * o * sin(t * 2.6), 0); A('shL', -0.05 * i, 0, -0.08 * i); A('shR', -0.05 * i, 0, 0.08 * i); },
+  gloom(b, A, H, F, t) { const s = tanh(2.5 * sin(t * 0.45)), k = UP(sin(t * 0.9 + 1)) ** 6; H(0.05 * s, 0, 0, 0, -0.05 * s); A('spine', 0, 0, 0.05 * s); F(1, 0, 0.14 * k, 0.03 * k, -0.25 * k); }, // from one foot to the other, and a kick at nothing
+  tipsy(b, A, H, F, t) { const x = sin(t * 0.83) + 0.5 * sin(t * 1.9), z = sin(t * 0.61 + 2); H(0.035 * x, 0, 0.05 * z, 0, -0.05 * x); A('spine', 0.05 * z, 0, -0.05 * x); A('chest', -0.05 * z, 0, -0.04 * x); A('head', 0.08 * sin(t * 0.7), 0, 0.1 * x); A('shL', 0.1 * z, 0, -0.08 * UP(x)); A('shR', -0.1 * z, 0, 0.08 * UP(-x)); },
 
   laugh(b, A, H, F, t) { const h = sin(t * 23) * (0.6 + 0.4 * sin(t * 3.1)); A('spine', 0.04 + 0.022 * h); A('chest', -0.06 + 0.035 * h); A('neck', 0.1); A('head', 0.16 + 0.05 * sin(t * 2.3)); A('shL', 0.03 * h); A('shR', 0.03 * h); },
   tell(b, A, H, F, t) { const k = 0.6 + 0.4 * sin(t * 1.7); A('elR', k * (0.45 + 0.35 * sin(t * 5.1))); A('shR', 0.22 * k, 0, 0.12 * sin(t * 3.7)); A('haR', 0, 0.4 * sin(t * 4.3), 0); A('elL', 0.2 * k * (1 + sin(t * 3.9))); A('head', 0.05 * sin(t * 5.6), 0.08 * sin(t * 1.9), 0.04 * sin(t * 2.7)); },
