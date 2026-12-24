@@ -1,6 +1,6 @@
 // How drunk you are, and what that does to you. Plain numbers, no three.js and no page, so the boat, the club and the tests can all use it.
 //
-//   drink(kind, k = 1)      one swallow of 'beer', 'wine', 'spritz', 'vodka' or 'water'
+//   drink(kind, k = 1)      one swallow of 'beer', 'can', 'havana' (rum and cola), 'rum', 'wine', 'spritz', 'vodka' or 'water'
 //   shock(v)                cold water or a slap: clears the head for a while, 0 .. 1
 //   update(dt)              once a frame, in seconds of play
 //   level                   0 sober .. 1 cannot stand;  stage: 0 .. 4, name: what friends would call it
@@ -14,7 +14,7 @@
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), S = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); }, { sin, exp, PI } = Math;
 
 // grams of alcohol in a swallow. A bottle of beer is six of them
-const GRAMS = { beer: 2.2, wine: 3.4, spritz: 2, vodka: 9, water: 0 };
+const GRAMS = { beer: 2.2, can: 2.2, havana: 3.4, rum: 9, wine: 3.4, spritz: 2, vodka: 9, water: 0 };
 // An evening has to fit into a quarter of an hour: a swallow counts double, and it comes and goes about thirty times faster than in life
 const STRENGTH = 2, WATER = 53 /* litres of a body that alcohol spreads through */, ABSORB = 1 / 22, BURN = 0.0024, FULL = 2.4 /* g/l at level 1 */, OUT = 6.5 /* seconds the lights are out */;
 export const STAGES = ['sober', 'tipsy', 'merry', 'drunk', 'wasted'], AT = [0, 0.1, 0.32, 0.58, 0.82];

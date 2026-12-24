@@ -2,6 +2,9 @@
 // Everything you say is slurred by drunk.js on the way out, so write it sober.
 export const TALK = {
   any: [
+    [['you', 'Laško or Union?'], ['me', 'Laško.'], ['you', 'Good. You may stay on the boat.']],
+    [['me', 'Why is there a goat on the beer?'], ['you', 'That is Zlatorog. He has golden horns.'], ['me', 'After six of these, so do I.']],
+    [['me', 'What is in this?'], ['you', 'Havana and cola.'], ['me', 'Where is the cola?'], ['you', 'It was here a minute ago.']],
     [['me', 'Serious question. Does a fish know it is wet?'], ['you', 'Do you know you are drunk?'], ['me', 'Fair.']],
     [['me', 'We should buy a bigger boat.'], ['you', 'We should pay for this one first.']],
     [['me', 'What time is it?'], ['you', 'Summer.']],
@@ -57,6 +60,9 @@ export const SELF = { awake: ['Did we win?', 'I was resting my eyes.', 'Who move
 export const OFFER = {
   cheers: ['Come here. A toast, you and me.', 'Glass up! We have not had one together yet.', 'To us. Come on, properly this time.'],
   vodka: ['Here. It is water. It is not water.', 'From the bottle, like our grandfathers.', 'One for courage. What for? We will find out.'],
+  havana: ['Havana and cola. The cola is for the vitamins.', 'I mixed it by eye. The eye was closed.', 'Half and half. Half Havana, and then the other half Havana.'],
+  rum: ['We are out of cola. We are not out of Havana.', 'Straight from Cuba. By way of the shop in Izola.'],
+  beer: ['A Laško. It was the last cold one. They are all the last cold one.', 'Here, a Laško. Hold it, it calms the boat.'],
   cig: ['Want one? They are bad for you.', 'Cigarette? I am quitting, help me.', 'Here, keep my hands company.'],
   dance: ['This song! You cannot stand still to this song.', 'Dance with me before I sit down for good.', 'Come on, show us the sprinkler.'],
   no: ['Fine. More for me.', 'Suit yourself, professor.', 'Your loss. I will ask the seagull.'],
