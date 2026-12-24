@@ -84,10 +84,9 @@ export class PI702 {
   deck(spec) { deckwork(this, spec); } // also sets cabTop
 
   keel(B) {
-    // deep narrow fin, upright trailing edge, torpedo bulb
+    // the Elan Express fin: raked leading edge, no bulb, a tip rounded off at her 1.45 m
     const foil = (xl, xt, y, th) => { const r = [], n = 9; for (let i = 0; i <= n; i++) { const u = i / n, x = xl + (xt - xl) * u; r.push([th * 2.6 * (xl - xt) * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4) * 1.92, y, -x]); } for (let i = n; i >= 0; i--) r.push([-r[i][0], y, r[i][2]]); return r; };
-    const rows = []; for (let i = 0; i <= 8; i++) { const k = i / 8; rows.push(foil(0.6 - 0.16 * k, 0.07, -0.28 - 1.46 * k, 0.12)); } B.sheet('matte', NAVY, rows, 'ring');
-    const bulb = []; for (let i = 0; i <= 22; i++) { const u = i / 22, x = 0.98 - 1.46 * u, r = 0.15 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.62)), 0.72) + 0.001, q = []; for (let j = 0; j <= 14; j++) { const a = Math.PI * 2 * j / 14; q.push([r * 1.12 * Math.cos(a), -1.78 + r * 0.9 * Math.sin(a), -x]); } bulb.push(q); } B.sheet('matte', NAVY, bulb, 'ring');
+    const rows = []; for (let i = 0; i <= 12; i++) { const k = Math.min(1, i / 10), r = i > 10 ? (i - 10) / 2 : 0; rows.push(foil(0.86 - 0.42 * k - 0.05 * r, -0.2 + 0.06 * k + 0.03 * r, -0.26 - 1.16 * k - 0.03 * r, 0.115 * (1 - 0.8 * r * r))); } B.sheet('matte', NAVY, rows, 'ring');
   }
 
   fittings(spec) { hardware(this, spec); }
