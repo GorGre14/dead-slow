@@ -96,7 +96,7 @@ export class Pov {
 
   // ---- the deck underfoot, x forward and y starboard
   ground(x, y) {
-    const D = this.D, a = Math.abs(y), pi = !this.model.q; if (pi && x < -3.55 && a < D.CW) return 0.52; if (x > D.c0 && x < D.c1 && a < D.CW) { if (pi ? a > D.CW - 0.3 && x > -2.7 : a > D.benchIn) return pi ? 0.51 : this.model.spot.sideS[1]; return D.sole; } return D.surf(x, y);
+    const D = this.D, a = Math.abs(y), pi = !this.model.q; if (pi && x < -3.55 && a < D.CW) return 0.52; if (x > D.c0 && x < D.c1 && a < D.CW) { if (pi ? a > D.CW - 0.3 && x > -2.7 : a > D.benchIn) return pi ? D.bench + 0.01 : this.model.spot.sideS[1]; return D.sole; } return D.surf(x, y);
   }
   // where a body has no room: over the side, in the mast, in the wheel
   solid(x, y) { const D = this.D, H = D.H; if (x > H - 0.45 || x < -H + 0.2 || Math.abs(y) > Math.max(0.12, D.edge(x) - 0.17)) return true; if (Math.hypot(x - this.R.b.mastX, y) < 0.2) return true; for (const w of this.model.wheels || []) if (Math.abs(x + w.z) < 0.2 && Math.abs(y - w.px) < w.R * 0.75) return true; return false; }
@@ -121,9 +121,14 @@ export class Pov {
     const x = -p.z, y = p.x, s = sg(y), e = D.edge(clamp(x, -D.H + 0.05, D.H - 0.05)); if (Math.abs(y) > e + 0.05 || x > D.H * 0.78) return null;
     if (x > D.c0 + 0.2 && x < D.c1 - 0.1) { if (Math.abs(y) < D.benchIn) return null; const q = this.model.spot.sideS; return [s * Math.abs(q[0]), q[1], -clamp(x, D.c0 + 0.55, D.c1 - 0.4), -s * (HALF - 0.15), 'sit', q[1] - D.bench]; }
     if (x < D.c1) return null; if (e - Math.abs(y) < 0.34 && x < D.H * 0.62) return rail(Math.max(x, D.c1 + 0.25));
+    if (x > D.r1 && Math.abs(this.R.sim.s.roll) < 0.25) { const bed = this.bed(s); if (bed) return bed; }
     if (Math.hypot(x - this.R.b.mastX, y) < 0.35) return null; const Y = clamp(y, -e + 0.3, e - 0.3); return [Y, this.ground(x, Y), -x, -this.me.face, 'kneesUp', 0];
   }
-  sit(sp) { const me = this.me; me.drive = null; me.hurry = false; me.walk([], sp); me.pose = sp[4]; this.place = 'sit'; this.settling = true; this.vel.set(0, 0, 0); this.turnTo = -sp[3]; this.emit('sit', { spot: sp }); }
+  // room to lie down on the foredeck, head towards the bow, on the side you look at or else the other one. Whoever sits there makes room (company.js)
+  bed(s) {
+    const D = this.D, H = D.H, x = D.r1 + Math.min(0.95, (H - D.r1) * 0.42), bag = this.model.jibBag?.visible; for (const e of bag ? [-1] : [s, -s]) { const y = e * Math.min(0.33, D.edge(x) - 0.32); if (Object.values(this.C.people).some(p => p !== this.me && !p.free && /supine|flat|recline/.test(p.pose) && Math.hypot(p.pos.x - y, p.pos.z + x) < 0.55)) continue; return [y, this.C.surfAround([y, 0, -x]) + 0.015, -x, Math.PI - e * 0.06, 'bask', 0]; } return null;
+  }
+  sit(sp) { const me = this.me; me.drive = null; me.hurry = false; me.walk([], sp); me.pose = sp[4]; this.place = 'sit'; this.settling = true; this.vel.set(0, 0, 0); this.turnTo = -sp[3]; this.C.scan = 0; this.emit('sit', { spot: sp }); }
   // on your feet again, at the nearest place that carries them
   up() {
     const me = this.me, D = this.D, p = me.pos; let x = -p.z, y = p.x; if (x > D.c0 && x < D.c1) y = sg(y) * Math.min(Math.abs(y), Math.max(0.1, D.benchIn - 0.04)); else y = sg(y) * Math.min(Math.abs(y), Math.max(0, D.edge(x) - 0.42)); for (let i = 0; i < 24 && this.solid(x, y); i++) { x += (0 - x) * 0.06; y *= 0.92; }
@@ -207,7 +212,7 @@ export class Pov {
   prompt(dt) {
     this.scanT = (this.scanT || 0) - dt; if (this.scanT > 0) return; this.scanT = 0.08; const B = this.model.body, p = V(); let best = null, score = 1e9;
     if (!me_busy(this)) for (const t of this.list) { if (t.when && !t.when(this)) continue; const a = t.at(this); if (!a) continue; p.copy(a); if (!t.world) B.localToWorld(p); p.sub(this.eye); const d = p.length(); if (d > (t.r || 1.5)) continue; const ang = Math.acos(clamp(p.dot(this.dir) / (d || 1), -1, 1)); if (ang < 0.1 + Math.atan2(0.2, d) && ang < score) { score = ang; best = t; } }
-    if (!best && !me_busy(this)) { if (this.place === 'sit' || this.place === 'helm') { if (!this.model.stand || this.place === 'sit' || this.pitch < -0.3) best = { quiet: true, label: this.place === 'helm' ? 'Leave the helm' : 'Stand up', use: () => this.up() }; } else { const s = this.seat(); if (s) best = { label: s[4] === 'rail' ? 'Sit with your feet over the side' : 'Sit down', use: () => this.sit(s) }; } }
+    if (!best && !me_busy(this)) { if (this.place === 'sit' || this.place === 'helm') { if (!this.model.stand || this.place === 'sit' || this.pitch < -0.3) best = { quiet: true, label: this.place === 'helm' ? 'Leave the helm' : 'Stand up', use: () => this.up() }; } else { const s = this.seat(); if (s) best = { label: { rail: 'Sit with your feet over the side', bask: 'Lie down in the sun' }[s[4]] || 'Sit down', use: () => this.sit(s) }; } }
     this.target = best; const l = best ? typeof best.label === 'function' ? best.label(this) : best.label : '', k = this.place === 'helm' ? 'Enter' : 'E'; this.dot.className = best && !best.quiet ? 'on' : ''; if (l !== this._l || k !== this._k) { this._l = l; this._k = k; this.tipEl.hidden = !l; this.tipEl.children[0].textContent = k; this.tipEl.children[1].textContent = l; } this.tipEl.classList.toggle('quiet', !!best?.quiet); this.ui.classList.toggle('feet', this.place !== 'helm');
   }
 }
