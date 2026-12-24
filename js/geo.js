@@ -108,7 +108,7 @@ function shape(x, z) { // { d: distance inland, h: height, cliff: 0..1 how much 
   if (!cliff) return { d, h: low, cliff, quay, w: 0 }; const W = Math.min(24, 5 + top * 0.34), wall = Math.max(here * S(4, W, d), top * 0.93 * S(3, W, d) + top * 0.07 * S(W, 75, d)); return { d, h: low + (wall - low) * cliff, cliff, quay, w: W * S(0, 0.4, cliff) };
 }
 // Lawns that somebody keeps short: [x, z, length, width, degrees, ride-on mower]
-export const LAWNS = [[492, -722, 46, 26, 22.5, 1], [-256, 152, 30, 18, 112.5, 0], [-5314, 1110, 34, 20, 157.5, 0], [-5848, 2180, 30, 18, 135, 0], [-4904, 2380, 34, 20, 0, 0], [-3802, 192, 40, 24, 112.5, 1], [5500, -896, 40, 22, 22.5, 1], [5832, -1606, 30, 18, 157.5, 0]];
+export const LAWNS = [[492, -722, 46, 26, 22.5, 1], [-256, 152, 30, 18, 112.5, 0], [-5314, 1110, 34, 20, 157.5, 0], [-5848, 2180, 30, 18, 135, 0], [-4904, 2380, 34, 20, 0, 0], [-3802, 192, 40, 24, 112.5, 1], [5500, -896, 40, 22, 22.5, 1], [5908, -1631, 26, 12, 148, 0], [5712, -1060, 90, 46, 133, 1]];
 export const onLawn = (x, z, m = 0) => LAWNS.some(([a, b, w, d, r]) => { const e = r * Math.PI / 180, c = Math.cos(e), s = Math.sin(e), u = (x - a) * c + (z - b) * s, v = (z - b) * c - (x - a) * s; return Math.abs(u) < w / 2 + m && Math.abs(v) < d / 2 + m; });
 export const ground = (x, z) => profile(x, z).h;
 

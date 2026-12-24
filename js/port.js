@@ -6,7 +6,7 @@ import { S, rgb } from './town-kit.js';
 import { Site } from './site.js';
 import { beam, boxes } from './ships.js';
 
-const BLUE = '#2f6297', RED = '#c14a35', PALE = '#dcdfdc';
+const BLUE = '#2f6297', RED = '#c14a35', PALE = '#dcdfdc', WHITE = '#e6e8e6';
 // Gantry for container ships, boom towards -b. k: size, up: boom raised out of the way
 function sts(M, x, z, deg, col, k = 1, up = false) {
   const s = new Site(M, x, z, deg), H = 34 * k, B = (a, q, w, d, h0, h1, c = col) => s.box(a, q, w, d, h0, h1, c, S.PAINT), bar = (p, q, t, c = col) => beam(s, p, q, t, c), g = 24 * k, W = 9, top = H + 26 * k, reach = 48 * k;
@@ -17,7 +17,7 @@ function sts(M, x, z, deg, col, k = 1, up = false) {
   if (!up) { const q = -12 * k; B(0, q, 5, 5, H + 0.2, H + 1.4, '#3a3f42'); B(3.2, q + 3.4, 2.2, 2.6, H - 3.4, H - 0.2, '#dfe6e8'); for (const a of [-4.6, 4.6]) for (const e of [-0.9, 0.9]) bar([a * 0.4, H, q + e], [a, 25, q + e], 0.08, '#2a2d2e'); B(0, q, 12.2, 2.3, 24.4, 25, '#d9a62e'); boxes(s, 0, q, 1, Math.floor(Math.abs(x)) % 200, 21.8); }
 }
 // rubber-tyred gantry over a block of the yard
-function rtg(s, a, col = '#e3ab2f') { const w = 13.4; for (const f of [-1, 1]) { for (const e of [-3.6, 3.6]) beam(s, [a + e, 1.2, f * w], [a + e, 21, f * w], 0.8, col); beam(s, [a - 5, 1.3, f * w], [a + 5, 1.3, f * w], 1.2, col); for (const e of [-4, 4]) s.box(a + e, f * w, 1.8, 0.8, 0, 1.6, '#1d1f20', S.PAINT); beam(s, [a - 3.6, 20.5, f * w], [a + 3.6, 20.5, f * w], 0.8, col); } for (const e of [-3.6, 3.6]) beam(s, [a + e, 21.4, -w], [a + e, 21.4, w], 1.3, col); s.box(a, 4, 5.4, 4, 21.4, 23.6, '#3a3f42', S.PAINT).box(a + 2.4, 6.6, 1.8, 2, 18.4, 20.8, '#dfe6e8', S.PAINT).box(a, -w - 1, 5, 1.8, 2, 4.6, '#dcdcd6', S.PAINT); }
+function rtg(s, a, col = '#cf6a3c') { const w = 13.4; for (const f of [-1, 1]) { for (const e of [-3.6, 3.6]) beam(s, [a + e, 1.2, f * w], [a + e, 21, f * w], 0.8, col); beam(s, [a - 5, 1.3, f * w], [a + 5, 1.3, f * w], 1.2, col); for (const e of [-4, 4]) s.box(a + e, f * w, 1.8, 0.8, 0, 1.6, '#1d1f20', S.PAINT); beam(s, [a - 3.6, 20.5, f * w], [a + 3.6, 20.5, f * w], 0.8, col); } for (const e of [-3.6, 3.6]) beam(s, [a + e, 21.4, -w], [a + e, 21.4, w], 1.3, col); s.box(a, 4, 5.4, 4, 21.4, 23.6, '#3a3f42', S.PAINT).box(a + 2.4, 6.6, 1.8, 2, 18.4, 20.8, '#dfe6e8', S.PAINT).box(a, -w - 1, 5, 1.8, 2, 4.6, '#dcdcd6', S.PAINT); }
 // slewing quay crane on a portal
 function jib(M, x, z, deg, col, len = 32) { const s = new Site(M, x, z, deg); for (const a of [-4.5, 4.5]) for (const b of [-4.5, 4.5]) s.box(a, b, 0.9, 0.9, 0, 9.5, col, S.PAINT); s.box(0, 0, 10.4, 10.4, 9.5, 10.8, col, S.PAINT).cyl(0, 0, 10.8, 20, 1.7, 1.4, 10, col, S.PAINT).box(0, 2.6, 5, 9, 16, 20.5, '#dfe0db', S.PAINT); const t = [0, 19 + len * 0.72, -2 - len * 0.7]; for (const a of [-1.4, 1.4]) beam(s, [a, 18, -2], [a * 0.25, t[1], t[2]], 0.7, col); for (let i = 1; i < 6; i++) { const k = i / 6, a = 1.4 * (1 - k * 0.75), h = 18 + (t[1] - 18) * k, b = -2 + (t[2] + 2) * k; beam(s, [-a, h, b], [a, h, b], 0.35, col); } s.box(0, 0, 1.2, 1.2, 20, 31, col, S.PAINT); beam(s, [0, 31, 0], t, 0.3, '#33383a'); beam(s, t, [0, 13, t[2]], 0.12, '#33383a'); s.box(0, t[2], 2.6, 2, 11, 13, '#4a4f50', S.PAINT); }
 // a long heap of ore or coal, with the slumped ends such heaps have
@@ -26,7 +26,7 @@ function heap(M, x, z, deg, L, W, H, col) { const s = new Site(M, x, z, deg), n 
 export const CAR_FIELDS = [[6605, -3105, 300, 128, -3], [6605, -2985, 130, 70, -3], [6260, -2130, 170, 120, -2.6], [7150, -2160, 260, 90, -2.6]]; // where new cars wait: [x west edge, z north edge, length, depth, degrees]
 export function port(M, R) {
   // Basin I, north side: 3 panamax, 4 post-panamax and 4 super-post-panamax gantries. Those over a ship have the boom down.
-  const qz = x => -2012 - (x - 6160) * 0.0449; [[6215, 1.3], [6262, 1.3], [6325, 1.3], [6403, 1.3], [6434, 1.12], [6490, 1.12], [6593, 1.12], [6651, 1], [6700, 1], [6745, 1.12], [6806, 1]].forEach(([x, k], i) => sts(M, x, qz(x) - 2.5, 177.4, k > 1.2 ? RED : k > 1.05 ? BLUE : PALE, k, x === 6215 || x === 6593 || x === 6651 || i === 10));
+  const qz = x => -2012 - (x - 6160) * 0.0449; [[6215, 1.3], [6262, 1.3], [6325, 1.3], [6403, 1.3], [6434, 1.12], [6490, 1.12], [6593, 1.12], [6651, 1], [6700, 1], [6745, 1.12], [6806, 1]].forEach(([x, k], i) => sts(M, x, qz(x) - 2.5, 177.4, k > 1.05 ? WHITE : PALE, k, x === 6215 || x === 6593 || x === 6651 || i === 10));
   // the stacks: blocks six wide between the lanes of the yard gantries
   for (let row = 0; row < 4; row++) for (let col = 0; col < 5; col++) { const x = 6232 + col * 118 + (row > 1 ? 210 : 0), z = -2078 - row * 34 - (x - 6160) * 0.0449; if (x > 6850) continue; const s = new Site(M, x, z, -2.57); if ([-52, 52].some(a => [-14, 14].some(b => { const p = s.p(a, 0, b); return shore(p[0], p[2]) < 24; }))) continue; for (let i = 0; i < 8; i++) { const full = R(); for (let j = 0; j < 6; j++) { const n = Math.floor(Math.min(5, R() * 2.5 + full * 4)); if (n) boxes(s, (i - 3.5) * 12.8, (j - 2.8) * 2.75, n, Math.floor(R() * 250), 0); } } if (R() < 0.75) rtg(s, (R() - 0.5) * 80); }
   // Basin I, south side: the new cruise terminal, a long glass hall under a floating roof, and its gangway
