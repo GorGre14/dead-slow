@@ -124,7 +124,7 @@ export class Revel {
   see() {
     const me = this.pov.me, B = this.G.model.body, h = me.j.head, d = me.dim; me.g.updateWorldMatrix(true, true); this.eye.copy(this.pov.place === 'away' ? this.pov.eye : h.localToWorld(V(0, d.eye[1] - d.head[1], d.eye[2] - d.head[2]))); B.worldToLocal(this.eye); const cp = Math.cos(this.pov.pitch); this.eye.x -= Math.sin(this.pov.yaw) * 0.045 * cp; this.eye.z -= Math.cos(this.pov.yaw) * 0.045 * cp; /* as pov.js does */ const q = this._q ||= new THREE.Quaternion(); this.dir = (this.dir || V()).copy(this.pov.dir).applyQuaternion(B.getWorldQuaternion(q).invert()).normalize();
   }
-  sfx(t) { this.party.sfx.push({ t, id: this.id }); }
+  sfx(t, what) { this.party.sfx.push({ t, id: this.id, what }); }
 
   // ---- behind the people: hands, bottle, smoke, and what the drink does
   after(dt, t) {
@@ -141,7 +141,7 @@ export class Revel {
   }
   // The drink lives low in front of you, comes up to the mouth, or goes out to meet a friend's
   glass(dt, yaw, bounce, sway) {
-    if (this.change > 0) { const c = this.change; this.change = Math.max(0, c - dt / 0.9); if (this.next != null && (c > 0.5 && this.change <= 0.5 || this.change <= 0)) { this.kind = this.next; this.next = null; this.left = BAR[this.kind][2]; } if (this.change === 0 && this.want) { this.want = 0; this.drink(); } }
+    if (this.change > 0) { const c = this.change; this.change = Math.max(0, c - dt / 0.9); if (this.next != null && (c > 0.5 && this.change <= 0.5 || this.change <= 0)) { this.kind = this.next; this.next = null; this.left = BAR[this.kind][2]; this.sfx('open', this.kind); } if (this.change === 0 && this.want) { this.want = 0; this.drink(); } }
     const [kind, , full] = BAR[this.kind], o = this.items[kind], u = o.userData, side = this.side.d, k = side === 'L' ? -1 : 1; for (const [q] of BAR) if (q !== kind) this.items[q].visible = false; const hid = Math.max(this.put, this.change > 0 ? 1 - Math.abs(this.change - 0.5) * 2 : 0), w = this.w = clamp((this.w || 0) + (this.hold && this.up > 0.5 ? 1 : -1) * dt * 3), show = S(0, 1, w) * (1 - S(0, 1, hid)); o.visible = show > 0.03; u.level?.(this.left / full); if (u.liquid) u.liquid.scale.y = Math.max(0.002, 0.15 * this.left / full); if (this.put > 0.3) this.swig = 0;
     if (this.swig > 0) { const was = this.swig; this.swig += dt / SWIG; if (!this.gulped && this.swig > 0.42) { this.gulped = true; this.left--; this.drunk.drink(kind); this.sfx('gulp'); this.party.lift(0.012); if ((kind === 'vodka' || kind === 'rum') && this.drunk.stage < 3) this.burn = 1; } if (this.want && was < 0.62 && this.swig >= 0.62 && this.left > 0) { this.want = 0; this.swig = 0.3; this.gulped = false; } if (this.swig >= 1) { this.swig = 0; this.want = 0; if (this.left <= 0) { this.next = this.kind; this.change = 1; } } }
     const g = this.swig, m = g > 0 ? S(0, 0.3, g) * (1 - S(0.7, 1, g)) : 0, glass = kind === 'wine' || kind === 'spritz' || kind === 'havana', tilt = 0.35 + S(0.22, 0.42, g) * (glass ? 0.75 : 1.2 + 0.35 * (1 - this.left / full)); this.sip = m; if (!o.visible) return;
@@ -158,7 +158,7 @@ export class Revel {
   fag(dt, yaw, bounce, sway) {
     const kind = this.cig || this.last || 'cig', o = this.items[kind], u = o.userData, vape = kind === 'vape', side = this.side.s, k = side === 'L' ? -1 : 1, w = this.cw = clamp((this.cw || 0) + (this.cig && this.up > 0.5 ? 1 : -1) * dt * 3); this.last = kind; this.items[vape ? 'cig' : 'vape'].visible = false; o.visible = w > 0.03; if (this.breath > 0) this.exhale(dt, yaw, vape); if (!o.visible) { this.puff = 0; if (this.then) { const n = this.then; this.then = null; this.last = null; this.smoke(n); } return; }
     if (this.light > 0) { this.light -= dt; if (this.light <= 0) { this.puff = 0.3; this.drawn = false; } } const parked = this.lip > 0.97;
-    if (this.puff > 0) { this.puff += dt / PUFF; if (!this.drawn && this.puff > 0.62) { this.drawn = true; this.breath = vape ? 2.2 : 1.5; this.sfx('exhale'); if (!vape && --this.puffs <= 0) this.stub = 1; } if (this.puff >= 1) { this.puff = 0; if (this.stub) { this.stub = 0; this.cig = null; } } }
+    if (this.puff > 0) { this.puff += dt / PUFF; if (!this.drawn && this.puff > 0.62) { this.drawn = true; this.breath = vape ? 2.2 : 1.5; this.sfx('exhale', this.cig); if (!vape && --this.puffs <= 0) this.stub = 1; } if (this.puff >= 1) { this.puff = 0; if (this.stub) { this.stub = 0; this.cig = null; } } }
     const g = this.puff, m = Math.max(S(0, 1, this.lip), this.light > 0 ? S(1.5, 1.1, this.light) : 0, g > 0 ? S(0, 0.28, g) * (1 - S(0.6, 0.92, g)) : 0), drag = Math.max(g > 0 ? S(0.3, 0.42, g) * (1 - S(0.52, 0.6, g)) : 0, this.light > 0 ? 0.6 : 0), q = place(kind, side, this.eye, yaw, m, { low: this.low, x: sway, y: bounce - (1 - w) * 0.42 }, u);
     if (parked) { o.position.copy(q.at); o.quaternion.copy(q.q); if (o.parent !== this.G.model.body) this.G.model.body.add(o); } else this.carry(side, o, q, w, dt);
     if (vape) { u.ember.material.color.setRGB(0.05 + 0.1 * drag, 0.08 + 1.4 * drag, 0.12 + 2.6 * drag); if (this.fire) this.fire.visible = false; return; } u.ember.material.color.setRGB(0.9 + 3 * drag, 0.22 + 0.6 * drag, 0.03);

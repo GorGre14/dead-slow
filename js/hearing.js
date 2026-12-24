@@ -7,14 +7,16 @@
 //   spot(x, y, z, ref, t)  a place for a short sound, gone after t seconds. ref: the distance at which it is as loud as it was written; without it only the direction counts
 //   ears(...)              the wind, one ear at a time
 import { Vector3 } from 'three';
+import { shore } from './geo.js';
+import { BEACHES } from './life.js';
 
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, P = new Vector3();
 // how far away each lasting sound is as loud as in the plain mix
-const REF = { hullP: 1.5, hullS: 1.5, wash: 2.2, engine: 2.4, rig: 5, main: 2.6, jib: 4, bow: 4, music: 3.8, surf: 30, mower: 40 };
+const REF = { hullP: 1.5, hullS: 1.5, wash: 2.2, engine: 2.4, rig: 5, main: 2.6, jib: 4, bow: 4, music: 3.8, surf: 30, mower: 40, ferry: 60, rescue: 14, beach: 45, people: 2.5, winch: 1.6, flood: 1.8 };
 
 export class Hearing {
   constructor(c, out, noise) {
-    this.c = c; this.out = out; this.on = false; this.b = {}; this.live = []; this.view = null; this.gust = [0, 0]; this.k = 0;
+    this.c = c; this.out = out; this.on = false; this.b = {}; this.live = []; this.view = null; this.gust = [0, 0]; this.k = 0; this.cover = 0; /* how much of the wind a recording has taken over */
     // the wind is made in the ear itself: a rush, and under it the buffeting
     this.ear = [-1, 1].map(side => { const pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (pan.pan) pan.pan.value = side * 0.92; pan.connect(out); const mk = (type, f, q) => { const s = c.createBufferSource(), F = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; s.loop = true; F.type = type; F.frequency.value = f; F.Q.value = q; g.gain.value = 0; s.connect(F).connect(g).connect(pan); s.start(0, Math.random() * 2.5); return { F, g }; }; return { rush: mk('bandpass', 420, 0.7), buffet: mk('lowpass', 95, 0.8), a: Math.random() * 9 }; });
   }
@@ -29,10 +31,11 @@ export class Hearing {
   put(p, x, y, z, unit = 0) { if (!this.view) return; P.set(x, y, z).applyMatrix4(this.view); const l = P.length(); if (unit) P.multiplyScalar(1 / Math.max(0.01, l)); else if (l < 0.15) P.set(0, 0, -0.15); if (p.positionX) { const T = this.c.currentTime; for (const [k, v] of [['positionX', P.x], ['positionY', P.y], ['positionZ', P.z]]) { if (p.set) p[k].setTargetAtTime(v, T, 0.025); else p[k].value = v; } p.set = true; } else p.setPosition(P.x, P.y, P.z); }
   place(name, x, y, z) { const b = this.b[name]; if (b && this.on) this.put(b.p, x, y, z); }
   spot(x, y, z, ref = 0, t = 8) { const p = this.panner(ref || 1), q = { p, x, y, z, far: ref ? 0 : 1, end: this.c.currentTime + t }; p.connect(this.out); this.put(p, x, y, z, q.far); this.live.push(q); if (this.live.length > 40) this.live.shift().p.disconnect(); return p; }
+  keep(p, t) { const q = this.live.find(e => e.p === p); if (q) q.end = Math.max(q.end, this.c.currentTime + t); } // a recording may last longer than its place was meant to
   // ax, az: the wind over the deck as it moves past the head, in the world. cover: 0 in the open, 1 behind something solid
   ears(dt, ax, ay, az, cover = 0) {
     const T = this.c.currentTime, w = Math.hypot(ax, az), k = clamp((w - 1.2) / 13) ** 1.45; P.set(-ax, -ay, -az); if (w > 0.01) P.normalize(); P.transformDirection(this.view); this.t = (this.t || 0) + dt;
-    this.ear.forEach((e, i) => { const s = i ? 1 : -1, face = P.x * s * 0.85 - P.z * 0.5, open = 0.22 + 0.78 * clamp(face * 0.75 + 0.35), t = this.t * (1.3 + w * 0.16) + e.a, flut = 0.62 + 0.38 * Math.sin(t * 2.1) * Math.sin(t * 5.3 + 1) + 0.25 * Math.sin(t * 13.7) * Math.sin(t * 3.1), v = this.on ? open * (1 - 0.8 * cover) : 0; e.rush.g.gain.setTargetAtTime(0.3 * k * v * (0.8 + 0.2 * flut), T, 0.06); e.rush.F.frequency.setTargetAtTime(260 + w * 34 + 160 * face, T, 0.1); e.buffet.g.gain.setTargetAtTime(1.2 * k * v * v * clamp(flut, 0, 1.3), T, 0.03); });
+    this.ear.forEach((e, i) => { const s = i ? 1 : -1, face = P.x * s * 0.85 - P.z * 0.5, open = 0.22 + 0.78 * clamp(face * 0.75 + 0.35), t = this.t * (1.3 + w * 0.16) + e.a, flut = 0.62 + 0.38 * Math.sin(t * 2.1) * Math.sin(t * 5.3 + 1) + 0.25 * Math.sin(t * 13.7) * Math.sin(t * 3.1), v = this.on ? open * (1 - 0.8 * cover) : 0; e.rush.g.gain.setTargetAtTime(0.3 * k * v * (0.8 + 0.2 * flut) * (1 - 0.65 * this.cover), T, 0.06); e.rush.F.frequency.setTargetAtTime(260 + w * 34 + 160 * face, T, 0.1); e.buffet.g.gain.setTargetAtTime(1.2 * k * v * v * clamp(flut, 0, 1.3) * (1 - 0.5 * this.cover), T, 0.03); });
   }
 }
 
@@ -67,6 +70,15 @@ export class Stage {
     if (k === 'slam') return this.aboard(b.loa * 0.42, 0, 0.2); if (k === 'gybe') return this.aboard((b.mastX || 0) - 1.6, 0, g.model.boomY || 2);
     if (k === 'anchor' || k === 'bite' || k === 'dragging') return this.aboard(b.loa * 0.46, 0, b.freeBow); if (k === 'gear') return this.aboard(-b.loa * 0.47, 0.2, 0.6);
     if (k === 'tack') return this.aboard(b.loa * 0.2, 0, 2.5); return null;
+  }
+  // for the recordings: which music suits the moment, and what is close enough to be heard. Distances in metres from the ear
+  scene() { const g = this.g, R = g.round, sea = g.water.sea, w = R.sim.s.aws || 0; this.rough = this.rough ? sea > 0.65 || w > 11 : sea > 0.95 || w > 15; return { menu: g.mode !== 'play', storm: this.rough, dusk: /golden|dusk|sunrise/.test(R.day) }; }
+  around(dt) {
+    const g = this.g, R = g.round, F = R.H.frame, e = g.cams.cam.position, n = this.about ||= {}, b = g.sos?.boat, inn = this.on, H = g.sound.hear; if ((this.lookT = (this.lookT || 0) - dt) < 0) { // these change slowly
+      this.lookT = 0.8; const c = F.world(e.x, e.z); n.shore = Math.max(0, -shore(c[0], c[1])); n.beach = 1e9; for (const q of BEACHES) { const d = Math.max(0, Math.hypot(q[0] - c[0], q[1] - c[1]) - q[2] * 0.6); if (d < n.beach) { n.beach = d; this.sand = q; } } n.hot = { midday: 1, golden: 1, morning: 0.6, dusk: 0.6 }[R.day] || 0; n.ferry = 1e9; this.ship = null; for (const s of g.ships.list) if (s.moves) { const d = Math.hypot(s.o.x - c[0], s.o.z - c[1]) - s.o.L * 0.4; if (d < n.ferry) { n.ferry = Math.max(0, d); this.ship = s.o; } }
+    }
+    n.auto = R.autoTrim; n.sos = !!g.sos?.called; const near = b?.g.visible; n.rescue = near ? Math.hypot(b.x - e.x, b.z - e.z) : 1e9; n.rescueV = near ? b.v : 0; n.siren = near && b.ph === 'coming'; const s = R.sim.s, lost = R.sim.wreck?.lost, P = g.party, far = inn ? 1 : 1 / (1 + (Math.hypot(e.x - s.x, e.y - 1.5, e.z - s.z) / 11) ** 2); n.party = P && !lost && !P.blue ? Math.min(1, Math.max(0, (Object.keys(P.people).length - P.swimmers.length - 2) / 5)) * (P.on ? 1 : 0.6) * far : 0; n.swim = g.swimmer.wet && !(g.deep.under > 0.5) ? g.swimmer.vel.length() : 0;
+    if (inn && H) { const put = (k, p) => H.place(k, p[0], p[1], p[2]); if (this.ship) put('ferry', this.world(this.ship.x, this.ship.z, 3)); if (this.sand) put('beach', this.world(this.sand[0], this.sand[1])); if (near) put('rescue', [b.x, 1, b.z]); put('people', this.aboard(-1.2, 0, 1.2)); put('winch', this.aboard(-0.8, 0.8, 0.9)); put('flood', this.aboard(0.4, 0, 0.1)); } return n;
   }
   // events of the boat, the ships and the shore: each from its own place
   event(e) { const S = this.g.sound; if (!this.on) return S.event(e); const k = e.t || e.type, far = k === 'horn' || k === 'splash'; if (far) return S.from(e.x != null ? this.world(e.x, e.z, k === 'horn' ? 12 : 0.3) : null, () => S.event(e), 0, 6); S.from(this.find(k), () => S.event(e), k === 'slam' || k === 'gybe' ? 3.5 : 2.5, 4); }

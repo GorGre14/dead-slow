@@ -17,7 +17,7 @@ import { DEV } from './device.js';
 
 const PI2 = Math.PI * 2, D = Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), S = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 // Where people swim: [x, z, radius, how many]. Towels lie on whatever is there: shingle, lawn or the warm stone of a promenade.
-const BEACHES = [[466, -745, 60, 30], [-470, 330, 110, 34], [-5000, 2440, 130, 46], [-6600, 500, 130, 30], [-6785, 525, 50, 12], [-5350, 1085, 90, 24], [-3850, 270, 100, 24], [5420, -920, 90, 26], [5934, -1672, 38, 26], [-3150, -285, 130, 10], [-2060, -45, 90, 12]];
+export const BEACHES = [[466, -745, 60, 30], [-470, 330, 110, 34], [-5000, 2440, 130, 46], [-6600, 500, 130, 30], [-6785, 525, 50, 12], [-5350, 1085, 90, 24], [-3850, 270, 100, 24], [5420, -920, 90, 26], [5934, -1672, 38, 26], [-3150, -285, 130, 10], [-2060, -45, 90, 12]];
 const JUMPS = [[455, -715, 4], [-6780, 505, 3], [-6470, 1090, 3], [5230, -745, 2], [5832, -1634, 3]]; // rocks and quays the young jump from
 const BARS = [[540, -748], [-4930, 2448], [-6640, 640], [5560, -1030]]; // a counter, two loudspeakers and people who stay too long
 
