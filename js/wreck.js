@@ -29,13 +29,13 @@ export class Wreck {
   get lost() { return this.over || this.state !== 'afloat'; }
   get hurt() { const w = this.sim.water; this.wet = w > (this.wet ? 10 : 60); return this.wet || this.holes.some(h => !h.plug); }
   // what it costs to put right; a boat on the sea bed costs a boat
-  get bill() { const p = this.sim.parts; let s = 0; for (const k in PRICE) if (k !== 'foils' || this.sim.b.foils) s += PRICE[k] * (1 - p[k]) * (this.base.mass / 2150); if (this.state !== 'afloat') s = Math.max(s, 24000 * this.base.mass / 2150); return Math.round(s / 10) * 10; }
+  get bill() { const p = this.sim.parts; let s = 0; for (const k in PRICE) if (k !== 'foils' || this.sim.b.foil) s += PRICE[k] * (1 - p[k]) * (this.base.mass / 2150); if (this.state !== 'afloat') s = Math.max(s, 24000 * this.base.mass / 2150); return Math.round(s / 10) * 10; }
   wear(k, d) { const p = this.sim.parts, was = p[k]; if (!(d > 0) || was <= 0) return; p[k] = Math.max(0, was - d); if (p[k] < 0.02) p[k] = 0; if (!p[k]) this.gone(k); }
 
   // ---- knocks. v: closing speed in m/s, at: where, in the world
   hit(v, kind, at) {
     if (this.state !== 'afloat') return; const { sim } = this, e = v * (HARD[kind] || 0.5) / this.hard; if (e < DENT) return; const p = sim.toBody(at[0], at[1]), H = sim.b.loa / 2;
-    this.wear('hull', 0.05 * Math.pow(e - DENT + 0.4, 1.7)); if (p[0] < -H * 0.72) { this.wear('rudder', 0.22 * (e - DENT)); if (sim.b.outboard && e > 2) this.drown(); } if (sim.b.foils && v > this.wing) this.wear('foils', 1); if (e > 2) this.wear('mast', (e - 1.9) * 0.22 * (1 + 0.6 * Math.max(sim.s.main, sim.s.jib)));
+    this.wear('hull', 0.05 * Math.pow(e - DENT + 0.4, 1.7)); if (p[0] < -H * 0.72) { this.wear('rudder', 0.22 * (e - DENT)); if (sim.b.outboard && e > 2) this.drown(); } if (sim.b.foil && v > this.wing) this.wear('foils', 1); if (e > 2) this.wear('mast', (e - 1.9) * 0.22 * (1 + 0.6 * Math.max(sim.s.main, sim.s.jib)));
     if (e > HOLE) this.hole(p[0], p[1], 0.0035 * Math.pow(e - HOLE + 0.6, 1.6)); this.jolt(e, at);
   }
   // people keep going when the boat stops
@@ -44,7 +44,7 @@ export class Wreck {
   ground() { const { sim } = this; return sim.near.some(o => o.kind === 'rock') ? 'rock' : bedAt(sim.world, sim.s.x, sim.s.z).name; }
   // the keel finds the bottom at v m/s
   touch(v) {
-    if (this.state !== 'afloat') return; const { sim } = this, s = sim.s, bed = this.bed = this.ground(), k = (BED[bed] || 0.3) / this.hard; this.wear('keel', 0.05 * k * v * v); if (sim.b.foils && v > this.wing * 0.6) this.wear('foils', 1); if (v * k > 1.4) { this.wear('rudder', 0.12 * v * k); if (sim.parts.keel < 0.75 && sim.parts.keel > 0) this.hole(sim.b.loa * 0.06, 0.1, 0.002 * v, true); } this.jolt(v * k * 0.75, [s.x, s.z]);
+    if (this.state !== 'afloat') return; const { sim } = this, s = sim.s, bed = this.bed = this.ground(), k = (BED[bed] || 0.3) / this.hard; this.wear('keel', 0.05 * k * v * v); if (sim.b.foil && v > this.wing * 0.6) this.wear('foils', 1); if (v * k > 1.4) { this.wear('rudder', 0.12 * v * k); if (sim.parts.keel < 0.75 && sim.parts.keel > 0) this.hole(sim.b.loa * 0.06, 0.1, 0.002 * v, true); } this.jolt(v * k * 0.75, [s.x, s.z]);
   }
   hole(x, y, a, keel = false) {
     a *= 0.75 + this.rnd() * 0.6; const b = this.sim.b, big = 0.06 * (b.loa / 7) ** 2, near = this.holes.find(h => !h.plug && Math.hypot(h.x - x, h.y - y) < 0.7); if (near) { near.a = Math.min(big * 1.2, near.a + a); near.grew = true; } else { if (this.holes.length > 7) return; this.holes.push({ x: clamp(x, -b.loa * 0.48, b.loa * 0.47), y, a: Math.min(big, a), side: y < 0 ? -1 : 1, keel, plug: 0 }); } if (!this.over) this.say('hole', { a });
@@ -58,7 +58,7 @@ export class Wreck {
   }
   // the bulb and the fin stay on the rock, with a good part of her weight. What is left has no reason to stay upright
   dropKeel() {
-    const { sim } = this, b = sim.b, s = sim.s; this.keelless = true; b.mass = this.base.mass * 0.64; b.draft = Math.min(b.draft, b.canoe + 0.2); for (const k of b.keel) k.a *= 0.06; this.base.mx *= 0.64; this.base.my *= 0.64; sim.R = b.loa / 2 + 1; s.p += 0.35 * (Math.sign(s.roll) || 1); this.hole(b.loa * 0.05, 0.05, 0.007, true); this.say('keel');
+    const { sim } = this, b = sim.b, s = sim.s; this.keelless = true; b.mass = this.base.mass * 0.64; if (b.dry) { b.dry *= 0.64; sim._W = null; } /* weigh() goes by the dry weight */ b.draft = Math.min(b.draft, b.canoe + 0.2); for (const k of b.keel) k.a *= 0.06; this.base.mx *= 0.64; this.base.my *= 0.64; sim.R = b.loa / 2 + 1; s.p += 0.35 * (Math.sign(s.roll) || 1); this.hole(b.loa * 0.05, 0.05, 0.007, true); this.say('keel');
   }
 
   // ---- floating
@@ -93,9 +93,9 @@ export class Wreck {
   grind() {
     const { sim } = this, v = Math.abs(sim.s.vHeave); if (this.poundT > 0 || v < 0.55) return; for (const [o, c] of sim.contacts) if (HARD[o.kind] > 0.8 && sim.time - Math.max(c.h, c.f) < 0.1) { const at = sim.q && [sim.q.cx, sim.q.cz], p = at ? sim.toBody(at[0], at[1]) : [0, sim.b.beam / 2]; this.poundT = 1.1; this.wear('hull', 0.022 * v / this.hard); this.wear('mast', 0.006 * v); if (sim.parts.hull < 0.75 && this.rnd() < 0.3) this.hole(clamp(p[0], -sim.b.loa * 0.4, sim.b.loa * 0.42), Math.sign(p[1] || 1) * sim.b.beam * 0.42, 0.003 + 0.004 * v); this.say('pound', { v: v * 0.6, at: at || [sim.s.x, sim.s.z] }); sim.damage += Math.round(70 * v); return; }
   }
-  // through each hole with the difference between the levels inside and outside: orifice flow
+  // through each hole with the difference between the levels inside and outside: orifice flow. Leaning away from a hole helps, less and less as she fills
   leak(dt) {
-    const { sim } = this, s = sim.s, wet = sim.water / (RHO * this.area * 0.8); let q = 0; for (const h of this.holes) { const under = clamp(0.12 + (h.keel ? 0.2 : 0) + sim.water / (RHO * this.area) + h.side * s.roll * sim.b.beam * 0.4, 0, 1.4), head = Math.max(0, under - Math.max(0, wet - 0.2)); h.in = h.a * (1 - 0.85 * h.plug) * 0.62 * Math.sqrt(2 * G * head) * RHO; q += h.in; }
+    const { sim } = this, s = sim.s, wet = sim.water / (RHO * this.area * 0.8); let q = 0; for (const h of this.holes) { const under = clamp(0.12 + (h.keel ? 0.2 : 0) + sim.water / (RHO * this.area) + h.side * s.roll * sim.b.beam * 0.4 * (1 - sim.water / this.full), 0, 1.4), head = Math.max(0, under - Math.max(0, wet - 0.2)); h.in = h.a * (1 - 0.85 * h.plug) * 0.62 * Math.sqrt(2 * G * head) * RHO; q += h.in; }
     if (!this.over) for (const e of sim.events) if (!e._l) { if (e.t === 'slam' && e.v > 0.55) { e._l = 1; q += 70 * e.v / dt * (1 + sim.water / this.full); } else if (e.t === 'knockdown') { e._l = 1; q += 420 / dt; } }
     if (this.over) q = Math.min(q, 4); this.in = q; sim.water = clamp(sim.water + (q - (this.over ? 0 : this.pump)) * dt, 0, this.full + 1);
   }

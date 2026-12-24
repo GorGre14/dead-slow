@@ -98,7 +98,7 @@ export class Sim {
   step(dt) {
     const b = this.b, s = this.s, c = this.ctl, F = this.F;
     this.time += dt; if (this.b.dry) this.weigh();
-    const wet = b.foil ? s.wet : 1, hp = this.parts || {}; // share of her weight still carried by the hull; health of what the wreck can break
+    const wet = b.foil ? s.wet : 1; // share of her weight still carried by the hull
     this.X = this.Y = this.N = this.K = 0;
 
     // Wheel: the rudder follows the wheel, stiffer under load
@@ -204,8 +204,8 @@ export class Sim {
       X += fx; Y += fy; N += fy * xce; this.K += fy * zce; F.sail += fy; F.sailX += fx;
     };
     // The jib is blanketed by the main dead downwind
-    sail(b.mainA * this.parts.main * s.main * s.main * (hp.mast ?? 1) * (hp.main ?? 1), s.mainAoa, b.mastX - b.loa * 0.126 + (b.ceShift || 0), b.zMain || b.loa * 0.52);
-    sail(b.jibA * this.parts.jib * s.jib * (A > 150 ? 1 - (A - 150) / 30 * 0.7 : 1) * (hp.mast ?? 1) * (hp.jib ?? 1), s.jibAoa, b.mastX + b.loa * 0.152 + (b.ceShift || 0), b.zJib || b.loa * 0.45);
+    sail(b.mainA * this.parts.main * s.main * s.main, s.mainAoa, b.mastX - b.loa * 0.126 + (b.ceShift || 0), b.zMain || b.loa * 0.52);
+    sail(b.jibA * this.parts.jib * s.jib * (A > 150 ? 1 - (A - 150) / 30 * 0.7 : 1), s.jibAoa, b.mastX + b.loa * 0.152 + (b.ceShift || 0), b.zJib || b.loa * 0.45);
 
     // caught head to wind: the crew holds the jib out and it pushes the bow round, to starboard for +1
     if (c.backJib && s.jib > 0.5) { const fy = c.backJib * 0.5 * RHOA * V * V * b.jibA * 1.1; Y += fy; N += fy * b.loa * 0.34; X -= Math.abs(fy) * 0.25; s.clew += (c.backJib * 24 - s.clew) * Math.min(1, dt * 5); }
@@ -234,7 +234,7 @@ export class Sim {
 
   // The wings come down when she sails and fold up in harbour, at anchor and over shoals. Returns their drag; seakeeping.js does the lifting.
   wings(dt, u) {
-    const b = this.b, w = b.foil, s = this.s; if (!this.light) { const down = s.main + s.jib > 0.5 && !this.lines.length && !this.anchor && (this.depth > b.draft + 0.8 || s.fly > 0.3) && s.gear === 0; s.wings += clamp((down ? 1 : 0) - s.wings, -dt / 2.5, dt / 2.5); }
+    const b = this.b, w = b.foil, s = this.s; if (!this.light) { const down = this.parts.foils > 0 && s.main + s.jib > 0.5 && !this.lines.length && !this.anchor && (this.depth > b.draft + 0.8 || s.fly > 0.3) && s.gear === 0; s.wings += clamp((down ? 1 : 0) - s.wings, -dt / 2.5, dt / 2.5); }
     if (s.wings < 0.02) return 0; const q = 0.5 * RHO * u * u, L = s.fly * b.mass * G; return sgn(u) * s.wings * (q * (w.S * w.cd + 0.004) + (q > 200 ? Math.min(L * 0.16, L * L / (q * Math.PI * (2 * w.span) ** 2 * 0.8)) : 0));
   }
 
