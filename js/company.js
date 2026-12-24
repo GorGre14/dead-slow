@@ -15,7 +15,7 @@ class Deck {
   constructor(model, b) {
     this.b = b; const H = this.H = b.loa / 2, q = model.q; this.model = model;
     if (q) Object.assign(this, { edge: x => q.at(x, q.sheer(x)), dk: x => q.sheer(x) + 0.035, r0: q.r0, r1: q.r1, cw: x => x > q.r0 && x < q.r1 ? q.cw(x) : 0, CW: q.CW, coam: 0.17, sole: q.sole + 0.02, bench: q.sole + 0.02, c0: q.c0, c1: q.c1, top: x => q.sheer(x) + 0.03 + q.cab(x), benchIn: q.CW * 0.5 });
-    else Object.assign(this, { edge: x => skin(b, x, 1), dk: x => model.deckY(x) + 0.004, r0: -1.28, r1: 1.85, cw: x => x > -1.28 && x < 1.85 ? 0.86 * Math.pow(1 - Math.pow((x + 1.28) / 3.13, 2.6) * 0.92, 0.75) : 0, CW: 0.66, coam: 0.02, sole: 0.25, bench: 0.5, c0: -3.52, c1: -1.28, top: x => model.cabTop(x) + 0.01, benchIn: 0.36 });
+    else Object.assign(this, { edge: x => skin(b, x, 1), dk: x => model.deckY(x) + 0.004, r0: -1.28, r1: 1.85, cw: x => x > -1.28 && x < 1.85 ? 0.86 * Math.pow(1 - Math.pow((x + 1.28) / 3.13, 2.6) * 0.92, 0.75) : 0, CW: 0.66, coam: 0.02, sole: 0.25, bench: 0.21, c0: -3.52, c1: -1.28, top: x => model.cabTop(x) + 0.01, benchIn: 0.36 });
     const N = this.nodes = [], L = this.links = [], add = (x, y, z, o = {}) => N.push({ x, y, z, ...o, i: N.length }) - 1, link = (a, b) => { L.push([a, b]); };
     const cm = (this.c0 + this.c1) / 2, xs = [(this.c0 - H) / 2, cm, this.c1 + 0.15, (this.r0 + this.r1) / 2, this.r1 + 0.05, H * 0.72], low = model.boomY - this.sole < 2;
     this.lane = [-1, 1].map(s => xs.map(x => add(x, s * this.side(x), this.dk(x)))); for (const l of this.lane) for (let i = 1; i < l.length; i++) link(l[i - 1], l[i]);
