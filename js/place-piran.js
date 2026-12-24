@@ -1,6 +1,6 @@
 // Piran: St George and its bell tower, Tartini Square, the walls on the ridge, the Punta.
 // Positions, sizes and headings are from the map; heights are published ones where known, otherwise judged from the storeys.
-import { ground } from './geo.js';
+import { ground, inside } from './geo.js';
 import { S, rgb } from './town-kit.js';
 import { Site, campanile, smallTower, angel, sheet, D } from './site.js';
 
@@ -9,8 +9,14 @@ export const SKIP = [[-6368.7, 593.4, 9], [-6341.5, 615.2, 4], [-6324.3, 617.9, 
 // houses that need a word of explanation [x, z, changes]
 export const SPECIAL = [
   [-6357.6, 664.4, { col: '#a8402f', h: 11.5, type: 1 }],
-  [-6399.6, 682.7, { col: '#e9dfc8', h: 13, type: 1, style: S.SHOP }],
-  [-6403.8, 730.7, { col: '#ddc79a', h: 13.5, type: 1 }]
+  [-6399.6, 682.7, { col: '#f1efe8', h: 13.5, type: 1 }],
+  [-6403.8, 730.7, { col: '#efebe0', h: 13.5, type: 1 }],
+  // the row on the south side and the painted houses to the east, from Street View
+  [-6368.5, 769.75, { col: '#e3d8b8', h: 11.5, type: 1 }],
+  [-6355, 770.5, { col: '#d58a6d', h: 12.5, type: 1 }],
+  [-6344.25, 772.75, { col: '#e8c4b6', h: 11.5, type: 1 }],
+  [-6338.25, 679, { col: '#e3d08f', h: 11, type: 1 }],
+  [-6346, 682, { col: '#b8c8ad', h: 11, type: 1 }]
 ];
 
 export function build(M, R, L) {
@@ -22,10 +28,16 @@ export function build(M, R, L) {
   for (const u of [-8.1, -3.6, 3.6, 8.1]) g.box(-27.7, u, 0.5, 1.1, 0, 13.4, '#f6f0e4', S.PAINT); g.box(-27.75, 0, 0.7, 18.2, 13.3, 14.3, '#f6f0e4', S.PAINT); g.face(3, -5.5, 0, 22.3, [[-9, 14.3], [9, 14.3], [0, 18.9]], '#f6f0e4'); g.disc(3, -5.5, 0, 22.36, 0, 15.9, 0.85, '#2a2d30'); g.arch(3, -5.5, 0, 22.06, 0, 8.4, 4.4, 3.2, '#3b464d', 10); g.face(3, -5.5, 0, 22.1, [[-1.35, 0], [1.35, 0], [1.35, 4.4], [-1.35, 4.4]], '#4a3322'); g.box(-27.8, 0, 0.5, 4.2, 4.6, 5.3, '#f6f0e4', S.PAINT); for (const s of [-1, 1]) g.arch(3, -5.5, 0, 22.06, s * 5.8, 5.4, 1.5, 3.4, '#3b464d');
   const t = campanile(M, -6341.5, 615.2, 28.5, { y: Math.max(ground(-6341.5, 615.2), 21.5), w: 6.1, col: '#cbbda3', bel: 26.5, belH: 7.4, arches: 3, attic: 3.4, atticW: 0.84, atticCol: '#d8ccb6', panel: true, top: 44.6, roof: '#a98a6d', roofSt: S.FLAT }); angel(t, 44.5);
   const b = new Site(M, -6324.3, 617.9, 29.1); b.cyl(0, 0, -5, 7.2, 7.1, 7.1, 8, '#ddd2bd', S.STONE, false); b.cyl(0, 0, 7.1, 7.5, 7.5, 7.5, 8, '#eee6d6', S.PAINT); b.cyl(0, 0, 7.4, 10.6, 7.6, 0.4, 8, '#ad6749', S.TILE); for (let i = 0; i < 4; i++) b.arch(i, 0, 0, 6.62, 0, 4.2, 1.1, 1.9);
-  // Tartini Square: the pale oval and the violinist
-  sheet(M, Array.from({ length: 28 }, (_, i) => [-6368 + Math.cos(i / 28 * 6.2832) * 52, 712 + Math.sin(i / 28 * 6.2832) * 50]), 2.5, '#a39c8f', S.FLAT);
-  const Q = [-6365, 706], n = 32, pave = (a, e, r0, r1, c) => { const p = [y(a, r1), y(e, r1), y(e, r0), y(a, r0)]; M.poly(r0 ? p : p.slice(0, 3), rgb(c), S.FLAT); }, y = (a, r) => { const x = Q[0] + Math.cos(a) * r * 1.25, z = Q[1] + Math.sin(a) * r; return [x, ground(x, z) + 0.16, z]; }; for (let i = 0; i < n; i++) { const a = -i / n * 6.2832, e = -(i + 1) / n * 6.2832; for (const [r0, r1] of [[0, 3.5], [3.5, 7], [7, 10.2], [10.2, 13.5]]) pave(a, e, r0, r1, '#efeade'); pave(a, e, 13.5, 14.3, '#a7a196'); }
-  const s = new Site(M, Q[0] + 3, Q[1] + 1, 20); s.box(0, 0, 3.2, 3.2, 0, 0.5, '#d9d2c3', S.STONE).box(0, 0, 1.7, 1.7, 0.5, 3.1, '#e2dbcc', S.STONE).box(0, 0, 2, 2, 3.1, 3.35, '#e9e3d5', S.PAINT); const br = '#3d4f45'; for (const k of [-0.16, 0.16]) s.cyl(k, 0, 3.35, 4.25, 0.12, 0.13, 6, br, S.PAINT); s.cyl(0, 0, 4.1, 5.0, 0.32, 0.22, 7, br, S.PAINT).cyl(0, 0, 5.02, 5.36, 0.13, 0.12, 6, br, S.PAINT).box(0.35, 0.18, 0.7, 0.1, 4.7, 4.8, br, S.PAINT).box(-0.34, 0.2, 0.12, 0.12, 4.3, 5.15, br, S.PAINT);
+  // Tartini Square: grey slabs with a net of pale lines, the long white oval with its benches and stone lamp posts, the violinist at its north end
+  sheet(M, Array.from({ length: 28 }, (_, i) => [-6368 + Math.cos(i / 28 * 6.2832) * 52, 712 + Math.sin(i / 28 * 6.2832) * 50]), 2.5, '#8b8a84', S.FLAT);
+  const Q = [-6377.3, 705.5], oval = (a, k = 0) => { const u = Math.cos(a) * (27 + k), v = Math.sin(a) * (14.5 + k); return [-6368.3 + u * 0.35 - v * 0.937, 722.4 + u * 0.937 + v * 0.35]; }, ring = k => Array.from({ length: 40 }, (_, i) => oval(i / 40 * 6.2832, k)), rim = ring(0.6);
+  for (const t of [0.58, 2.15]) { const c = Math.cos(t), e = Math.sin(t); for (let o = -48.4; o < 50; o += 4.4) { let a = null; for (let l = -52; l <= 52; l += 1) { const x = -6368 + c * l - e * o, z = 712 + e * l + c * o, on = l < 52 && Math.hypot((x + 6368) / 51, (z - 712) / 49) < 1 && inside(rim, x, z) < 0; if (on && a === null) a = l; if (!on && a !== null) { if (l - a > 1) { const f = (m, n) => [-6368 + c * m - e * (o + n), 712 + e * m + c * (o + n)]; sheet(M, [f(a, -0.2), f(l, -0.2), f(l, 0.2), f(a, 0.2)], 2.53, '#c4c1b6', S.FLAT); } a = null; } } } }
+  sheet(M, rim, 2.55, '#a7a196', S.FLAT); sheet(M, ring(0), 2.6, '#e3ddcf', S.FLAT);
+  for (let i = 0; i < 40; i++) { const a = (i + 0.5) / 40 * 6.2832; if (i % 10 > 6) continue; const p = oval(a, -0.3), a0 = oval(a - 0.07), a1 = oval(a + 0.07), t = Math.atan2(a1[1] - a0[1], a1[0] - a0[0]) / D, b = new Site(M, p[0], p[1], t, 2.6); b.box(0, 0, 2.5, 0.55, 0.32, 0.5, '#ece6d9', S.PAINT).box(-0.9, 0, 0.35, 0.45, 0, 0.32, '#cfc8ba', S.PAINT).box(0.9, 0, 0.35, 0.45, 0, 0.32, '#cfc8ba', S.PAINT); }
+  for (let i = 0; i < 8; i++) { const p = oval((i + 0.5) / 8 * 6.2832, 0.2), b = new Site(M, p[0], p[1], 0, 2.55); b.box(0, 0, 0.9, 0.9, 0, 0.7, '#e2dccf', S.PAINT).cyl(0, 0, 0.7, 5.2, 0.27, 0.17, 10, '#efeadf', S.PAINT).cyl(0, 0, 4.3, 4.45, 0.8, 0.8, 10, '#56685c', S.PAINT).cyl(0, 0, 5.2, 5.6, 0.2, 0.03, 8, '#efeadf', S.PAINT); }
+  // the town hall: white, with a portico of half columns and a gable over the door
+  { const t = new Site(M, -6399.5, 682.75, 126.6), w = '#fbf9f3', b = -12.3; for (const a of [-5.4, -1.8, 1.8, 5.4]) t.box(a, b, 0.8, 0.5, 4.6, 12.2, w, S.PAINT); t.box(0, b, 13, 0.9, 4.1, 4.7, w, S.PAINT).box(0, b, 13, 0.9, 12.2, 13.4, w, S.PAINT); const q = [t.p(-6.6, 13.4, b - 0.4), t.p(6.6, 13.4, b - 0.4), t.p(0, 16.4, b - 0.4)]; M.poly(q, rgb(w), S.PAINT); M.poly([...q].reverse(), rgb(w), S.PAINT); }
+  const s = new Site(M, Q[0], Q[1], 70); s.box(0, 0, 3.2, 3.2, 0, 0.5, '#d9d2c3', S.STONE).box(0, 0, 1.7, 1.7, 0.5, 3.1, '#e2dbcc', S.STONE).box(0, 0, 2, 2, 3.1, 3.35, '#e9e3d5', S.PAINT); const br = '#3d4f45'; for (const k of [-0.16, 0.16]) s.cyl(k, 0, 3.35, 4.25, 0.12, 0.13, 6, br, S.PAINT); s.cyl(0, 0, 4.1, 5.0, 0.32, 0.22, 7, br, S.PAINT).cyl(0, 0, 5.02, 5.36, 0.13, 0.12, 6, br, S.PAINT).box(0.35, 0.18, 0.7, 0.1, 4.7, 4.8, br, S.PAINT).box(-0.34, 0.2, 0.12, 0.12, 4.3, 5.15, br, S.PAINT);
   // the red Venetian house: white corner balcony and pointed windows
   const v = new Site(M, -6357.6, 664.4, 140.7); for (const f of [0, 1, 2, 3]) for (const u of (f % 2 ? [-1.7, 1.7] : [-3, 0, 3])) for (const h of [4.2, 7.6]) { const o = f % 2 ? 5.46 : 4.0; v.arch(f, 0, 0, o, u, h - 0.25, 1.5, 2.65, '#efe9dc'); v.arch(f, 0, 0, o + 0.04, u, h, 0.95, 2.05, '#1b1e20'); } v.box(5.6, 4.1, 1.7, 1.7, 3.7, 4.0, '#efe9dc', S.PAINT).box(5.6, 4.9, 1.7, 0.12, 4, 4.9, '#efe9dc', S.PAINT).box(6.4, 4.1, 0.12, 1.7, 4, 4.9, '#efe9dc', S.PAINT);
   smallTower(M, -6243, 685, 4.2, 25, 26, '#d9cfbb');

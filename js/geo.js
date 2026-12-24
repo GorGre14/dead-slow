@@ -97,10 +97,13 @@ export const paved = (x, z, grow = 0) => SQUARES.some(q => Math.hypot(x - q[0], 
 export function profile(x, z) { const p = shape(x, z); if (p.d > 0) for (const q of SQUARES) if (q[4] != null) { const k = S(q[3], q[2], Math.hypot(x - q[0], z - q[1])); if (k && p.h > q[4]) p.h += (q[4] - p.h) * k; } return p; }
 // Behind the bay of Strunjan the ground lies level with the sea: Stjuža, a lagoon shut off by a dyke, and the salt pans south of it.
 export const STJUZA = [[-3652, 425], [-3600, 362], [-3500, 340], [-3405, 378], [-3362, 450], [-3372, 560], [-3402, 640], [-3372, 712], [-3450, 722], [-3530, 702], [-3602, 668], [-3630, 610], [-3642, 520]];
-export const PANS = [[-3588, 706], [-3450, 744], [-3352, 736], [-3280, 772], [-3190, 838], [-3092, 912], [-3092, 978], [-3200, 1004], [-3420, 984], [-3560, 980], [-3604, 940], [-3582, 840]];
+export const PANS = [[-3640, 806], [-3554, 797], [-3526, 795], [-3445, 818], [-3378, 819], [-3357, 790], [-3350, 761], [-3329, 706], [-3208, 752], [-3078, 823], [-3036, 850], [-3036, 886], [-3168, 990], [-3303, 984], [-3457, 974], [-3587, 960], [-3706, 932]];
+// boats lie in both of these: the short arm of the sea between the lagoon and the pans, and the channel along the foot of the hill
+export const ARM = [[-3600, 736], [-3498, 733], [-3415, 743], [-3352, 739], [-3368, 777], [-3392, 782], [-3536, 777], [-3555, 784], [-3601, 773]];
+export const ROJE = [[-3700, 944], [-3587, 972], [-3457, 986], [-3303, 996], [-3168, 1003], [-3168, 1019], [-3303, 1012], [-3457, 1002], [-3587, 988], [-3704, 960]];
 export const FLAT = 1.7; // height of the mud round the ponds
 export function inside(p, x, z) { let c = false, e = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); e = Math.min(e, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); if (a[1] > z !== b[1] > z && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c ? e : -e; } // metres inside a polygon, negative outside
-export const wetland = (x, z) => x < -3680 || x > -3060 || z < 310 || z > 1035 ? -99 : Math.max(inside(STJUZA, x, z), inside(PANS, x, z));
+export const wetland = (x, z) => x < -3720 || x > -3020 || z < 310 || z > 1035 ? -99 : Math.max(inside(STJUZA, x, z), inside(PANS, x, z), inside(ARM, x, z) + 9, inside(ROJE, x, z) + 9);
 function shape(x, z) { // { d: distance inland, h: height, cliff: 0..1 how much this stretch of shore is a cliff, quay: 0..1 walled waterfront, w: how far inland the cliff face reaches }
   const a = mainland.at(x, z), d = a.d, nx_ = a.nx, nz_ = a.nz; if (d < 40) { const di = isles.at(x, z).d; if (di > d) return { d: di, h: di > 0 ? quayTop(x, z) : 0, cliff: 0, quay: 1, w: 0 }; }
   const quay = inTown(x, z); if (d <= 0) return { d, h: 0, cliff: 0, quay, w: 0 };

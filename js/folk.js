@@ -85,7 +85,7 @@ const C = new THREE.Color(), lin = h => { C.set(h); return [C.r, C.g, C.b]; };
 // A figure to keep in a list. beach: in swimwear. Everything about the looks comes from the random source.
 export function person(R, x, y, z, h, act, has = 0, o = {}) {
   const fem = o.fem ?? R() < 0.5, pick = a => lin(a[Math.floor(R() * a.length)]), skin = lin(o.skin || SKIN[Math.floor(R() * SKIN.length)]), suit = pick(SUIT); let top = pick(TOP), low = pick(LOW); if (o.beach) { top = fem ? suit : skin; low = suit; has |= HAS.bare; } else if (fem && act !== ACT.sit && act !== ACT.bike && R() < 0.4) has |= HAS.skirt; if (o.top) top = lin(o.top); if (o.low) low = lin(o.low); if (fem) has |= HAS.hair; if (!o.beach && R() < 0.12) has |= HAS.hat;
-  return { x, y, z, h, act, has, ph: R(), sp: o.sp ?? 1, k: o.k ?? (fem ? 0.93 : 0.99) * (0.95 + R() * 0.1), skin, top, low, hair: o.grey ? 0.9 : R(), fem: fem ? 1 : 0 };
+  return { x, y, z, h, act, has, day: o.day, ph: R(), sp: o.sp ?? 1, k: o.k ?? (fem ? 0.93 : 0.99) * (0.95 + R() * 0.1), skin, top, low, hair: o.grey ? 0.9 : R(), fem: fem ? 1 : 0 };
 }
 export class Crowd {
   constructor(max = DEV.phone ? [90, 200, 520] : [90, 520]) {

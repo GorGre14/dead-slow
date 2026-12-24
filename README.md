@@ -11,7 +11,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **Sea and sky**: waves that grow with wind, fetch and shelter, breaking crests, surf, rain, lightning and ten kinds of sky. `js/sea.js` holds the wave model that both the picture and the physics read.
 - **The real Port of Koper**: berths, gantry cranes, container stacks, car fields, ore heaps and the cruise quay where the harbour guide puts them, with big ships alongside and at anchor. They are solid.
 - **Traffic**: a trip boat, a fishing boat with its gulls, the Venice ferry, the pilot, a tug, a container ship and a pirate party ship. They sound the horn when you are in the way.
-- **Piran, Strunjan and Portorož**: Tartini Square, the salt pans and the lagoon of Stjuža, the sandy beach with its parasols and palms, and Alaya seen from the water by day.
+- **Piran, Strunjan and Portorož**: Tartini Square with its long white oval, the salt pans and the lagoon of Stjuža with small boats along the channels, the sandy beach and the pines along Obala, and Alaya seen from the water by day. Layout, hotel heights and colours are checked against satellite pictures and street photos.
 - **Life ashore**: people stroll, cycle, sunbathe, dance, fish, drink coffee and jump off the quay. Men mow the lawns with a beer and a cigarette, and the one at Izola lighthouse keeps ending up in the sea.
 - **Four boats**: Blue Balls, an Elan Express, a light sport boat of 7.8 m, and three larger yachts of 28, 38 and 46 feet.
 - **Boat handling**: wind and gusts, leeway, prop walk, mooring lines, fenders, sails, and damage with a repair bill.

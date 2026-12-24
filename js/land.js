@@ -2,6 +2,7 @@
 // Modelled once in world metres (see geo.js) and turned into the frame of the round with place().
 import * as THREE from 'three';
 import { nightGround } from './night/route.js'; // the road to Alaya and the club are kept clear
+import { keepClear, pines } from './beach.js';
 import { Builder, mats, std, patch, canvasTex, sheetGeo, AIR, AIR_GLSL, once, slim } from './kit.js';
 import { rng } from './env.js';
 import { S, lerp, hsh, vn, fbm, TEX, landMats } from './world.js';
@@ -130,7 +131,7 @@ export class Land {
 
   // a coarse map of what is already built on, so nothing grows through a roof
   occupied() { const w = this.ow = 3600, h = 2320, o = this.occ = new Uint8Array(w * h); for (const [x, z, a, b, t] of G.houses()) { const c = Math.cos(t), s = Math.sin(t); for (let u = -a / 2 - 2.5; u <= a / 2 + 2.5; u += 3) for (let v = -b / 2 - 2.5; v <= b / 2 + 2.5; v += 3) { const i = (x + u * c - v * s - OX) / 5 | 0, j = (z + u * s + v * c - OZ) / 5 | 0; if (i > 0 && j > 0 && i < w && j < h) o[j * w + i] = 1; } } }
-  free(x, z) { if (nightGround(x, z)) return false; const i = (x - OX) / 5 | 0, j = (z - OZ) / 5 | 0; return i < 0 || j < 0 || i >= this.ow || !this.occ[j * this.ow + i]; }
+  free(x, z) { if (nightGround(x, z) || keepClear(x, z)) return false; const i = (x - OX) / 5 | 0, j = (z - OZ) / 5 | 0; return i < 0 || j < 0 || i >= this.ow || !this.occ[j * this.ow + i]; }
 
   terrain() {
     const D = (x, z) => G.shore(x, z), T = this.tree = new Tree((x, z, s) => { const d = D(x, z); if (d < -s * 0.75) return -1; const e = Math.max(0, Math.abs(d) - s * 0.7), v = venue(x, z), k = v < 100 ? 1 : v < 1500 ? 2 : v < 4000 ? 2.6 : 4; return Math.max(10 * k, e < 40 ? 0 : e < 400 ? 22 * k : e < 1100 ? 44 * k : 170); });
@@ -216,7 +217,8 @@ export class Land {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('aUV', new THREE.Float32BufferAttribute(uv, 2)); return g; };
     const kinds = [spray(0, [[0.1, 5.9, 0, 2.1, 0.5], [1.9, 5.4, 0.7, 1.5, 0.45], [-1.7, 5.5, -0.6, 1.5, 0.45], [0.2, 5.4, 1.9, 1.4, 0.45], [0.4, 5.5, -1.9, 1.4, 0.45]], 74, 0.95, [[[0, -0.5, 0], [0.2, 4.4, 0.1], 0.21, 0.13], [[0.2, 4.2, 0.1], [1.4, 5.3, 0.6], 0.09, 0.04], [[0.2, 4.2, 0.1], [-1.3, 5.4, -0.5], 0.09, 0.04]]),
       spray(1, [[0, 5.2, 0, 2.3, 0.9], [1.3, 4.3, 0.6, 1.6, 0.8], [-1.3, 4.4, -0.4, 1.6, 0.8], [0.1, 6.6, 0.2, 1.5, 0.8], [0.2, 4.2, -1.4, 1.5, 0.8]], 84, 0.95, [[[0, -0.5, 0], [0, 4.4, 0], 0.22, 0.15]]), spray(2, [[0, 2, 0, 0.72, 1.7], [0, 4, 0, 0.7, 1.9], [0, 6, 0, 0.5, 2], [0, 7.4, 0, 0.26, 2]], 46, 0.55, [[[0, -0.5, 0], [0, 1.2, 0], 0.13, 0.11]])];
-    this.quayTrees = this.quayTrees.filter(p => !koperBare(p[0], p[1])).concat(KOPER_TREES.map(p => [...p])); const by = new Map(); this.quayTrees.forEach((p, i) => { let v = 0, m = 1e9; VENUES.forEach(([a, b, r], k) => { const d = Math.hypot(p[0] - a, p[1] - b) - r; if (d < m) { m = d; v = k; } }); p.v = v; const k = v * 3 + (p[2] ?? (hsh(i >> 2, 4) < 0.45 ? 0 : hsh(i, 8) < 0.75 ? 1 : 2)); (by.get(k) || by.set(k, []).get(k)).push(p); }); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new V3(0, 1, 0), O = new V3(), Z = new V3(), out = [], sets = new Map();
+    this.quayTrees = this.quayTrees.filter(p => !koperBare(p[0], p[1])).concat(KOPER_TREES.map(p => [...p]));
+    for (const p of pines()) if (this.free(...p)) this.quayTrees.push([p[0], p[1], 0]); const by = new Map(); this.quayTrees.forEach((p, i) => { let v = 0, m = 1e9; VENUES.forEach(([a, b, r], k) => { const d = Math.hypot(p[0] - a, p[1] - b) - r; if (d < m) { m = d; v = k; } }); p.v = v; const k = v * 3 + (p[2] ?? (hsh(i >> 2, 4) < 0.45 ? 0 : hsh(i, 8) < 0.75 ? 1 : 2)); (by.get(k) || by.set(k, []).get(k)).push(p); }); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new V3(0, 1, 0), O = new V3(), Z = new V3(), out = [], sets = new Map();
     for (const [k, A] of by) { const g = kinds[k % 3].clone(), m = new THREE.InstancedMesh(g, TREE.leafy, A.length), c = new Float32Array(A.length * 3); A.forEach(([x, z], i) => { const s = 0.8 + R() * 0.35, t = 0.95 + R() * 0.3; M.compose(O.set(x, G.ground(x, z), z), Q.setFromAxisAngle(Y, R() * 6.28), Z.set(s, s * (0.92 + R() * 0.2), s)); m.setMatrixAt(i, M); c.set([t * 1.05, t, t * 0.9], i * 3); }); g.setAttribute('iC', new THREE.InstancedBufferAttribute(c, 3)); m.customDepthMaterial = leafDepth(); m.computeBoundingSphere(); out.push(m); const q = sets.get(k / 3 | 0) || sets.set(k / 3 | 0, { near: [], list: [] }).get(k / 3 | 0); q.near.push(m); for (const [x, z] of A) q.list.push(x, G.ground(x, z) - 0.2, z, [TK.pine, TK.oak, TK.cypress][k % 3], k % 3 === 2 ? 8 : 6.6, k % 3 === 1 ? 7.6 : 7, R() < 0.5 ? 1 : 0, 1); }
     this.quayTreeSets = [...sets.values()].map(q => { const far = this.card(q.list), b = far.geometry.boundingSphere; far.visible = false; out.push(far); return { near: q.near, far, x: b.center.x, z: b.center.z, r: b.radius }; }); this.add(out); this.stat.quayTrees = this.quayTrees.length; this.stat.quayTreeCalls = out.length;
   }
