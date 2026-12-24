@@ -1,7 +1,7 @@
 // Koper old town: the cathedral, its bell tower, the Praetorian palace.
 // Positions, sizes and headings are from the map; heights are published ones where known, otherwise judged from the storeys.
 import { S } from './town-kit.js';
-import { Site, campanile, smallTower, W } from './site.js';
+import { Site, campanile, smallTower, W, salt } from './site.js';
 
 // houses on the map that are drawn here instead [x, z, r]
 export const SKIP = [[6262, -1474, 10], [6225, -1461.8, 4], [6262.5, -1498.9, 5], [6205, -1433, 7], [6430.5, -1417, 4], [6695, -1556, 3], [6690, -2888, 12], [6757, -2892, 12], [6821, -2894, 12], [6692, -2825, 12], [6757, -2828, 12], [6822, -2830, 12], [6505, -2437, 8], [6543, -2437, 8], [6494, -2407, 8], [6526, -2411, 8], [6560, -2411, 8]];
