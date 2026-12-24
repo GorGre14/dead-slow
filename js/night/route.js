@@ -17,3 +17,11 @@ export function route(way = WAY, step = 2) {
   for (let n = 0; n < 6; n++) { const y = P.map(p => p.y); P.forEach((p, i) => { p.y = Math.max(raw[i], (y[Math.max(0, i - 1)] + y[i] * 2 + y[Math.min(P.length - 1, i + 1)]) / 4); }); }
   return P;
 }
+
+// ---- the club, in world metres: middle of the deck and the height of its boards, and the ground the night needs clear of trees and cafe tables
+export const CLUB = { x: -4694, y: 2.72, z: 2388, w: [-30, 32], d: [-12, 12] };
+let line = null;
+export function nightGround(x, z) {
+  if (x < -4760 || x > -4040 || z < 2340 || z > 3370) return false; if (x > CLUB.x - 34 && x < CLUB.x + 66 && z > 2362 && z < 2404) return true;
+  line ||= route(WAY, 4); for (const p of line) if ((p.x - x) ** 2 + (p.z - z) ** 2 < 49) return true; return false;
+}

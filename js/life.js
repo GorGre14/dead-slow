@@ -1,6 +1,7 @@
 // Life along the shore, in world metres: strollers and cyclists, cafes, beaches, swimmers, anglers, boys jumping off the rocks, dancers on the
 // party ship, and the men who mow the lawn with a beer in one hand and a cigarette in the other. One of them never brakes in time.
 import * as THREE from 'three';
+import { nightGround } from './night/route.js'; // the road to Alaya and the club are kept clear
 import { Builder, mats, std } from './kit.js';
 import { rng } from './env.js';
 import { COASTS, LAWNS, coastRoad, ground, houses, mainland, onLawn, port, shore } from './geo.js';
@@ -21,7 +22,7 @@ export class Life {
     this.lanes(); this.cafes(); this.beaches(); this.bars(); this.lawns(); this.cars(); this.road(); this.puffs(); this.cam = [0, 0]; this.near = []; this.scan = 0; this.sx = this.sz = 1e9; this.stat.people = this.still.length + this.walkers.length + this.jumpers.length + this.mowers.length; this.stat.ms = Math.round(performance.now() - t0);
   }
   grid() { const m = new Map(); for (const [x, z, w, d] of houses()) { const r = Math.hypot(w, d) / 2 + 1, k = Math.floor(x / 40) * 9999 + Math.floor(z / 40); (m.get(k) || m.set(k, []).get(k)).push([x, z, r, 0.5 * Math.max(w, d) + 1]); } return m; }
-  free(x, z) { const i = Math.floor(x / 40), j = Math.floor(z / 40); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const h of this.hs.get((i + a) * 9999 + j + b) || []) if (Math.hypot(x - h[0], z - h[1]) < h[3]) return false; return true; }
+  free(x, z) { if (nightGround(x, z)) return false; const i = Math.floor(x / 40), j = Math.floor(z / 40); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const h of this.hs.get((i + a) * 9999 + j + b) || []) if (Math.hypot(x - h[0], z - h[1]) < h[3]) return false; return true; }
 
   // ---- promenades: a line a few metres behind the water's edge, wherever that is level and nothing is built on it
   lanes() {
