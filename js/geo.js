@@ -72,22 +72,37 @@ export const FRAMES = {
 
 // ---- the land surface (world metres, y up from the waterline). Terrain, houses, trees and roads all stand on this.
 const seg = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
-export const TOWNS = [[640, -330, 620], [120, 230, 460], [-6480, 780, 520], [6150, -1480, 720], [5450, -1050, 420], [-4700, 2350, 700]]; // [x, z, r]: quays instead of beaches
+export const TOWNS = [[640, -330, 620], [120, 230, 460], [-6480, 780, 520], [6150, -1480, 720], [5450, -1050, 420], [-4700, 2350, 700], [6880, -2500, 1180]]; // [x, z, r]: quays instead of beaches
 const inTown = (x, z) => { let k = 0; for (const [cx, cz, r] of TOWNS) { const d = Math.hypot(x - cx, z - cz); if (d < r) k = Math.max(k, 1 - S(r * 0.8, r, d)); } return k > 0 && x < -5800 ? k * (1 - PIRAN_N(x, z)) : k; };
+// The Port of Koper: a flat, paved, treeless plate 2.5 m above the water, from the cruise quay to the ore terminal. 0 outside, 1 inside.
+const PORT = [[6060, -1700], [6560, -1655], [6900, -1480], [7260, -1500], [7620, -1750], [8060, -2000], [8060, -3010], [7560, -3130], [7560, -3520], [6400, -3520], [6060, -2300]];
+export function port(x, z) {
+  if (x < 6060 || x > 8060 || z < -3520 || z > -1480) return 0; let e = 1e9, c = false;
+  for (let i = 0, j = PORT.length - 1; i < PORT.length; j = i++) { const [ax, az] = PORT[i], [bx, bz] = PORT[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; e = Math.min(e, seg(x, z, ax, az, bx, bz)); }
+  return c ? S(0, 40, e) : 0;
+}
+export const quayTop = (x, z) => 1.3 + 1.2 * port(x, z); // height of the masonry above the water
+// The old coast road from Koper to Izola, closed to cars: a level shelf between the water and the slope. 0..1 along it.
+export const coastRoad = (x, z) => z > -1200 && z < -250 ? S(1400, 1470, x) * S(5400, 5330, x) : 0;
 // The survey grid is too coarse for two things in Piran: the terrace of St George's church, and the cliff it stands on.
 const PIRAN_N = (x, z) => S(105, 60, seg(x, z, -6395, 545, -5860, 745)) * S(-6500, -6420, x);
 const terrace = (x, z) => x > -6620 && x < -6050 && z > 440 && z < 860 ? 23 * S(150, 38, seg(x, z, -6385, 596, -6250, 655)) : 0;
-const relief = (x, z) => { const h = dem(x, z), t = terrace(x, z); return t > h ? t : h; };
+// The same grid also rounds off the Strunjan cliffs, which stand up to 80 m out of the sea between Cape Ronek and Moon Bay.
+const strunjan = (x, z) => x < -3800 || x > -2250 || z > 340 ? 0 : S(-3800, -3560, x) * S(-2250, -2500, x) * S(340, 40, z);
+const relief = (x, z) => { const h = dem(x, z) * (1 + 0.7 * strunjan(x, z)), t = terrace(x, z); return t > h ? t : h; };
 // Paved squares: Tartini Square in Piran is low and flat, the survey smears the church hill across it. [x, z, flat radius, blend radius, height or null]
 export const SQUARES = [[-6366, 738, 34, 92, 2.4], [6226, -1448, 24, 40, null]];
 export const paved = (x, z, grow = 0) => SQUARES.some(q => Math.hypot(x - q[0], z - q[1]) < q[2] + grow);
 export function profile(x, z) { const p = shape(x, z); if (p.d > 0) for (const q of SQUARES) if (q[4] != null) { const k = S(q[3], q[2], Math.hypot(x - q[0], z - q[1])); if (k && p.h > q[4]) p.h += (q[4] - p.h) * k; } return p; }
 function shape(x, z) { // { d: distance inland, h: height, cliff: 0..1 how much this stretch of shore is a cliff, quay: 0..1 walled waterfront, w: how far inland the cliff face reaches }
-  const a = mainland.at(x, z), d = a.d, nx_ = a.nx, nz_ = a.nz; if (d < 40) { const di = isles.at(x, z).d; if (di > d) return { d: di, h: di > 0 ? 1.3 : 0, cliff: 0, quay: 1, w: 0 }; }
+  const a = mainland.at(x, z), d = a.d, nx_ = a.nx, nz_ = a.nz; if (d < 40) { const di = isles.at(x, z).d; if (di > d) return { d: di, h: di > 0 ? quayTop(x, z) : 0, cliff: 0, quay: 1, w: 0 }; }
   const quay = inTown(x, z); if (d <= 0) return { d, h: 0, cliff: 0, quay, w: 0 };
-  const here = relief(x, z), e = 70 - d, top = e > 0 ? relief(x + nx_ * e, z + nz_ * e) : here, cliff = S(13, 26, top) * (1 - quay), low = here * S(0, 60, d) + 1.3 * quay + (1 - quay) * 1.1 * S(0, 14, d);
+  const here = relief(x, z), e = 70 - d, top = e > 0 ? relief(x + nx_ * e, z + nz_ * e) : here, cliff = S(13, 26, top) * (1 - quay) * (1 - coastRoad(x, z)), pk = port(x, z), rd = d < 34 ? coastRoad(x, z) : 0; let low = here * S(0, 60, d) * (1 - pk) + quayTop(x, z) * quay + (1 - quay) * 1.1 * S(0, 14, d); if (rd) low += (1.9 * S(0, 5, d) - low) * rd * S(34, 15, d);
   if (!cliff) return { d, h: low, cliff, quay, w: 0 }; const W = Math.min(24, 5 + top * 0.34), wall = Math.max(here * S(4, W, d), top * 0.93 * S(3, W, d) + top * 0.07 * S(W, 75, d)); return { d, h: low + (wall - low) * cliff, cliff, quay, w: W * S(0, 0.4, cliff) };
 }
+// Lawns that somebody keeps short: [x, z, length, width, degrees, ride-on mower]
+export const LAWNS = [[492, -722, 46, 26, 22.5, 1], [-256, 152, 30, 18, 112.5, 0], [-5314, 1110, 34, 20, 157.5, 0], [-5848, 2180, 30, 18, 135, 0], [-4892, 2438, 34, 20, 0, 0], [-3802, 192, 40, 24, 112.5, 1], [5500, -896, 40, 22, 22.5, 1], [5832, -1606, 30, 18, 157.5, 0]];
+export const onLawn = (x, z, m = 0) => LAWNS.some(([a, b, w, d, r]) => { const e = r * Math.PI / 180, c = Math.cos(e), s = Math.sin(e), u = (x - a) * c + (z - b) * s, v = (z - b) * c - (x - a) * s; return Math.abs(u) < w / 2 + m && Math.abs(v) < d / 2 + m; });
 export const ground = (x, z) => profile(x, z).h;
 
 // ---- depth of the sea bed (negative), from the distance to the shore d < 0

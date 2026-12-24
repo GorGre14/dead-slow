@@ -11,6 +11,8 @@ import { Water } from './water.js';
 import { Post } from './post.js';
 import { Land } from './land.js';
 import { Town } from './town.js';
+import { Ships } from './ships.js';
+import { Life } from './life.js';
 import { Basin } from './world.js';
 import { PI702 } from './pi702.js';
 import { Yacht } from './yachts.js';
@@ -36,6 +38,7 @@ class Game {
     this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; /* done once a frame in tick */ this.sky = new Sky(r, this.scene); this.water = new Water(r, this.scene, {}); this.post = new Post(r); this.cams = new Cams(canvas); this.sound = new Sound();
     await step('Surveying the coast from Koper to Piran'); this.land = new Land(); this.scene.add(this.land.group);
     await step('Putting 9,560 roofs on'); this.town = new Town(); this.scene.add(this.town.group);
+    await step('Mooring the big ships'); this.ships = new Ships(); this.life = new Life(); this.life.crew(this.ships); this.scene.add(this.ships.group, this.life.group);
     await step('Waking the crew'); await Promise.race([people, new Promise(r => setTimeout(r, 12000))]); this.models = {}; this.input = new Input(canvas);
     const ui = this.ui = new UI({ scenarios: SCENARIOS, boats: BOATS, best: store.best, settings: store.settings, boat: store.boat });
     ui.on = { select: (id, o) => this.preview(id, o), start: o => this.start(o), restart: () => this.start(this.opts), menu: () => this.menu(), next: () => this.next(), pause: v => this.pause(v), camera: n => { n ? this.cams.set(n) : this.cams.next(); }, option: (k, v) => this.option(k, v), takeOver: () => this.takeOver() };
@@ -56,7 +59,7 @@ class Game {
     const sc = this.sc = SCENARIOS.find(s => s.id === id) || SCENARIOS[0]; boat = BOATS[boat] ? boat : 'pi702'; const w = wind && { from: wind.from, wind: wind.wind, gust: wind.gust, ...(wind.stream != null ? { stream: wind.stream } : {}) };
     for (const k of ['aids', 'company', 'basin']) { if (this[k]) { if (this[k].group) this.scene.remove(this[k].group); this[k].dispose?.(); this[k] = null; } } if (this.model) this.scene.remove(this.model.group);
     const R = this.round = new Round(sc, { boat, wind: w, from, t0: 20 + (wind ? 0 : 0) }), H = R.H, m = this.model = this.models[boat] || (this.models[boat] = this.fit(boat, R.b)); this.boat = boat; this.custom = !!wind || !!time;
-    this.sky.set(time || sc.time, H.frame.rot); this.land.place(H.frame); this.town.place(H.frame); this.land.fleet(H); this.land.time(this.sky); this.town.time(this.sky); m.lights.visible = !!this.sky.t.night; this.basin = new Basin(H); this.scene.add(this.basin.group, m.group);
+    this.sky.set(time || sc.time, H.frame.rot); this.land.place(H.frame); this.town.place(H.frame); this.land.fleet(H); this.land.time(this.sky); this.town.time(this.sky); for (const q of [this.ships, this.life]) { q.place(H.frame, H); q.time(this.sky); } this.ships.join(H); m.lights.visible = !!this.sky.t.night; this.basin = new Basin(H); this.scene.add(this.basin.group, m.group);
     const W = this.water; W.setSky(this.sky); W.setBoat(R.b); W.setFrame(); W.setWind(R.env); W.clear(); this.company = new Company(R, m); if (this.company.group && !this.company.group.parent) m.group.add(this.company.group); this.aids = new Aids(R, m); this.scene.add(this.aids.group); this.coach = new Coach(R);
     this.pilot = null; this.ghostT = 0; this.ghost = null; this.acc = 0; this.doneT = 0; this.ended = false; this.cams.begin(R); this.fresh = 3;
   }
@@ -86,8 +89,9 @@ class Game {
     m.group.position.set(s.x, W.h, s.z); m.group.rotation.set(0, -s.h, 0); m.body.rotation.set(W.pt, 0, -(s.roll + W.rl), 'YXZ'); if (wdt) { m.update(sim, dt, t); { const q = this.cams.pos, dn = Math.hypot(q.x - s.x, q.y - 1.5, q.z - s.z), lim = this.tier < 2 ? 19 : 12; this.nearCrew = dn < lim + (this.nearCrew ? 2 : 0); this.company.detail(this.nearCrew); } this.company.update(dt, t, ev); } for (const e of ev) { this.sound.event(e); if ((e.t || e.type) === 'hull') this.cams.bump(e.v || 0.2); }
     const C = this.cams, cam = C.cam, v = this.ui.viewport?.(); if (v) Object.assign(C.inset, v); C.frame(this.w, this.h, dt); C.update(dt, { model: m, sim, water: W, floor: (x, z) => this.under(x, z), menu: !play, reduced: calm.matches }); cam.updateMatrixWorld();
     if (run) this.judge(dt, ev); const set = store.settings; if (run && set.ghost && !this.pilot && !R.done && Math.abs(s.main + s.jib) < 0.3) { this.ghostT -= dt; if (this.ghostT <= 0) { this.ghostT = 0.2; this.ghost = sim.predict(9, 0.06, 0.75); } } else if (!set.ghost || R.done || this.pilot) this.ghost = null;
+    { const sea = (x, z) => W.height(x, z, t), me = play ? s : null; for (const o of this.ships.update(t, wdt, cam, me, sea)) this.sound.event({ t: 'horn', v: o.L, d: o.dist }); for (const e of this.life.update(t, wdt, cam, me, sea)) this.sound.event({ ...e, d: this.life.far(e) }); }
     this.land.update(t, wdt, R.env, cam); this.town.update(t, wdt, cam); this.basin.update(t, W, cam); this.aids.update(wdt, t, { vectors: set.vectors && play, ghost: play ? this.ghost : null, hands: id => this.company.hand?.(id), wind: s.aws || 0, far: !!this.sc.far, clean: !play || set.clean, cam });
-    this.sound.frame(dt, sim, { paused: this.paused || !play, helm: C.mode === 'helm', open: openness(s.x, s.z), sea: W.sea, night: !!this.sky.t.night });
+    this.sound.frame(dt, sim, { paused: this.paused || !play, helm: C.mode === 'helm', open: openness(s.x, s.z), sea: W.sea, mower: this.life.mower(), night: !!this.sky.t.night });
     if (play) this.ui.frame(dt, { round: R, input: this.input, cam: C.mode, heading: ((s.h * 57.29578 + R.H.frame.rot) % 360 + 360) % 360, project: (x, y, z) => this.project(x, y, z), ghost: this.ghost, pilot: this.pilot, fps: 1000 / this.ft });
     const r = this.r; r.info.reset(); this.sky.follow(s.x, s.z, C.mode === 'above' ? 60 : 45); if (wdt) W.step(sim, dt, R.env); W.frame(t, R.env); this.scene.updateMatrixWorld(); this.halve(cam); r.setRenderTarget(this.post.main); r.clear(); r.render(this.scene, cam); this.post.finish(this.sky.t.exp); this.cpu = performance.now() - now;
   }
