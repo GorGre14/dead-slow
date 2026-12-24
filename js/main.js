@@ -1,11 +1,11 @@
 // Dead Slow: joins physics, scenery, crew, sound and controls into one game.
 import * as THREE from 'three';
-import { initMats, AIR, canvasTex } from './kit.js';
+import { initMats, AIR, canvasTex, slim } from './kit.js';
 import { BOATS } from './boats.js';
 import { Round, DT } from './game.js';
 import { SCENARIOS } from './scenarios.js';
 import { Pilot } from './pilot.js';
-import { ground, openness } from './geo.js';
+import { ground, openness, mainland, isles } from './geo.js';
 import { Sky } from './sky.js';
 import { Water } from './water.js';
 import { Weather } from './weather.js';
@@ -47,7 +47,7 @@ class Game {
     this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; /* done once a frame in tick */ this.sky = new Sky(r, this.scene, { size: DEV.phone ? 512 : store.settings.quality === 'auto' ? Math.min(innerWidth, innerHeight) < 620 ? 512 : 1024 : store.settings.quality > 2 ? 512 : 1024 }); this.water = new Water(r, this.scene, {}); this.weather = new Weather(this.scene, { still: calm.matches }); this.post = new Post(r); this.cams = new Cams(canvas); this.sound = new Sound(); this.senses = new Senses(); this.stage = new Stage(this); this.tunes = new Tunes(this.sound);
     await step('Surveying the coast from Koper to Piran'); this.land = new Land(); this.scene.add(this.land.group);
     await step('Putting 9,560 roofs on'); this.town = new Town(); this.scene.add(this.town.group);
-    await step('Mooring the big ships'); this.ships = new Ships(); this.life = new Life(); this.life.crew(this.ships); this.scene.add(this.ships.group, this.life.group);
+    await step('Mooring the big ships'); this.ships = new Ships(); this.life = new Life(); this.life.crew(this.ships); this.scene.add(this.ships.group, this.life.group); slim(this.land.group); slim(this.town.group); mainland.trim(); isles.trim();
     await step('Waking the crew'); await Promise.race([people, new Promise(r => setTimeout(r, 12000))]); this.models = {}; this.input = new Input(canvas); this.pov = this.cams.pov = this.input.pov = new Pov(canvas, this.cams, $('app')); this.pov.listen('step', e => { const p = this.pov.me?.g.getWorldPosition(new THREE.Vector3()); if (p) this.sound.foot([p.x, this.pov.eye.y - 1.55, p.z], e); });
     const ui = this.ui = new UI({ scenarios: SCENARIOS, boats: BOATS, best: store.best, settings: store.settings, boat: store.boat, crew: store.crew });
     ui.on = { select: (id, o) => this.preview(id, o), start: o => this.start(o), restart: () => this.start(this.opts), menu: () => this.menu(), next: () => this.next(), pause: v => this.pause(v), camera: n => { n ? this.cams.set(n) : this.cams.next(); }, option: (k, v) => this.option(k, v), takeOver: () => this.takeOver(), crew: n => this.act(n) };

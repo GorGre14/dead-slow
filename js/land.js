@@ -1,7 +1,7 @@
 // The coast from Koper to Piran as you see it from a boat: hills, flysch cliffs, beaches, quays, breakwaters, piers, trees, the moored fleet and the far ranges.
 // Modelled once in world metres (see geo.js) and turned into the frame of the round with place().
 import * as THREE from 'three';
-import { Builder, mats, std, patch, canvasTex, sheetGeo, AIR } from './kit.js';
+import { Builder, mats, std, patch, canvasTex, sheetGeo, AIR, once, slim } from './kit.js';
 import { rng } from './env.js';
 import { S, lerp, hsh, vn, fbm, TEX, landMats } from './world.js';
 import * as G from './geo.js';
@@ -20,7 +20,7 @@ const L = { stone: 0, pave: 1, plank: 2, flysch: 3, ground: 4, plain: 5 };
 let MS = null, EARTH = null, TERRAIN = null, TREE = null, BOAT = null;
 function layers() {
   const N = 512, src = [TEX.stone, TEX.pave, TEX.plank, TEX.flysch, TEX.ground, TEX.plaster], d = new Uint8Array(N * N * 4 * src.length), c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true });
-  src.forEach((t, i) => { x.drawImage(t.image, 0, 0, N, N); d.set(x.getImageData(0, 0, N, N).data, i * N * N * 4); }); const t = new THREE.DataArrayTexture(d, N, N, src.length); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+  src.forEach((t, i) => { x.drawImage(t.image, 0, 0, N, N); d.set(x.getImageData(0, 0, N, N).data, i * N * N * 4); }); const t = new THREE.DataArrayTexture(d, N, N, src.length); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return once(t);
 }
 // Fields, tree crowns and noise for the hills, all in one tile. r: brightness of the parcel, g: crowns, b: soft noise, a: rows of vines
 function landTile() {
@@ -47,7 +47,7 @@ function treeAtlas() {
   crown(5, [[0.22, 0.3, 0.2, 0.24], [0.5, 0.36, 0.22, 0.28], [0.78, 0.28, 0.2, 0.22], [0.5, 0.12, 0.48, 0.12]], 1700, 5.6, 78, 27, 17, 42);
   crown(6, [[0.5, 0.5, 0.42, 0.4], [0.5, 0.5, 0.3, 0.3]], 420, 9.5, 94, 32, 15, 42); c.fillStyle = '#5a4c3e'; c.fillRect(3 * C, C, C, C); for (let i = 0; i < 260; i++) { c.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.2)' : 'rgba(255,240,220,.12)'; c.fillRect(3 * C + R() * C, C + R() * C, 2 + R() * 3, 14 + R() * 40); }
   const im = c.getImageData(0, 0, W, H).data, d = new Uint8Array(im.length); for (let i = 0; i < im.length; i += 4) { const a = im[i + 3]; if (a < 8) { d[i] = 46; d[i + 1] = 56; d[i + 2] = 30; d[i + 3] = 0; } else { d[i] = im[i]; d[i + 1] = im[i + 1]; d[i + 2] = im[i + 2]; d[i + 3] = a; } } // green under the transparent parts, so the edges do not go dark
-  const t = new THREE.DataTexture(d, W, H); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(d, W, H); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return once(t);
 }
 
 function materials() {
@@ -101,7 +101,7 @@ class Mesher {
     for (const s of [1, -1]) { const x = s > 0 ? bx : ax, z = s > 0 ? bz : az, P = [[x + px * s, y0, z + pz * s], [x - px * s, y0, z - pz * s], [x - px * s, y1, z - pz * s], [x + px * s, y1, z + pz * s]]; this.quad(...P, [ux * s, 0, uz * s], col, l, [[0, 0], [w * k, 0], [w * k, h * k], [0, h * k]]); } }
   build(mat, { receive = true } = {}) { const out = [], n = this.count, N = new Int8Array(n * 4), C8 = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const x = this.n[i * 3], y = this.n[i * 3 + 1], z = this.n[i * 3 + 2], l = 127 / (Math.hypot(x, y, z) || 1); N[i * 4] = x * l; N[i * 4 + 1] = y * l; N[i * 4 + 2] = z * l; for (let k = 0; k < 3; k++) C8[i * 4 + k] = Math.min(255, this.c[i * 3 + k] * 170); }
     const P = new THREE.Float32BufferAttribute(this.p, 3), NA = new THREE.BufferAttribute(N, 4, true), CA = new THREE.BufferAttribute(C8, 4, true), Q = new THREE.Float32BufferAttribute(this.q, 2), LA = new THREE.BufferAttribute(new Uint8Array(this.l), 1); this.tris = 0;
-    for (const I of this.parts.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', P); g.setAttribute('normal', NA); g.setAttribute('color', CA); g.setAttribute('aUV', Q); g.setAttribute('aL', LA); g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1)); bound(g, this.p, I); const m = new THREE.Mesh(g, mat); m.receiveShadow = receive; out.push(m); this.tris += I.length / 3; } return out; }
+    for (const I of this.parts.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', P); g.setAttribute('normal', NA); g.setAttribute('color', CA); g.setAttribute('aUV', Q); g.setAttribute('aL', LA); g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1)); bound(g, this.p, I); const m = new THREE.Mesh(g, mat); m.receiveShadow = receive; out.push(m); this.tris += I.length / 3; } this.p = this.n = this.c = this.q = this.l = null; return out; }
 }
 const bound = (g, p, I) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < I.length; i++) { const k = I[i] * 3; for (let q = 0; q < 3; q++) { const v = p[k + q]; if (v < lo[q]) lo[q] = v; if (v > hi[q]) hi[q] = v; } } g.boundingBox = new THREE.Box3(new V3(...lo), new V3(...hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); };
 
@@ -153,7 +153,7 @@ export class Land {
 
   // ---- everything along the waterline
   shore() {
-    const M = this.M = new Mesher(), col = c => hex(c), C = { weed: col('#2c3322'), damp: col('#6b6754'), wall: col('#cbc3b2'), cope: col('#e4decf'), pave: col('#d2cabb'), wet: col('#6d6654'), shingle: col('#b8ad94'), dry: col('#c9bfa6'), sand: col('#a99c79'), grass: col('#7c7f4a') };
+    const M = new Mesher(), col = c => hex(c), C = { weed: col('#2c3322'), damp: col('#6b6754'), wall: col('#cbc3b2'), cope: col('#e4decf'), pave: col('#d2cabb'), wet: col('#6d6654'), shingle: col('#b8ad94'), dry: col('#c9bfa6'), sand: col('#a99c79'), grass: col('#7c7f4a') };
     const walk = (pts, closed, kind) => { // even steps along a shore line, corners kept where there is masonry
       const out = [], n = pts.length, m = closed ? n : n - 1; for (let i = 0; i < m; i++) { const a = pts[i], b = pts[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, v = venue(mx, mz); if (l < 0.05) continue; const q = kind ? 1 : G.profile(mx + (b[1] - a[1]) / l, mz - (b[0] - a[0]) / l).quay, st = q > 0.5 ? (v < 200 ? 11 : 30) : v < 1600 ? 5 : v < 2600 ? 8 : 30, k = Math.max(1, Math.round(l / st)); for (let j = 0; j < k; j++) { const x = lerp(a[0], b[0], j / k), z = lerp(a[1], b[1], j / k), o = out[out.length - 1]; if (o && q < 0.5 && Math.hypot(o.x - x, o.z - z) < st * 0.45) continue; out.push({ x, z }); } } if (!closed) out.push({ x: pts[n - 1][0], z: pts[n - 1][1] });
       const N = out.length, at = i => closed ? out[(i + N) % N] : out[Math.min(N - 1, Math.max(0, i))]; let s = 0; out.forEach((o, i) => { const a = at(i - 1), b = at(i + 1), e = (p, q) => { const x = q.x - p.x, z = q.z - p.z, l = Math.hypot(x, z) || 1; return [z / l, -x / l]; }, n1 = a === o ? e(o, b) : e(a, o), n2 = b === o ? n1 : e(o, b); let nx = n1[0] + n2[0], nz = n1[1] + n2[1]; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; o.nx = nx; o.nz = nz; o.mi = Math.min(1.8, 1 / Math.max(0.4, nx * n1[0] + nz * n1[1])); if (i) s += Math.hypot(o.x - a.x, o.z - a.z); o.s = s; if (kind) { o.t = kind; return; } const p = G.profile(o.x + nx * 0.7, o.z + nz * 0.7); o.quay = p.quay; o.cliff = p.cliff; o.w = p.w; o.t = p.quay > 0.5 && MOLES.at(o.x + nx, o.z + nz).d > -2.5 && !(o.x < -5800) ? 'rock' : p.quay > 0.5 ? 'quay' : p.w > 6 && p.cliff > 0.04 ? 'cliff' : 'beach'; });
@@ -246,7 +246,7 @@ export class Land {
   // ---- the boats that lie here all year. One set of hulls in four levels of detail, sorted by distance as you move
   fleet(H) {
     if (this.pierMesh) for (const m of this.pierMesh) { this.group.remove(m); m.geometry.dispose(); } if (this.halo2) { this.group.remove(this.halo2); this.halo2.geometry.dispose(); }
-    const M = new Mesher(20000), lamps = []; for (const p of (H && H.piers) || G.PIERS.map(p => ({ ...p, w: WIDTH(p) }))) if (p.name !== 'Carinski pomol') this.pier(M, p.pts, p.w || 1.6, true, lamps); this.pierMesh = M.count ? this.add(M.build(EARTH)) : []; for (const m of this.pierMesh) m.castShadow = true; this.stat.pierTris = M.tris; this.halo2 = this.pts(lamps.length ? lamps : [[0, -50, 0]], 1.5); if (this.sk) this.time(this.sk);
+    const M = new Mesher(20000), lamps = []; for (const p of (H && H.piers) || G.PIERS.map(p => ({ ...p, w: WIDTH(p) }))) if (p.name !== 'Carinski pomol') this.pier(M, p.pts, p.w || 1.6, true, lamps); this.pierMesh = M.count ? this.add(M.build(EARTH)) : []; this.pierMesh.forEach(slim); for (const m of this.pierMesh) m.castShadow = true; this.stat.pierTris = M.tris; this.halo2 = this.pts(lamps.length ? lamps : [[0, -50, 0]], 1.5); if (this.sk) this.time(this.sk);
     { const mine = H && H.frame ? H.cleats.filter(c => c.kind === 'bollard').map(c => H.frame.world(c.x, c.z)) : []; this.small[2].list = this.bolts.filter(b => !mine.some(m => Math.abs(m[0] - b[0]) + Math.abs(m[1] - b[2]) < 12)); } // the round brings its own bollards where you moor
     for (const b of this.buoys) b.g.visible = !(H && H.marks.some(m => { const w = H.frame.world(m.x, m.z); return Math.abs(w[0] - b.x) + Math.abs(w[1] - b.z) < 6; })); // the round draws the buoys it knows about
     this.boats = (H && H.fleet) || allBoats(); if (!this.hulls) { this.hulls = []; for (const kind of ['sail', 'motor', 'fishing']) for (const lod of [0, 1, 2, 3]) { const g = boatGeo(kind, lod), max = [36, 120, 700, 1300][lod], m = new THREE.InstancedMesh(g, BOAT, max); g.setAttribute('iT', new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4)); g.setAttribute('iV', new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3)); m.frustumCulled = false; m.receiveShadow = lod < 2; m.castShadow = false; m.count = 0; this.group.add(m); this.hulls.push({ m, kind, lod, tris: g.attributes.position.count / 3 }); } }

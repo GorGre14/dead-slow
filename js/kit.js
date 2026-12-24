@@ -82,6 +82,10 @@ export function sheetGeo(rows, flip = false, uv = null) {
   for (let i = 0; i < n - 1; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, b = a + 1, c = a + m, d = c + 1; flip ? idx.push(a, b, c, b, d, c) : idx.push(a, c, b, b, c, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+// Scenery that never changes needs its numbers only until the graphics card has them. Whatever is read or rewritten later must not go through here.
+const gone = function () { this.array = null; };
+export const once = t => { t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; };
+export function slim(group) { group.traverse(o => { const g = o.isMesh && o.geometry; /* sprites all share one shape, which is thrown away and made again */ if (!g || g.userData.slim) return; if (!g.boundingSphere) g.computeBoundingSphere(); g.userData.slim = true; for (const a of [...Object.values(g.attributes), g.index]) if (a && a.isBufferAttribute && a.usage === THREE.StaticDrawUsage) a.onUpload(gone); }); return group; }
 export function canvasTex(w, h, draw, { srgb = true, repeat = false, aniso = 8 } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t;
