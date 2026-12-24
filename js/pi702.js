@@ -192,7 +192,7 @@ export class PI702 {
   }
 
   update(sim, dt, time) {
-    const s = sim.s, side = s.side; this.rudder.rotation.y = -s.rudder * -1; this.ob.rotation.y = (s.ob || 0); this.prop.rotation.z += s.gear * s.rpm / 60 / 2.08 * 6.28 * dt; const up = s.gear === 0 && !sim.engineOk || (s.main > 0.5 && s.gear === 0 && sim.sog > 1); this._t = (this._t || 0) + ((up ? 1 : 0) - (this._t || 0)) * Math.min(1, dt * 1.2); this.ob.rotation.x = -this._t * 1.05;
+    const s = sim.s, side = s.side; this.rudder.rotation.y = -s.rudder * -1; this.ob.rotation.y = (s.ob || 0); this.prop.rotation.z += s.gear * s.rpm / 60 / 2.08 * 6.28 * dt; const up = !this.low && (s.gear === 0 && !sim.engineOk || (s.main > 0.5 && s.gear === 0 && sim.sog > 1)); /* low: somebody has a hand on it */ this._t = (this._t || 0) + ((up ? 1 : 0) - (this._t || 0)) * Math.min(1, dt * 1.2); this.ob.rotation.x = -this._t * 1.05;
     this.vane.rotation.y = -s.awa; if (this.balls) for (const g of this.balls) { g.rotation.z = -this.body.rotation.z * 0.9; g.rotation.x = Math.max(-0.02, -this.body.rotation.x) + 0.02 * Math.sin(time * 1.3 + g.position.x); }
     const st = s.main < 0.03; this.boom.rotation.y = (st ? 0 : s.boom / 57.2958) * -1; this.flake.visible = s.main < 0.55; this.flake.scale.y = Math.max(0.2, 1 - s.main * 1.4); this.jibBag.visible = s.jib < 0.3;
     this.main.update(s.main, st ? 0 : s.boom, s.mainAoa || 0, side, s.aws || 0, time); this.jib.update(s.jib, s.clew, s.jibAoa || 0, side, s.aws || 0, time);
