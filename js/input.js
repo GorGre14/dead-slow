@@ -37,7 +37,7 @@ export class Input {
     if (e.ctrlKey || e.metaKey || !this.round || performance.now() - this.alive > 600) return; const el = document.activeElement, tag = el && el.tagName, k = e.code; if (tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'INPUT' && el.type !== 'range' && el.type !== 'checkbox') return;
     const own = tag === 'INPUT' && el.type === 'range' && k.startsWith('Arrow'), click = (tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'INPUT') && (k === 'Space' || k === 'Enter'); if (own || click) return;
     if (e.repeat) { if (this.keys.has(k)) e.preventDefault(); return; }
-    const meta = { Escape: 'pause', KeyC: 'camera', KeyV: 'vectors', KeyP: 'ghost', KeyR: 'restart' }[k]; if (meta) { e.preventDefault(); return this.act(meta); } if (k === 'KeyF') return this.fast(); if (!this.enabled) return;
+    const meta = { Escape: 'pause', KeyC: 'camera', KeyV: 'vectors', KeyP: 'ghost', KeyR: 'restart', KeyM: 'music', KeyK: 'jump', KeyB: 'aboard', KeyN: 'cheers' }[k]; if (meta) { e.preventDefault(); return this.act(meta); } if (k === 'KeyF') return this.fast(); if (!this.enabled) return;
     const d = /^(?:Digit|Numpad)([0-9])$/.exec(k); let hit = true;
     if (d) { const n = +d[1]; if (!n) this.letGo('*'); else { const id = this.lineId(n); if (id) { if (e.altKey) this.letGo(id); else this.lineDown(id, e.shiftKey ? 'ease' : 'haul'); } this.keys.set(k, id); return e.preventDefault(); } }
     else if (k === 'Space') this.neutral(); else if (k === 'KeyX') this.midships(); else if (k === 'KeyG') this.anchor(); else if (k === 'KeyH') this.hold('heave', true); else if (k === 'KeyU') this.sail('main'); else if (k === 'KeyJ') this.sail('jib'); else if (k === 'KeyT') this.trim();
@@ -58,7 +58,7 @@ export class Input {
   // Fast-forward is for open water. Called every frame, also while the demo skipper drives
   watch(dt) {
     this.alive = performance.now(); this.scan -= dt; if (this.scan > 0 || !this.round) return; this.scan = 0.4; const R = this.round, s = R.sim.s; let m = 1e9; for (const o of R.H.obstacles) { const d = Math.hypot(o.cx - s.x, o.cz - s.z) - o.R; if (d < m) m = d; } const t = R.goal.target; if (t && t.x != null && !R.done) { m = Math.min(m, t.kind === 'gate' ? Math.hypot((t.x + t.to[0]) / 2 - s.x, (t.z + t.to[1]) / 2 - s.z) - 25 : m); }
-    this.clear = m; this.state.canFast = m > 45 && !R.sim.lines.length && !R.done; if (this.state.fast > 1 && (m < 40 || R.sim.lines.length || R.done)) { this.state.fast = 1; this.tell('fast', 'slow'); } else if (this.state.fast === 10 && m < 90) this.state.fast = 4;
+    this.clear = m; this.state.canFast = m > 45 && !R.sim.lines.length && !R.swim && !R.done; if (this.state.fast > 1 && (m < 40 || R.swim || R.sim.lines.length || R.done)) { this.state.fast = 1; this.tell('fast', 'slow'); } else if (this.state.fast === 10 && m < 90) this.state.fast = 4;
   }
   gamepad(dt) {
     if (!this.pads || !navigator.getGamepads) return; const p = [...navigator.getGamepads()].find(Boolean); this.state.pad = !!p; if (!p) return; const dz = v => Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86, b = i => !!p.buttons[i]?.pressed, edge = i => b(i) && !this.was[i];

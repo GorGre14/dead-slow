@@ -1,5 +1,6 @@
 // What is said on board. Tony watches the real numbers and speaks up when something matters; when nothing does, there is time for the view and for each other.
 // Order: danger, then what to do next, then praise, then the sights, then the joke. One line at a time, with air between them, and never the same line twice in a visit.
+import { BANTER } from './banter.js';
 const T = 'Tony', KN = 1.94384;
 export const LINES = {
   intro: {
@@ -46,6 +47,7 @@ export const LINES = {
   ],
   relax: [[T, 'Look at that. Nobody is working. I must be a good captain.'], ['Vida', 'If anyone needs me, please do not.'], ['Bine', 'This is the part they never show in sailing school.'], ['Iris', 'Five more minutes. Then five more.']],
 };
+LINES.chat.push(...BANTER.chat); LINES.joke.push(...BANTER.joke);
 const said = new Set(), pick = L => { const f = L.filter(l => !said.has(typeof l === 'string' ? l : l[1])); return f.length ? f[Math.floor(Math.random() * f.length)] : null; };
 
 export class Coach {
@@ -56,11 +58,14 @@ export class Coach {
   say(k, L, o = {}) {
     if ((this.cool[k] || 0) > this.t) return null; let l = pick(L); if (!l && o.hot) l = L[Math.floor(Math.random() * L.length)]; if (!l) return null; const who = Array.isArray(l) ? l[0] : o.who || T, text = Array.isArray(l) ? l[1] : l; said.add(text); this.cool[k] = this.t + (o.cool ?? 25); this.wait = o.hot ? 4.5 : 6.5; this.quiet = 0; this.n++; return { who, text, tone: o.tone || 'calm' };
   }
+  // somebody else (party.js) has something to say: next, unless there is danger
+  cue(L) { if (this.cued && this.t - this.cueT < 2.5) return; const l = pick(L) || L[Math.floor(Math.random() * L.length)]; said.add(l[1]); this.cued = l; this.cueT = this.t; }
   talk(kind, L) { const f = L.filter(c => !said.has(c[0][1])); if (!f.length) return null; const c = f[Math.floor(Math.random() * f.length)]; for (const l of c) said.add(l[1]); this.queue = c.slice(1); this.wait = 3.4; this.quiet = 0; this.cool[kind] = this.t + (kind === 'joke' ? 95 : 55); this.kind = kind; return { who: c[0][0], text: c[0][1], tone: 'calm' }; }
 
   step(dt, ev = []) {
-    this.t += dt; this.wait -= dt; this.quiet += dt; for (const e of ev) this.ev.push(e); this.scan -= dt; if (this.scan > 0) return null; this.scan = 0.2; const q = this.look(); this.ev.length = 0; const hot = this.danger(q); if (hot) { this.queue = []; return hot; }
-    if (this.wait > 0) return null; if (this.queue.length) { if (q.busy) { this.queue = []; return null; } const l = this.queue.shift(); this.wait = this.queue.length ? 3.2 : 8; return { who: l[0], text: l[1], tone: 'calm' }; }
+    this.t += dt; this.wait -= dt; this.quiet += dt; for (const e of ev) this.ev.push(e); this.scan -= dt; if (this.scan > 0) return null; this.scan = 0.2; const q = this.look(); this.ev.length = 0; const hot = this.danger(q); if (hot) { this.queue = []; this.cued = null; return hot; }
+    if (this.cued) { const l = this.cued; this.cued = null; this.queue = []; this.wait = Math.max(this.wait, 3.4); this.quiet = 0; return { who: l[0], text: l[1], tone: 'calm' }; }
+    if (this.wait > 0) return null; if (this.queue.length) { if (q.busy) { this.queue = []; return null; } const l = this.queue.shift(); this.wait = this.queue.length ? 3.2 : 8; return { who: l[0], text: l[1], tone: 'calm', fun: !this.queue.length && (this.kind === 'joke' || this.kind === 'chat') }; }
     return this.help(q) || this.pastime(q);
   }
   // the state of things, in plain terms

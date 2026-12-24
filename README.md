@@ -13,6 +13,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **Boat handling**: wind and gusts, leeway, prop walk, mooring lines, fenders, sails, and damage with a repair bill.
 - **A boat that rides the waves**: she pitches, slams, planes, surfs and gets knocked flat, the crew hikes out to hold her up, and a careless gybe brings the boom over with a bang.
 - **Current, lee and sea bed**: water that sets along the coast, wind shadows under the cliffs, and an anchor that digs into mud and sand but drags through weed.
+- **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
 
 ![The start menu, a sea chart of the coast](docs/menu.jpg)
@@ -39,6 +40,8 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | 1 to 5 | throw a line or take it in, hold to haul (Shift eases, Alt lets go, 0 lets all go) |
 | U, J, comma, full stop, T | main, jib, ease, trim, let the crew trim |
 | G, H | anchor, heave in |
+| M, N | music and dancing, cheers |
+| K, B | somebody jumps in, everybody back aboard |
 | C, P, V | camera, predicted track, force arrows |
 | F | fast forward in open water |
 | R, Esc | start again, pause |
