@@ -5,28 +5,36 @@
 //   overboard(id, [vx, vz])                    somebody goes in against their will
 //   away(id)                                   true while a person is ours alone: jumping, swimming or climbing back
 //   mood                                       0 .. 1; at 1 the whole boat cheers
+//   blue                                       only dudes on board, and they mind. Lift the mood and they get over it
+//   guest                                      optional { id, before(dt, t), after(dt, t), cheers() }: somebody else poses that person's drinks and hands
+//   tune, tally                                'party' or 'blue';  what has been done so far, for the goal of the 'lads' exercise
+// people are keyed by the post they fill (company.js); who they are is in person.o.id, and drinks, dances and dives go by that
 import * as THREE from 'three';
 import { DANCES } from './moves.js';
-import { Puffs, Foam, held, speaker, wineBottle, ladder } from './party-fx.js';
+import { Puffs, Foam, held, speaker, crate, ladder } from './party-fx.js';
 import { BPM } from './tunes.js';
+import { BLUE } from './banter.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), S = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), X = V(1, 0, 0), Y = V(0, 1, 0);
 // who holds what, the preferred hand first
-const KIT = { tony: [['cig', 'L']], iris: [['wine', 'R']], vida: [['spritz', 'R']], fair: [['beer', 'R']], dark: [['beer', 'R'], ['cig', 'L']] };
+const KIT = { tony: [['cig', 'L']], iris: [['wine', 'R']], vida: [['spritz', 'R']], fair: [['vodka', 'R']], dark: [['bottle', 'R'], ['cig', 'L']], lana: [['bottle', 'R']], neza: [['vodka', 'R']], zala: [['wine', 'R'], ['vape', 'L']], rok: [['vodka', 'R']], miha: [['beer', 'R'], ['vape', 'L']] };
 // hands a pose can spare
-const SPARE = { stand: 'LR', hip: 'L', sit: 'LR', rail: 'LR', kneesUp: 'LR', drink: 'LR', danceStep: 'LR', danceUp: 'LR', danceTwist: 'R', danceFist: 'L', tillerL: 'R', tillerR: 'L', wheel: 'R', cheer: 'LR' };
-const TASTE = { iris: ['danceUp', 'danceStep', 'danceTwist'], vida: ['danceUp', 'danceStep', 'danceDisco'], fair: ['danceFist', 'danceGuitar', 'danceStep', 'danceTwist'], dark: ['danceSprinkler', 'danceDisco', 'danceStep', 'danceFist'] };
-const LEAPS = { iris: ['dive', 'star'], vida: ['bomb', 'front', 'dive'], fair: ['bomb', 'back', 'star'], dark: ['star', 'bomb', 'front'] };
-const CHIN = 0.56, SWIM = 1.25, STAND = new Set(['stand', 'hip', 'ready', 'mast', ...DANCES]);
+const SPARE = { stand: 'LR', hip: 'L', sit: 'LR', rail: 'LR', kneesUp: 'LR', drink: 'LR', danceStep: 'LR', danceUp: 'LR', danceTwist: 'R', danceFist: 'L', tillerL: 'R', tillerR: 'L', wheel: 'R', cheer: 'LR', mope: 'R', chin: 'R', railMope: 'LR', gloom: 'R' };
+const TASTE = { iris: ['danceUp', 'danceStep', 'danceTwist'], vida: ['danceUp', 'danceStep', 'danceDisco'], fair: ['danceFist', 'danceGuitar', 'danceStep', 'danceTwist'], dark: ['danceSprinkler', 'danceDisco', 'danceStep', 'danceFist'], lana: ['danceUp', 'danceTwist', 'danceStep'], neza: ['danceDisco', 'danceUp', 'danceFist'], zala: ['danceStep', 'danceUp', 'danceGuitar'], rok: ['danceFist', 'danceTwist', 'danceGuitar'], miha: ['danceSprinkler', 'danceStep', 'danceDisco'] };
+const LEAPS = { iris: ['dive', 'star'], vida: ['bomb', 'front', 'dive'], fair: ['bomb', 'back', 'star'], dark: ['star', 'bomb', 'front'], lana: ['bomb', 'star'], neza: ['dive', 'front'], zala: ['back', 'star', 'bomb'], rok: ['bomb', 'back'], miha: ['star', 'bomb'] };
+const STRONG = { vodka: 0.13, bottle: 0.08, beer: 0.05, wine: 0.05, spritz: 0.05 };
+const CHIN = 0.56, SWIM = 1.25;
 
 export class Party {
   constructor(company, round, model) {
-    this.C = company; this.R = round; this.m = model; this.on = false; this.asked = false; this.beat = 0; this.mood = 0.15; this.hell = 0; this.sfx = []; this.toast = 0; this.sw = {}; this.idle = 0; this.swimT = 25; this.bar = -1; this.lit = 1; this.coach = null; round.swim = 0;
+    this.C = company; this.R = round; this.m = model; this.on = false; this.asked = false; this.beat = 0; this.mood = 0.15; this.hell = 0; this.sfx = []; this.toast = 0; this.sw = {}; this.idle = 0; this.swimT = 25; this.bar = -1; this.lit = 1; this.coach = null; this.lads = company.cast === 'lads'; this.blue = this.lads; this.tune = this.lads ? 'blue' : 'party'; if (this.lads) this.mood = 0.1; this.tally = { jumps: 0 }; round.goal.party = this; round.swim = 0;
     const g = this.group = new THREE.Group(); g.name = 'party'; this.fx = new Puffs(g); this.foam = new Foam(g); this.kit = {}; this.dance = {}; this.wind = [0, 0]; this.flow = [0, 0];
-    for (const id in company.people) { this.kit[id] = (KIT[id] || []).map(([k, side]) => { const o = held(k); company.people[id].j['ha' + side].add(o); return { k, pref: side, side, o, w: 0, t: rnd(2, 9), g: 0, on: false, puff: 0 }; }); this.dance[id] = pick(TASTE[id] || DANCES); }
-    const D = company.D, x = D.r0 + 0.22, b = round.b; this.box = speaker(); this.box.position.set(-0.26, D.surf(x, 0.2), -x); this.box.visible = false; this.wine = wineBottle(); this.wine.position.set(0.0, D.surf(x + 0.1, 0), -(x + 0.1)); this.wine.visible = false;
-    this.step = model.q ? { y: b.beam * 0.2, low: D.dk(-D.H + 0.3) } : { y: 0.56, low: 0.53 }; this.lad = ladder(this.step.low); this.lad.position.set(this.step.y, 0, D.H); this.lad.visible = false; company.extra.add(this.box, this.wine, this.lad);
+    for (const id in company.people) { this.kit[id] = (KIT[company.people[id].o.id] || []).map(([k, side]) => { const o = held(k); company.people[id].j['ha' + side].add(o); return { k, pref: side, side, o, w: 0, t: rnd(2, 9), g: 0, on: false, puff: 0 }; }); this.dance[id] = this.taste(id); }
+    const D = company.D, x = D.r0 + 0.22, b = round.b, sx = Math.min(b.mastX + 0.62, D.r1 - 0.35); this.boxes = [-1, 1].map(e => { const o = speaker(), y = Math.max(0.24, Math.min(0.42, D.cw(sx) * 0.5)); o.position.set(e * y, D.top(sx - 0.15) - (model.q ? 0 : 0.05), -sx); o.rotation.y = e * 0.22; return o; }); this.wine = crate(); this.wine.position.set(-0.24, D.surf(x + 0.05, 0.2) + 0.005, -(x + 0.05)); this.wine.visible = false;
+    this.step = model.q ? { y: b.beam * 0.2, low: D.dk(-D.H + 0.3) } : { y: 0.56, low: 0.53 }; this.lad = ladder(this.step.low); this.lad.position.set(this.step.y, 0, D.H); this.lad.visible = false; company.extra.add(...this.boxes, this.wine, this.lad);
+    if (round.sc.social) this.toggle(true, true);
   }
+  taste(id) { return pick(TASTE[this.C.people[id].o.id] || DANCES); }
   get people() { return this.C.people; }
   get mates() { return Object.keys(this.people).filter(id => id !== 'tony'); }
   get swimmers() { return Object.keys(this.sw).filter(id => !['walk', 'wind'].includes(this.sw[id].ph)); }
@@ -35,12 +43,15 @@ export class Party {
   // idle enough to have a drink in the hand
   get mellow() { const C = this.C, s = this.R.sim.s; return this.on || C.relaxT > 0 || C.cruise > 9 || Math.max(s.main, s.jib) > 0.5 && s.gear === 0 && Math.abs(s.roll) < 0.2; }
   // room and peace enough to dance: nothing hard near unless she is tied up, nobody on a line
-  get dancing() { const { sim, crew } = this.R; return this.on && !crew.job && !sim.lines.some(l => l.haul) && (!sim.near.length || sim.s.gear === 0 && sim.sog < 0.3) && Math.abs(sim.s.roll) < 0.19 && !(this.C.shock > 0); }
+  get dancing() { return this.on && !this.blue && this.room; }
+  get moping() { return this.blue && this.room; }
+  get room() { const { sim, crew } = this.R; return !crew.job && !sim.lines.some(l => l.haul) && (!sim.near.length || sim.s.gear === 0 && sim.sog < 0.3) && Math.abs(sim.s.roll) < 0.19 && !(this.C.shock > 0); }
   say(L) { if (L?.length) this.coach?.cue(L); }
 
   // ---- what the player can ask for
-  toggle(v = !this.on, quiet = false) { if (v === this.on) return; this.on = v; if (!quiet) { this.asked = true; this.say(this.lines?.[v ? 'music' : 'musicOff']); } if (v) this.beat = Math.ceil(this.beat / 32) * 32; this.C.scan = 0; }
-  cheers() { if (this.toast > 0) return; this.toast = 2.6; this.clinked = false; this.say(this.lines?.cheers); for (const id in this.kit) for (const q of this.kit[id]) if (q.k !== 'cig') { q.g = 0; q.t = 1.7 + Math.random() * 0.2; } this.lift(0.09); }
+  toggle(v = !this.on, quiet = false) { if (this.on && !v && !quiet && this.tune === 'blue') { this.tune = 'party'; this.tally.tune = this.asked = true; this.lift(0.12); this.beat = Math.ceil(this.beat / 32) * 32; return this.say(BLUE.music); } // not off: something happier
+    if (v === this.on) return; this.on = v; if (v) this.tune = quiet && this.blue ? 'blue' : 'party'; if (!quiet) { this.asked = true; if (v && this.blue) { this.tally.tune = true; this.lift(0.1); this.say(BLUE.music); } else this.say(this.lines?.[v ? 'music' : 'musicOff']); } if (v) this.beat = Math.ceil(this.beat / 32) * 32; this.C.scan = 0; }
+  cheers() { if (this.toast > 0) return; this.toast = 2.6; this.clinked = false; this.tally.toast = true; this.guest?.cheers?.(); this.say(this.blue ? BLUE.cheers : this.lines?.cheers); for (const id in this.kit) for (const q of this.kit[id]) if (q.k !== 'cig' && q.k !== 'vape') { q.g = 0; q.t = 1.7 + Math.random() * 0.2; } this.lift(this.lads ? 0.06 : 0.09); }
   jump(id = null) {
     const { sim, crew } = this.R; if (sim.sog > 1.6) { this.say(this.lines?.fastJump); return 'fast'; } const free = this.aboard.filter(q => this.C.job !== q); id ||= free.sort((a, b) => (this.last?.[a] || 0) - (this.last?.[b] || 0))[0]; if (!id || this.sw[id]) { this.say(this.lines?.allIn); return 'all'; }
     const spot = this.edge(); if (!spot) { this.say(this.lines?.shallow); return 'shallow'; } (this.last ||= {})[id] = ++this.count || (this.count = 1); this.asked = true; const p = this.people[id]; this.sw[id] = { ph: 'walk', t: 0, side: spot.side, stay: rnd(45, 85) }; this.C.key[id] = 'jump'; p.gaze = null; p.pose = 'stand'; p.hurry = true; p.walk(this.C.D.route([p.pos.x, p.pos.y, p.pos.z], spot.sp), spot.sp); return id;
@@ -59,9 +70,9 @@ export class Party {
 
   // ---- where the idle ones are while the music plays. put() as in company.js
   places(put, wind) {
-    const C = this.C, D = C.D, s = this.R.sim.s, H = D.H, sails = Math.max(s.main, s.jib) > 0.1, key = sails ? 's' + wind : 'n', x1 = D.r1 + (H - D.r1) * 0.24, x2 = D.r1 + (H - D.r1) * 0.56, cx = D.r0 + (D.r1 - D.r0) * 0.27, cy = Math.max(0.44, D.cw(cx) * 0.6), top = (n, x, y, f) => C.spotFor('dn' + n + key, () => D.at(x, y, f, 'danceStep')), Q = [];
-    if (!sails) Q.push(['f1', top('f1', x1, -0.42, 2.6)], ['c1', top('c1', cx, cy, 0.5)], ['f2', top('f2', x2, -0.2, 3.5)], ['c2', top('c2', cx + 0.55, -cy, 0.2)]); else Q.push(['f1', top('f1', x1, wind * 0.4, 2.6)], ['f2', top('f2', x2, wind * 0.12, 3.6)], ['r1', C.spotFor('dr1' + key, () => C.rail(wind, 0.3, 'rail'))], ['b1', C.spotFor('db1' + key, () => C.bench(wind, 0.75, 'sit'))]);
-    const who = ['vida', 'iris', 'fair', 'dark', ...this.mates].filter((id, i, a) => a.indexOf(id) === i && !this.sw[id]); who.forEach((id, i) => { const q = Q[i]; if (!q) return; const sit = q[0][0] === 'r' || q[0][0] === 'b', o = this.people[who[(i ^ 1) % who.length]]; put(id, 'dance' + q[0] + key, q[1], { pose: this.hell > 0 && !sit ? 'cheer' : sit ? q[0] === 'b1' && this.bar % 4 < 2 ? 'sitClap' : q[1][4] : this.dance[id], gaze: Math.sin(this.beat * 0.2 + i * 2) > -0.2 && o ? [o.pos.x, o.pos.y + 1.45, o.pos.z] : null }); });
+    const C = this.C, D = C.D, s = this.R.sim.s, H = D.H, sails = Math.max(s.main, s.jib) > 0.1, key = sails ? 's' + wind : 'n', x1 = D.r1 + (H - D.r1) * 0.24, x2 = D.r1 + (H - D.r1) * 0.5, hs = -C.helmSide, cx = D.r0 + (D.r1 - D.r0) * 0.27, cy = Math.max(0.44, D.cw(cx) * 0.6), top = (n, x, y, f) => C.spotFor('dn' + n + key, () => D.at(x, y, f, 'danceStep')), Q = [];
+    if (!sails) Q.push(['f1', top('f1', x1, -0.42, 2.6)], ['c1', top('c1', cx, cy, 0.5)], ['f2', top('f2', x2, -0.36, 3.5)], ['c2', top('c2', cx + 0.45, -cy, 0.2)], ['f3', top('f3', D.r1 + (H - D.r1) * 0.8, 0, 3.0)], ['b1', C.spotFor('db1' + key + hs, () => C.bench(hs, 0.8, 'sit'))], ['b2', C.spotFor('db2' + key + hs, () => C.bench(hs, 0.25, 'sit'))]); else Q.push(['f1', top('f1', x1, wind * 0.4, 2.6)], ['f2', top('f2', x2, wind * 0.12, 3.6)], ['r1', C.spotFor('dr1' + key, () => C.rail(wind, 0.3, 'rail'))], ['b1', C.spotFor('db1' + key + hs, () => C.bench(hs, 0.8, 'sit'))], ['r2', C.spotFor('dr2' + key, () => C.rail(wind, 0.5, 'rail'))], ['r3', C.spotFor('dr3' + key, () => C.rail(wind, 0.66, 'rail'))], ['b2', C.spotFor('db2' + key + hs, () => C.bench(hs, 0.25, 'sit'))]);
+    const who = ['vida', 'iris', 'lana', 'fair', 'neza', 'dark', 'zala', ...this.mates].filter((id, i, a) => this.people[id] && a.indexOf(id) === i && !this.sw[id]); who.forEach((id, i) => { const q = Q[i]; if (!q) return; const sit = q[0][0] === 'r' || q[0][0] === 'b', o = this.people[who[(i ^ 1) % who.length]]; put(id, 'dance' + q[0] + key, q[1], { pose: this.hell > 0 && !sit ? 'cheer' : sit ? q[0] === 'b1' && this.bar % 4 < 2 ? 'sitClap' : q[1][4] : this.dance[id], gaze: Math.sin(this.beat * 0.2 + i * 2) > -0.2 && o ? [o.pos.x, o.pos.y + 1.45, o.pos.z] : null }); });
   }
   lift(v) { this.mood = clamp(this.mood + v, 0, 1); }
   events(ev) { // what the sea and the boat do to the mood
@@ -71,16 +82,31 @@ export class Party {
   shout(n) { for (const id of this.aboard) if (n-- > 0) { this.people[id].talk(0.8); this.sfx.push({ t: 'woo', fem: !!this.people[id].o.fem }); } }
   level(x, z) { return this.height ? this.height(x, z) : 0; }
 
+  // no girls came. Two on the rail together, one alone on the foredeck, one in the cockpit with his chin in his hand
+  moan(put, wind) {
+    const C = this.C, D = C.D, m = C.R.b.mastX, span = D.H * 0.62 - D.c1, k = Math.max(0.46, (m + 0.02 - D.c1 - 0.25) / span), key = 'mo' + wind + C.helmSide; const S = [['fair', 'a', () => C.rail(wind, k, 'railMope')], ['dark', 'b', () => C.rail(wind, k + 0.52 / span, 'railMope')], ['iris', 'c', () => D.at(D.r1 + (D.H - D.r1) * 0.4, -0.3, 0.15, 'mope')], ['vida', 'd', () => C.bench(-C.helmSide, 0.8, 'chin')]];
+    for (const [id, n, f] of S) { const sp = C.spotFor(key + n, f), far = Math.sin(this.t * 0.21 + n.charCodeAt(0)) > 0.1; put(id, key + n, sp, { gaze: far ? null : n === 'a' ? [sp[0], sp[1] + 0.7, sp[2] - 0.6] : n === 'b' ? [sp[0], sp[1] + 0.7, sp[2] + 0.6] : [sp[0] * 3, 0.3, sp[2] - 3] }); }
+  }
+  // a hand on a friend's shoulder. It happens to everyone
+  comfort(dt) {
+    const a = this.people.fair, b = this.people.dark; if (!a || !b) return; const ok = this.moping && a.pose === 'railMope' && b.pose === 'railMope' && !a.moving && !b.moving && a.via <= 0 && b.via <= 0 && a.pos.distanceTo(b.pos) < 0.75; const u = (this.t * 0.07) % 1; this.pat = clamp((this.pat || 0) + dt * (ok && u < 0.55 ? 1.1 : -1.6), 0, 1); if (this.pat <= 0) return;
+    const side = Math.cos(a.face) * (b.pos.x - a.pos.x) - Math.sin(a.face) * (b.pos.z - a.pos.z) > 0 ? 'R' : 'L', q = b.j['sh' + (side === 'R' ? 'R' : 'L')], w = S(0, 1, this.pat), p = a.g.parent.worldToLocal(q.getWorldPosition(V())); p.y += 0.055 + 0.03 * Math.max(0, Math.sin(this.t * 7)) * (u < 0.3 ? 1 : 0); if (this.busyHand !== side || w > 0) a.reach(side, p, w, [side === 'L' ? -0.6 : 0.6, -0.6, 0.3]); a.gripTo[side] = 0.15;
+  }
+
+  // the chin rests on the fist
+  brood(dt) { for (const id in this.people) { const p = this.people[id], on = p.pose === 'chin' && !p.moving && p.via <= 0 && !p.free; p.fist = clamp((p.fist || 0) + dt * (on ? 1.4 : -4), 0, 1); if (p.fist <= 0) continue; const d = p.dim, c = p.j.head.localToWorld(V(-0.012, d.eye[1] - d.head[1] - 0.128 * p.K, d.eye[2] - d.head[2] + 0.004)); p.reach('L', p.g.parent.worldToLocal(c), S(0, 1, p.fist), [-0.35, -1, -0.1]); p.gripTo.L = 0.9; } }
+
   // ---- before the people move
   before(dt, t) {
-    const R = this.R, s = R.sim.s, w = R.env.windAt(s.x, s.z, this._w ||= [0, 0]), f = R.env.streamAt(s.x, s.z); this.wind[0] = w[0]; this.wind[1] = w[1]; this.flow = [f[0], f[1]]; this.beat += dt * BPM / 60; this.t = t; const bar = Math.floor(this.beat / 8); if (bar !== this.bar) { this.bar = bar; for (const id of this.mates) { if (Math.random() < 0.55) this.dance[id] = pick(TASTE[id] || DANCES); else if (this.dancing && this.dance[id].startsWith('dance') && Math.random() < 0.6) this.people[id].twirl(); } }
-    const dance = this.dancing; for (const id in this.people) { const p = this.people[id]; p.beat = this.beat; p.nods = this.on; } this.toast = Math.max(0, this.toast - dt); if (this.toast > 0 && this.toast < 1.9 && !this.clinked) { this.clinked = true; this.sfx.push({ t: 'clink' }); }
+    const R = this.R, s = R.sim.s, w = R.env.windAt(s.x, s.z, this._w ||= [0, 0]), f = R.env.streamAt(s.x, s.z); this.wind[0] = w[0]; this.wind[1] = w[1]; this.flow = [f[0], f[1]]; this.beat += dt * BPM / 60; this.t = t; const bar = Math.floor(this.beat / 8); if (bar !== this.bar) { this.bar = bar; for (const id of this.mates) { if (Math.random() < 0.55) this.dance[id] = this.taste(id); else if (this.dancing && this.dance[id].startsWith('dance') && Math.random() < 0.6) this.people[id].twirl(); } }
+    const dance = this.dancing; for (const id in this.people) { const p = this.people[id]; p.beat = this.tune === 'blue' ? this.beat / 2 : this.beat; p.nods = this.on; p.blue = this.blue; p.tipsy = clamp((p.tipsy || 0) - dt * (this.sw[id] ? 0.02 : 0.0025), 0, 1); }
+    if (this.lads && this.blue !== this.mood < (this.blue ? 0.55 : 0.28)) { this.blue = !this.blue; this.C.scan = 0; this.say(this.blue ? BLUE.down : BLUE.up); if (!this.blue) { this.tune = 'party'; this.shout(2); } } this.toast = Math.max(0, this.toast - dt); if (this.toast > 0 && this.toast < 1.9 && !this.clinked) { this.clinked = true; this.sfx.push({ t: 'clink' }); }
     // the mood: slowly up with music, company and speed, slowly back down again
-    const fun = (dance ? 0.011 : 0) + this.swimmers.length * 0.004 + (s.gear === 0 && Math.max(s.main, s.jib) > 0.5 ? clamp(R.sim.sog - 2, 0, 3) * 0.004 : 0); this.lift((fun - 0.005 - (this.mood > 0.75 ? 0.002 : 0)) * dt); if (this.mood >= 1 && this.hell <= 0) { this.hell = 5; this.mood = 0.5; this.hot = true; this.shout(4); this.say(this.lines?.hell); } this.hell = Math.max(0, this.hell - dt);
+    const fun = (dance ? 0.011 : this.blue && this.on && this.tune === 'party' ? 0.006 : 0) + this.swimmers.length * 0.004 + (s.gear === 0 && Math.max(s.main, s.jib) > 0.5 ? clamp(R.sim.sog - 2, 0, 3) * 0.004 : 0); this.lift((fun - (this.blue && this.mood < 0.1 ? 0 : 0.005) - (this.mood > 0.75 ? 0.002 : 0)) * dt); if (this.mood >= 1 && this.hell <= 0) { this.hell = 5; this.mood = 0.5; this.hot = this.tally.hell = true; this.shout(4); this.say(this.lines?.hell); } this.hell = Math.max(0, this.hell - dt);
     // left alone at anchor, they put the music on and go in by themselves; what the player asked for is never overruled
-    const calm = this.C.relaxT > 0 && R.sim.sog < 0.7 && !this.menu; if (calm && !this.on && !this.asked && this.C.relaxT > 6 && !R.sim.near.length && !(Math.max(s.main, s.jib) > 0.5)) this.toggle(true, true); if (calm && !(Math.max(s.main, s.jib) > 0.5) && (this.swimT -= dt) < 0) { this.swimT = rnd(22, 48); if (Object.keys(this.sw).length < 3) { const a = this.asked; this.jump(); this.asked = a; } }
-    this.box.visible = this.on; this.wine.visible = this.mellow && !(Math.max(s.main, s.jib) > 0.1); if (this.on) { const k = Math.exp(-(this.beat % 1) * 7); for (const c of this.box.userData.cones) c.position.z = 0.078 + 0.006 * k; }
-    for (const id in this.sw) this.swim(id, this.sw[id], dt, t); const n = this.swimmers.length; R.swim = n; this.lad.visible = n > 0; if (n) this.guard(dt); if (R.sim.people !== undefined) { this.full ??= R.sim.people; R.sim.people = this.full - n; }
+    const calm = this.C.relaxT > 0 && R.sim.sog < 0.7 && !this.menu; if (calm && !this.on && !this.asked && this.C.relaxT > 6 && !R.sim.near.length && !(Math.max(s.main, s.jib) > 0.5)) this.toggle(true, true); if (calm && !this.blue && !(Math.max(s.main, s.jib) > 0.5) && (this.swimT -= dt) < 0) { this.swimT = rnd(22, 48); if (Object.keys(this.sw).length < 3) { const a = this.asked; this.jump(); this.asked = a; } }
+    this.wine.visible = this.mellow && !(Math.max(s.main, s.jib) > 0.1); { const k = this.on ? Math.exp(-(this.people.tony.beat % 1) * 6) : 0; for (const o of this.boxes) { for (const c of o.userData.cones) c.position.z = c.userData.z + 0.014 * k; o.userData.glow.color.setRGB(0.02 + 0.1 * k, 0.06 + 0.75 * k + (this.on ? 0.12 : 0), 0.12 + 1.9 * k + (this.on ? 0.3 : 0)); } }
+    for (const id in this.sw) this.swim(id, this.sw[id], dt, t); const n = this.swimmers.length; R.swim = n; this.lad.visible = n > 0; if (n) this.guard(dt); if (R.sim.people !== undefined) R.sim.people = Object.keys(this.people).length - n; this.guest?.before?.(dt, t);
   }
   guard(dt) { // the propeller, and those left behind
     const s = this.R.sim.s; this.warn = Math.max(0, (this.warn || 0) - dt); if (this.warn > 0) return; const far = this.swimmers.some(id => this.sw[id].far > 40); if (s.gear !== 0 && !far) { this.warn = 20; this.say(this.lines?.prop); } else if (far) { this.warn = 25; this.say(this.lines?.left); }
@@ -89,12 +115,12 @@ export class Party {
   // ---- in the air, in the water and back up the ladder
   launch(id, style, v = null) {
     const p = this.people[id], w = this.sw[id], R = this.R, s = R.sim.s, B = this.m.body, G = this.m.group; p.loose(true); G.updateWorldMatrix(true, true); const at = B.localToWorld(V(p.pos.x, p.pos.y, p.pos.z)); this.group.add(p.g); p.pos.copy(at); p.face = p.wantFace = wrap(p.face - s.h); p.lean = p.pitch = 0; const b = R.sim.toBody(at.x, at.z), u = R.sim.velAt(b[0], b[1]), dir = [-Math.sin(p.face), -Math.cos(p.face)], k = style === 'dive' ? 2.7 : 2.1;
-    w.v = [u[0] + (v ? v[0] : dir[0] * k), v ? 1.6 : style === 'dive' ? 2.7 : 3.4, u[1] + (v ? v[1] : dir[1] * k)]; w.style = style; w.ph = 'air'; w.t = 0; const drop = at.y - this.level(at.x, at.z); w.air = (w.v[1] + Math.sqrt(w.v[1] ** 2 + 19.62 * Math.max(0.2, drop))) / 9.81; p.pose = 'leap'; p.talk(1); this.sfx.push({ t: 'woo', fem: !!p.o.fem });
+    w.v = [u[0] + (v ? v[0] : dir[0] * k), v ? 1.6 : style === 'dive' ? 2.7 : 3.4, u[1] + (v ? v[1] : dir[1] * k)]; w.style = style; w.ph = 'air'; w.t = 0; this.tally.jumps++; const drop = at.y - this.level(at.x, at.z); w.air = (w.v[1] + Math.sqrt(w.v[1] ** 2 + 19.62 * Math.max(0.2, drop))) / 9.81; p.pose = 'leap'; p.talk(1); this.sfx.push({ t: 'woo', fem: !!p.o.fem });
   }
   swim(id, w, dt, t) {
     const p = this.people[id], sim = this.R.sim, s = sim.s, D = this.C.D, K = p.K; w.t += dt; p.hurry = w.ph === 'walk';
-    if (w.ph === 'walk') { if (!p.moving) { w.ph = 'wind'; w.t = 0; p.pose = 'crouch'; const L = this.lines?.jump[id]; if (L && Math.random() < 0.8) this.say([[p.o.name, pick(L)]]); } else if (w.t > 20) { delete this.sw[id]; this.C.key[id] = null; } return; }
-    if (w.ph === 'wind') { if (sim.sog > 2.2 || this.R.crew.job && this.C.who(this.R.crew.job.id) === id) { delete this.sw[id]; this.C.key[id] = null; return; } if (w.t > 0.42) this.launch(id, pick(LEAPS[id] || ['bomb'])); return; }
+    if (w.ph === 'walk') { if (!p.moving) { w.ph = 'wind'; w.t = 0; p.pose = 'crouch'; const L = this.lines?.jump[p.o.id]; if (L && Math.random() < 0.8) this.say([[p.o.name, pick(L)]]); } else if (w.t > 20) { delete this.sw[id]; this.C.key[id] = null; } return; }
+    if (w.ph === 'wind') { if (sim.sog > 2.2 || this.R.crew.job && this.C.who(this.R.crew.job.id) === id) { delete this.sw[id]; this.C.key[id] = null; return; } if (w.t > 0.42) this.launch(id, pick(LEAPS[p.o.id] || ['bomb'])); return; }
     const P = p.pos, lv = this.level(P.x, P.z), v = w.v;
     if (w.ph === 'air') {
       const u = w.t / w.air, flip = w.style === 'front' ? -1 : w.style === 'back' ? 1 : 0; if (w.style !== 'leap' && u > 0.12) p.pose = flip ? (u < 0.8 ? 'bomb' : 'star') : w.style; p.spin = flip ? flip * 2 * Math.PI * S(0.12, 0.88, u) : w.style === 'dive' ? -2.65 * S(0.1, 0.85, u) : w.style === 'star' ? 0.25 * u : 0;
@@ -104,7 +130,7 @@ export class Party {
     // afloat. The current carries everybody the same, so speeds are through the water
     const b = sim.toBody(P.x, P.z), far = w.far = Math.hypot(P.x - s.x, P.z - s.z); for (const o of this.swimmers) if (o !== id && this.sw[o].ph !== 'climb') { const q = this.people[o].pos, dx = P.x - q.x, dz = P.z - q.z, l = Math.hypot(dx, dz); if (l < 0.95) { const f = (0.95 - l) * dt * 1.6; P.x += (l > 0.01 ? dx / l : Math.sin(K * 99)) * f; P.z += (l > 0.01 ? dz / l : Math.cos(K * 99)) * f; } } // elbow room
     const swimTo = (x, z) => { w.to = [x, z]; w.act = 'go'; }; let pose = 'tread', lie = 0;
-    if (w.ph === 'under') { p.spin += (0 - p.spin) * Math.min(1, dt * (w.t < 0.35 ? 0.6 : 4)); v[0] *= Math.exp(-dt * 2.4); v[2] *= Math.exp(-dt * 2.4); v[1] += ((lv - CHIN * K - P.y) * 9 - v[1] * 3.4) * dt; P.y += v[1] * dt; pose = w.t < 0.4 ? p.pose : 'tread'; if (w.t > 1.5) { w.ph = 'in'; w.act = 'idle'; w.at = w.t + rnd(1, 2.5); w.sp = 0; v[0] = v[2] = 0; if (!w.home && Math.random() < 0.6) this.say(this.lines?.wet); p.talk(1.2); p.laugh = rnd(0, 1.5); } }
+    if (w.ph === 'under') { p.spin += (0 - p.spin) * Math.min(1, dt * (w.t < 0.35 ? 0.6 : 4)); v[0] *= Math.exp(-dt * 2.4); v[2] *= Math.exp(-dt * 2.4); v[1] += ((lv - CHIN * K - P.y) * 9 - v[1] * 3.4) * dt; P.y += v[1] * dt; pose = w.t < 0.4 ? p.pose : 'tread'; if (w.t > 1.5) { w.ph = 'in'; w.act = 'idle'; w.at = w.t + rnd(1, 2.5); w.sp = 0; v[0] = v[2] = 0; if (!w.home && Math.random() < 0.6) this.say(this.blue ? BLUE.wet : this.lines?.wet); p.talk(1.2); p.laugh = rnd(0, 1.5); } }
     else {
       w.stay -= dt; if (!this.menu && w.stay < 0 && !w.home && this.C.relaxT <= 0) w.home = w.stay < -20; else if (w.stay < 0) w.home = true; const side = Math.sign(b[1]) || 1, H = D.H;
       if (w.home) { // round the stern to the ladder, one at a time
@@ -126,33 +152,30 @@ export class Party {
   hit(x, z, k, v = [0, 0, 0]) { const y = this.level(x, z); this.fx.splash(x, y, z, k, v[0], v[2]); this.foam.add(x, z, 0.9 + k * 0.9, 1.05); this.water?.splash?.(x, z, 0.35 + 0.2 * k, k); this.sfx.push({ t: 'splash', k: Math.min(1.3, 0.4 + k * 0.6) }); }
   climb(id, w, dt) {
     const p = this.people[id], D = this.C.D, K = p.K, T = 2.7, u = w.t / T, top = this.step.low + 0.62 * K, sea = -this.m.group.position.y; p.wantFace = 0; const k = S(0, 0.85, u), x = w.from[0], z = -w.from[1]; p.pos.set(x + (this.step.y - x) * S(0, 0.15, u), sea - CHIN * K + (top + CHIN * K) * k, z + (D.H + 0.36 - z) * S(0, 0.15, u) - 0.62 * S(0.62, 1, u)); p.spin = 0; p.pose = 'climb'; p.gaze = null; if ((w.dr = (w.dr || 0) - dt) < 0) { w.dr = 0.05; this.drip(p); }
-    if (u >= 1) { p.pos.y = this.step.low + p.dim.hipY * 0.8; p.loose(false); p.place([this.step.y, this.step.low, D.H - 0.26, 0, 'stand', 0]); p.snap = false; p.was = 'crouch'; delete this.sw[id]; this.C.key[id] = null; this.C.scan = 0; p.wet = 9; if (Math.random() < 0.6) this.say(this.lines?.aboard); }
+    if (u >= 1) { p.pos.y = this.step.low + p.dim.hipY * 0.8; p.loose(false); p.place([this.step.y, this.step.low, D.H - 0.26, 0, 'stand', 0]); p.snap = false; p.was = 'crouch'; delete this.sw[id]; this.C.key[id] = null; this.C.scan = 0; p.wet = 9; if (Math.random() < 0.6) this.say(this.blue ? BLUE.aboard : this.lines?.aboard); }
   }
   drip(p) { const a = p.j[pick(['haL', 'haR', 'elL', 'elR', 'hips', 'knL', 'knR'])], q = a.getWorldPosition(V()); this.fx.add(q.x + rnd(-0.05, 0.05), q.y - 0.05, q.z + rnd(-0.05, 0.05), 0, -0.2, 0, { T: 0.7, r: 0.007, a: 0.8, wet: true }); }
 
   // ---- after the people have moved: hands to glasses, glasses to mouths, smoke to the wind
   after(dt, t) {
     const mellow = this.mellow, Q = new THREE.Quaternion(), H = new THREE.Quaternion(); for (const id in this.people) {
-      const p = this.people[id], off = !!this.sw[id], kit = this.kit[id]; if (p.wet > 0) { p.wet -= dt; if ((p.dr = (p.dr || 0) - dt) < 0) { p.dr = 0.06 + (9 - p.wet) * 0.03; this.drip(p); } }
+      const p = this.people[id], off = !!this.sw[id], kit = this.guest?.id === id ? [] : this.kit[id]; if (p.wet > 0) { p.wet -= dt; if ((p.dr = (p.dr || 0) - dt) < 0) { p.dr = 0.06 + (9 - p.wet) * 0.03; this.drip(p); } }
       const pose = p.pose, spare = off || p.moving || p.via > 0 || !mellow && !(this.toast > 0) || p.wet > 5 ? '' : pose === 'mast' ? (p.spot?.[0] > 0 ? 'R' : 'L') : SPARE[pose] || ''; let used = ''; p.gripTo.L = p.gripTo.R = null; p.still = false;
       const busy = kit.find(q => q.g > 0); for (const q of kit) {
         const side = spare.includes(q.pref) && !used.includes(q.pref) ? q.pref : [...spare].find(c => !used.includes(c)), on = !!side && (q.w > 0.05 && side !== q.side ? false : true); if (side && q.side !== side && q.w <= 0.05) { q.side = side; p.j['ha' + side].add(q.o); } if (on) used += side; q.w += ((on ? 1 : 0) - q.w) * Math.min(1, dt * (on ? 3.5 : 7)); if (!on && q.w < 0.02) q.w = 0; q.o.visible = q.w > 0.25; if (q.w <= 0) { q.g = 0; continue; }
-        const cig = q.k === 'cig', sd = q.side, e = sd === 'L' ? -1 : 1, K = p.K, T = cig ? 2.5 : 2.7, raise = !cig && this.toast > 0.4 ? S(2.6, 2.1, this.toast) * S(0.4, 0.75, this.toast) : 0; q.t -= dt; if (q.t <= 0 && q.g === 0 && (!busy || busy === q) && on && !raise && p.say <= 0 && p.laugh <= 0) { q.g = 1e-4; if (!cig) this.lift(0.012); }
-        if (q.g > 0) { q.g += dt / T; if (q.g >= 1) { q.g = 0; q.t = cig ? rnd(6, 14) : rnd(5, 15); if (cig) q.puff = 1.5; } } const m = q.g > 0 ? S(0, 0.28, q.g) * (1 - S(0.68, 1, q.g)) : 0, d = p.dim;
-        if (!cig) p.j.head.rotation.x += 0.2 * m; p.g.updateWorldMatrix(true, true); const ahead = o => { const f = V(0, 0, -1).transformDirection(o.matrixWorld); return Math.atan2(-f.x, -f.z); }, y0 = ahead(p.g), yaw = y0 + wrap(ahead(p.j.head) - y0) * m, up = pose === 'danceUp' || pose === 'cheer', lift = up ? [0.27, 0.5, -0.16] : pose === 'kneesUp' ? [0.25, 0.08, -0.36] : cig ? [0.27, -0.04, -0.24] : [0.17, -0.06, -0.31];
-        const hold = p.j.chest.localToWorld(V(e * lift[0] * K, lift[1] * K, lift[2] * K)), lips = p.j.head.localToWorld(V(e * (cig ? 0.012 : 0), d.eye[1] - d.head[1] - 0.064 * K, d.eye[2] - d.head[2] - 0.018)), out = V(0, 0, -1).applyAxisAngle(Y, yaw), P = V(), o = q.o.userData;
+        const cig = q.k === 'cig', puffs = cig || q.k === 'vape', sd = q.side, e = sd === 'L' ? -1 : 1, K = p.K, T = puffs ? 2.5 : 2.7, raise = !puffs && this.toast > 0.4 ? S(2.6, 2.1, this.toast) * S(0.4, 0.75, this.toast) : 0; q.t -= dt; if (q.t <= 0 && q.g === 0 && (!busy || busy === q) && on && !raise && p.say <= 0 && p.laugh <= 0) { q.g = 1e-4; if (!puffs) { this.lift(0.012); p.tipsy = Math.min(1, (p.tipsy || 0) + (STRONG[q.k] || 0)); if (p.tipsy > 0.6 && !this.lads && Math.random() < 0.15) this.say(this.lines?.tipsy); } }
+        if (q.g > 0) { q.g += dt / T; if (q.g >= 1) { q.g = 0; q.t = puffs ? rnd(6, 14) : rnd(5, 15); if (puffs) q.puff = 1.5; } } const m = q.g > 0 ? S(0, 0.28, q.g) * (1 - S(0.68, 1, q.g)) : 0, d = p.dim;
+        if (!puffs) p.j.head.rotation.x += 0.2 * m; p.g.updateWorldMatrix(true, true); const ahead = o => { const f = V(0, 0, -1).transformDirection(o.matrixWorld); return Math.atan2(-f.x, -f.z); }, y0 = ahead(p.g), yaw = y0 + wrap(ahead(p.j.head) - y0) * m, up = pose === 'danceUp' || pose === 'cheer', lift = up ? [0.27, 0.5, -0.16] : pose === 'kneesUp' ? [0.25, 0.08, -0.36] : puffs ? [0.27, -0.04, -0.24] : [0.17, -0.06, -0.31];
+        const hold = p.j.chest.localToWorld(V(e * lift[0] * K, lift[1] * K, lift[2] * K)), lips = p.j.head.localToWorld(V(e * (puffs ? 0.012 : 0), d.eye[1] - d.head[1] - 0.064 * K, d.eye[2] - d.head[2] - 0.018)), out = V(0, 0, -1).applyAxisAngle(Y, yaw), P = V(), o = q.o.userData;
         if (raise) { const c = V(); let n = 0; for (const k of this.aboard) { c.add(this.people[k].g.getWorldPosition(V())); n++; } c.divideScalar(n || 1); const s = p.j['sh' + sd].getWorldPosition(V()), a = c.sub(s).setY(0); a.normalize().multiplyScalar(0.3); hold.lerp(s.add(a).add(V(0, 0.46, 0)), raise); }
         if (cig) { const dir = V(e * 0.12, -0.12, 0).applyAxisAngle(Y, yaw).add(out).normalize(), rest = V(e * 0.35, 0.55, 0).applyAxisAngle(Y, yaw).addScaledVector(out, 0.7).normalize(); rest.lerp(dir, S(0.5, 1, m)).normalize(); Q.setFromUnitVectors(Y, rest); P.copy(hold).lerp(lips.clone().addScaledVector(dir, 0.03), m); }
-        else { const a = m * (q.k === 'beer' ? 1.75 : 1.15); Q.setFromAxisAngle(Y, yaw).multiply(H.setFromAxisAngle(X, a)); const rim = V(0, o.top, o.r).applyQuaternion(Q); P.copy(hold).lerp(lips.clone().sub(rim), m); }
-        // the palm beside the glass, or the fingertips at the cigarette
-        const T2 = P.clone(); if (cig) T2.addScaledVector(P.clone().sub(p.j['el' + sd].getWorldPosition(V())).normalize(), -0.05 * K).y += 0.012; else T2.add(V(e * (o.r > 0.02 ? 0.036 : 0.034), -0.005, 0.012).applyAxisAngle(Y, yaw));
-        p.reach(sd, p.g.parent.worldToLocal(T2), q.w, m > 0.1 ? [e * 0.8, -0.7, 0.1] : null); p.gripTo[sd] = cig ? 0.3 : q.k === 'beer' ? 0.6 : 0.52; p.still = kit.length > 1 || sd === 'R'; p.body.settle(0);
-        const h = p.j['ha' + sd]; h.updateWorldMatrix(true, false); q.o.position.copy(h.worldToLocal(P)); h.getWorldQuaternion(H).invert(); q.o.quaternion.copy(H).multiply(Q);
-        if (!cig || q.w < 0.8) continue; const tip = q.o.localToWorld(V(0, o.top, 0)), drag = S(0.75, 1, m); o.ember.material.color.setRGB(0.9 + 2.6 * drag, 0.22 + 0.5 * drag, 0.03); q.wisp = (q.wisp || 0) - dt; if (q.wisp < 0) { q.wisp = 0.09; this.fx.smoke(tip.x, tip.y, tip.z, 0, 0.16, 0, 0.12); }
-        if (q.puff > 0) { q.puff -= dt; q.ex = (q.ex || 0) - dt; if (q.ex < 0 && q.puff < 1.3) { q.ex = 0.035; const g = 1.1 * Math.min(1, q.puff + 0.2); this.fx.smoke(lips.x + out.x * 0.03, lips.y, lips.z + out.z * 0.03, out.x * g, 0.05, out.z * g, 1); } const fc = p.body.face; if (fc) fc.open = Math.max(fc.open, 0.35); }
+        else { const a = m * (puffs ? 0.85 : o.r < 0.02 ? 1.8 : 1.15); Q.setFromAxisAngle(Y, yaw).multiply(H.setFromAxisAngle(X, a)); const rim = V(0, o.top, o.r).applyQuaternion(Q); P.copy(hold).sub(V(0, o.grip.y, 0)).lerp(lips.clone().sub(rim), m); }
+        p.hold(sd, q.o, P, Q, q.w, dt, m > 0.1 ? [e * 0.8, -0.7, 0.1] : null); p.still = kit.length > 1 || sd === 'R';
+        if (!puffs || q.w < 0.8) continue; const tip = q.o.localToWorld(V(0, o.top, 0)), drag = S(0.75, 1, m); if (cig) o.ember.material.color.setRGB(0.9 + 2.6 * drag, 0.22 + 0.5 * drag, 0.03); else o.ember.material.color.setRGB(0.05 + 0.3 * drag, 0.1 + 1.6 * drag, 0.12 + 2.2 * drag); q.wisp = cig ? (q.wisp || 0) - dt : 1; if (q.wisp < 0) { q.wisp = 0.09; this.fx.smoke(tip.x, tip.y, tip.z, 0, 0.16, 0, 0.12); }
+        if (q.puff > 0) { q.puff -= dt; q.ex = (q.ex || 0) - dt; if (q.ex < 0 && q.puff < 1.3) { q.ex = 0.035; const g = 1.1 * Math.min(1, q.puff + 0.2); for (let i = cig ? 1 : 3; i > 0; i--) this.fx.smoke(lips.x + out.x * 0.03, lips.y, lips.z + out.z * 0.03, out.x * g * (cig ? 1 : rnd(0.7, 1.3)), 0.05, out.z * g * (cig ? 1 : rnd(0.7, 1.3)), cig ? 1 : 1.7); } const fc = p.body.face; if (fc) fc.open = Math.max(fc.open, 0.35); }
       }
     }
-    this.fx.update(dt, this.wind, this.lit); this.foam.update(dt, (x, z) => this.level(x, z), this.lit, this.flow);
+    this.comfort(dt); this.brood(dt); this.guest?.after?.(dt, t); this.fx.update(dt, this.wind, this.lit); this.foam.update(dt, (x, z) => this.level(x, z), this.lit, this.flow);
   }
   dispose() { for (const id in this.sw) this.people[id]?.g.removeFromParent(); this.sw = {}; this.fx.dispose(); this.foam.dispose(); this.group.removeFromParent(); this.R.swim = 0; }
 }
