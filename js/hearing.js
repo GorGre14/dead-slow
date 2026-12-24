@@ -10,7 +10,7 @@ import { Vector3 } from 'three';
 
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, P = new Vector3();
 // how far away each lasting sound is as loud as in the plain mix
-const REF = { hullP: 1.5, hullS: 1.5, wash: 2.2, engine: 2.4, rig: 5, main: 2.6, jib: 4, bow: 4, music: 2.4, surf: 30, mower: 40 };
+const REF = { hullP: 1.5, hullS: 1.5, wash: 2.2, engine: 2.4, rig: 5, main: 2.6, jib: 4, bow: 4, music: 3.8, surf: 30, mower: 40 };
 
 export class Hearing {
   constructor(c, out, noise) {
@@ -78,7 +78,7 @@ export class Stage {
     const g = this.g, H = g.sound.hear; if (!H) return; const cam = g.cams.cam; H.look(this.on, cam.matrixWorldInverse); if (!this.on) return; const S = g.round.sim, s = S.s, b = S.b, m = g.model, e = cam.position, put = (n, p) => H.place(n, p[0], p[1], p[2]), at = (n, x, y, h) => put(n, this.aboard(x, y, h));
     const q = m.body.worldToLocal(LEVEL.copy(e)), x = clamp(-q.z, -b.loa * 0.42, b.loa * 0.42), mx = b.mastX || 0, sail = (n, len, fx, a, h) => at(n, fx - Math.cos(a) * len, Math.sin(a) * len, h);
     at('hullP', x + 0.4, -b.beam * 0.46, 0); at('hullS', x + 0.4, b.beam * 0.46, 0); at('wash', -b.loa * 0.56, 0, 0); at('engine', -b.loa * (b.outboard ? 0.5 : 0.28), b.outboard ? 0.15 : 0, b.outboard ? 0.7 : 0.3); at('rig', mx, 0, 6 + b.loa * 0.2); at('bow', b.loa * 0.47, 0, b.freeBow);
-    const by = m.boomY || 2; sail('main', 2.2, mx, m.boom?.rotation.y || 0, by + 1.6); at('jib', b.loa * 0.3, Math.sin((s.clew || 0) / -57.3) * 1.4, by + 0.6); const box = g.party?.box; if (box) { box.getWorldPosition(LEVEL); H.place('music', LEVEL.x, LEVEL.y, LEVEL.z); }
+    const by = m.boomY || 2; sail('main', 2.2, mx, m.boom?.rotation.y || 0, by + 1.6); at('jib', b.loa * 0.3, Math.sin((s.clew || 0) / -57.3) * 1.4, by + 0.6); const B = g.party?.boxes; if (B) { const p = B[0].position, r = B[1].position; at('music', -(p.z + r.z) / 2, (p.x + r.x) / 2, (p.y + r.y) / 2 + 0.3); }
     if ((this.surfT -= dt) < 0) { this.surfT = 0.7; let n = 1e9; this.reef = null; for (const r of g.water.rocks || []) { const d = Math.hypot(r[0] - e.x, r[1] - e.z); if (d < n) { n = d; this.reef = r; } } this.near = n < 260 ? 1 : 0; } if (this.reef) H.place('surf', this.reef[0], 0.5, this.reef[1]);
     const mw = g.life?.nearest?.(); if (mw) { const p = this.world(mw[0], mw[1]); H.place('mower', p[0], p[1], p[2]); }
     const w = g.round.env.windAt(e.x, e.z, this._w ||= [0, 0]), vx = s.u * Math.sin(s.h), vz = -s.u * Math.cos(s.h); H.ears(dt, w[0] - vx, 0, w[1] - vz, Math.max(g.deep?.under > 0.5 ? 1 : 0, g.paused || g.mode !== 'play' ? 1.25 : 0));
