@@ -91,7 +91,7 @@ export class Crew {
       this.sim.events.push({ t: 'fast', id: j.id, name: j.name }); this.job = null;
     }
   }
-  setup(ids) { for (const id of ids) { const d = this.def(id), had = this.ashore; let c = this.find(d); if (!c && !had) { continue; } if (c) this.sim.addLine({ id, name: d.name, bp: c.bp, shore: [c.cleat.x, c.cleat.z], y: c.cleat.y }); } }
+  setup(ids) { for (const id of ids) { const d = this.def(id), had = this.ashore; let c = this.find(d); if (!c && !had) { continue; } if (c) this.sim.addLine({ id, name: d.name, bp: c.bp, shore: [c.cleat.x, c.cleat.z], y: c.cleat.y, ...(c.cleat.buoy && { rest: 4.2, EA: 26000, buoyRef: c.cleat.buoy }) }); if (c?.cleat.buoy) c.cleat.buoy.taken = true; } }
 }
 
 function seg(a, b, c, d) { const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], k = r[0] * s[1] - r[1] * s[0]; if (Math.abs(k) < 1e-12) return false; const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / k, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / k; return t >= 0 && t <= 1 && u >= 0 && u <= 1; }
@@ -130,6 +130,8 @@ export class Goal {
       }
       this.prev = p; g.steps.forEach((q2, i) => add(q2.label, i < this.i)); this.target = g.steps[this.i];
       if (g.sail && sim.s.gear !== 0) { this.motor = (this.motor || 0) + dt; }
+    } else if (g.type === 'cheer') { // a matter of morale; party.js keeps the score
+      const P = this.party, n = P?.tally || {}; add('Something happier on the speakers', n.tune); add('A toast', n.toast); add('Two of them in the water', n.jumps > 1); add(n.hell ? 'Hell yeah' : `Spirits at ${Math.round((P?.mood || 0) * 100)} percent`, n.hell);
     } else ok = false;
     this.items = it; this.held = ok ? this.held + dt : 0; return this.held > (g.hold ?? 2.5);
   }

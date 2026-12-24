@@ -7,7 +7,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 ## What is in it
 
 - **The coast from Koper to Piran**, built from open map data: harbours, piers, houses, cliffs, church towers, port cranes and moored boats.
-- **20 exercises**: Izola, Piran, Strunjan and Koper, a trip from Izola to Piran, free sailing along the whole coast, a summer storm off Piran, and a burja that arrives while you sail.
+- **21 exercises**: Izola, Piran, Strunjan and Koper, a trip from Izola to Piran, free sailing along the whole coast, a summer storm off Piran, and a burja that arrives while you sail.
 - **Sea and sky**: waves that grow with wind, fetch and shelter, breaking crests, surf, rain, lightning and nine kinds of sky. `js/sea.js` holds the wave model that both the picture and the physics read.
 - **The real Port of Koper**: berths, gantry cranes, container stacks, car fields, ore heaps and the cruise quay where the harbour guide puts them, with big ships alongside and at anchor. They are solid.
 - **Traffic**: a trip boat, a fishing boat with its gulls, the Venice ferry, the pilot, a tug, a container ship and a pirate party ship. They sound the horn when you are in the way.
@@ -16,7 +16,9 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **Boat handling**: wind and gusts, leeway, prop walk, mooring lines, fenders, sails, and damage with a repair bill.
 - **A boat that rides the waves**: she pitches, slams, planes, surfs and gets knocked flat, the crew hikes out to hold her up, and a careless gybe brings the boom over with a bang.
 - **Current, lee and sea bed**: water that sets along the coast, wind shadows under the cliffs, and an anchor that digs into mud and sand but drags through weed.
-- **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder.
+- **First person**: press `I` and you look through Captain Tony's eyes, with his body under you. Walk the deck, sit on the bench or with your feet over the side, hold on when she heels, and go over the wires if you do not. `js/pov.js` is the shared camera and body.
+- **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder. There are two loudspeakers far too big for the boat, and vodka and wine straight from the bottle. Hands close around whatever they hold: glass, bottle, cigarette or e-cigarette.
+- **Two crews**: the whole party of eight, or only dudes, who are sad because no girls came. In the exercise of that name you cheer them up.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
 
 ![The container quay and the cruise quay in Koper](docs/koper.jpg)
@@ -48,6 +50,7 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | M, N | music and dancing, cheers |
 | K, B | somebody jumps in, everybody back aboard |
 | C, P, V | camera, predicted track, force arrows |
+| I | through your own eyes, and back. Mouse looks (click first), W A S D walks once you leave the helm with Enter, E uses or sits, Space holds on, Shift runs, X crouches, arrows look, Tab shows the instruments |
 | F | fast forward in open water |
 | R, Esc | start again, pause |
 

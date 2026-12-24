@@ -24,7 +24,7 @@ import { refine } from './human.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = (dt, k) => 1 - Math.exp(-dt * k), sg = v => v < 0 ? -1 : 1;
 const HALF = Math.PI / 2, UP = V(0, 1, 0), G = 9.81;
-const WALK = 1.25, RUN = 2.2, LOW = 0.6, STEP_UP = 0.56, STEP_DOWN = 1.1, REACH = 0.78;
+const WALK = 1.25, RUN = 2.2, LOW = 0.6, STEP_UP = 0.56, STEP_DOWN = 1.1, REACH = 0.72;
 
 export class Pov {
   constructor(canvas, cams, root) {
@@ -50,14 +50,16 @@ export class Pov {
   exit() { if (this.cams.mode === 'eyes') this.cams.set('chase'); }
   // Cams.mode decides; called every frame
   sync(play) {
+    const done = !!this.R?.done; if (done && !this.done) this.unlock(); this.done = done; // the result has buttons
     const v = play && this.cams.mode === 'eyes' && !!this.C; if (v === this.on) return; if (!v) return this.leave();
     this.on = true; const id = this.id = this.C.people[this.want] ? this.want : 'tony', me = this.me = this.C.people[id]; this.place = me.free ? 'away' : this.C.helmsman === id ? 'helm' : 'stand'; this.world = me.free; this.C.player = { id, free: this.place !== 'helm', step: dt => this.step(dt) }; if (this.place === 'stand') this.up();
     this.yaw = this.place === 'helm' ? 0 : me.face; this.pitch = -0.08; this.cut = true; this.behead(me, true); this.ui.hidden = false; document.documentElement.classList.add('eyes'); this.emit('enter');
   }
   leave() {
     if (!this.on) return; this.emit('exit'); const me = this.me; this.on = false; this.behead(me, false); me.drive = null; if (this.C.player) { this.C.player = null; this.C.key[this.id] = null; this.C.scan = 0; } if (!me.path.length && !me.spot && !me.free) me.spot = [me.pos.x, me.pos.y, me.pos.z, -me.face, 'stand', 0];
-    this.claims = []; this.ui.hidden = true; document.documentElement.classList.remove('eyes', 'glance'); if (document.pointerLockElement === this.canvas) document.exitPointerLock(); this.keys.clear();
+    this.claims = []; this.ui.hidden = true; document.documentElement.classList.remove('eyes', 'glance'); this.unlock(); this.keys.clear();
   }
+  unlock() { if (document.pointerLockElement === this.canvas) { this.freed = true; document.exitPointerLock(); } }
   // Your own head must not be in the way, but it still casts a shadow and shows in the water: only the picture for your eyes leaves it out
   behead(p, v) {
     const b = p.body; if (!b.near) return; const hide = [...b.near.children.filter(o => o !== b.body), ...p.j.head.children.filter(o => o.isObject3D && !p.j[o.name])]; const keep = b.near.children[1]; // the swimwear stays
@@ -87,6 +89,8 @@ export class Pov {
     const el = this.canvas, locked = () => document.pointerLockElement === el; let tap = null;
     document.addEventListener('mousemove', e => { if (this.on && locked() && !this.game.paused) this.look(e.movementX, e.movementY); });
     el.addEventListener('pointerdown', e => { if (!this.on || this.game.paused) return; if (e.pointerType === 'mouse') { if (e.button) return; if (locked()) this.use(); else try { el.requestPointerLock()?.catch?.(() => {}); } catch { /* then by dragging */ } } else tap = [e.clientX, e.clientY, performance.now()]; });
+    // Escape frees the mouse before the page hears of it, so take that as the wish to pause
+    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = locked(); if (was && !this.locked && !this.freed && this.on && !this.game.paused) this.game.pause(true); this.freed = false; });
     el.addEventListener('pointerup', e => { if (tap && this.on && performance.now() - tap[2] < 260 && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 12) this.use(); tap = null; });
   }
 
@@ -101,7 +105,8 @@ export class Pov {
   // something to hold on to: guard wires, shrouds, mast, boom, the edge of the cabin
   hold(p) {
     const D = this.D, m = this.model, x = -p.z, s = sg(p.x), sh = V(p.x, p.y + 1.35 * this.me.K * (this.low > 0.5 ? 0.6 : 1), p.z), out = [], add = (a, b, c, k = 0) => { const q = V(a, b, c), d = q.distanceTo(sh); if (d < REACH) out.push([d + k, q]); };
-    const cx = clamp(x, -D.H * 0.82, D.H * 0.68); for (const t of [s, -s]) add(t * D.edge(cx), D.dk(cx) + 0.55, -cx, 0.05); const mx = this.R.b.mastX; add(0, sh.y, -mx, -0.1); const b = this.boom(), u = clamp((p.x - b.x) * b.dx + (p.z - b.z) * b.dz, 0.2, b.L - 0.1); add(b.x + b.dx * u, b.y, b.z + b.dz * u, 0.25);
+    const ahead = 0.3 * Math.cos(this.yaw), cx = clamp(x + ahead, -D.H * 0.82, D.H * 0.68); for (const t of [s, -s]) add(t * D.edge(cx), D.dk(cx) + 0.55, -cx, 0.05); const mx = this.R.b.mastX; add(0, sh.y, -mx, -0.1); const b = this.boom(), u = clamp((p.x - b.x) * b.dx + (p.z - b.z) * b.dz, 0.2, b.L - 0.1); add(b.x + b.dx * u, b.y, b.z + b.dz * u, 0.25);
+    if (x > D.c0 && x < D.c1) for (const t of [s, -s]) add(t * (D.CW + 0.03), D.dk(x) + 0.02, p.z - ahead, 0.1);
     if (!m.q) for (const t of [s, -s]) { const y0 = D.dk(-0.45), k = clamp((sh.y - y0) / 4.7, 0, 1), e = D.edge(-0.45); add(t * (e + (0.72 - e) * k), sh.y, 0.45 + (-0.08 - 0.45) * k, -0.1); } if (x < D.r0 + 0.1 && x > D.r0 - 0.9) add(clamp(p.x, -0.6, 0.6), D.top(D.r0 + 0.15), -D.r0 - 0.12, 0.1);
     out.sort((a, c) => a[0] - c[0]); return out[0]?.[1] || null;
   }
@@ -111,10 +116,11 @@ export class Pov {
   takeHelm() { if (this.place === 'helm') return; const me = this.me; me.drive = null; this.place = 'helm'; this.C.player.free = false; this.C.key[this.id] = null; this.C.scan = 0; this.turnTo = 0; this.vel.set(0, 0, 0); this.keys.clear(); this.emit('sit', { helm: true }); }
   // the seat you are looking at, or nothing
   seat() {
-    if (this.pitch > -0.3 || this.place === 'away') return null; const D = this.D, B = this.model.body, a = B.worldToLocal(this.eye.clone()), d = this.dir.clone().applyQuaternion(this._bq.copy(this.q).invert()), p = V(); let hit = false; for (let t = 0.3; t < 2.3 && !hit; t += 0.04) { p.copy(a).addScaledVector(d, t); hit = p.y <= this.ground(-p.z, p.x); } if (!hit) return null;
+    if (this.pitch > -0.3 || this.place === 'away') return null; const D = this.D, B = this.model.body, own = this.me.pos, rail = X => { const mx = this.R.b.mastX, k = Math.abs(X - (mx - 1.15)) < 0.22 || Math.abs(X - (mx - 0.35)) < 0.25 ? X + 0.35 : X, s = sg(own.x); return [s * (D.edge(k) - 0.13), D.dk(k), -k, s * HALF, 'rail', null]; }, a = B.worldToLocal(this.eye.clone()), d = this.dir.clone().applyQuaternion(this._bq.copy(this.q).invert()), p = V(); let hit = false; for (let t = 0.3; t < 2.3 && !hit; t += 0.04) { p.copy(a).addScaledVector(d, t); hit = p.y <= this.ground(-p.z, p.x); }
+    if (d.x * sg(own.x) > 0.3 && -own.z > D.c1 + 0.25 && -own.z < D.H * 0.6 && D.edge(-own.z) - Math.abs(own.x) < 0.6 && (!hit || Math.abs(p.x) > D.edge(clamp(-p.z, -D.H, D.H - 0.05)) - 0.3)) return rail(-own.z); if (!hit) return null; // looking over the side
     const x = -p.z, y = p.x, s = sg(y), e = D.edge(clamp(x, -D.H + 0.05, D.H - 0.05)); if (Math.abs(y) > e + 0.05 || x > D.H * 0.78) return null;
     if (x > D.c0 + 0.2 && x < D.c1 - 0.1) { if (Math.abs(y) < D.benchIn) return null; const q = this.model.spot.sideS; return [s * Math.abs(q[0]), q[1], -clamp(x, D.c0 + 0.55, D.c1 - 0.4), -s * (HALF - 0.15), 'sit', q[1] - D.bench]; }
-    if (x < D.c1) return null; if (e - Math.abs(y) < 0.34 && x < D.H * 0.62) { const mx = this.R.b.mastX, X = Math.max(x, D.c1 + 0.25), k = Math.abs(X - (mx - 1.15)) < 0.22 || Math.abs(X - (mx - 0.35)) < 0.25 ? X + 0.35 : X; return [s * (D.edge(k) - 0.13), D.dk(k), -k, s * HALF, 'rail', null]; }
+    if (x < D.c1) return null; if (e - Math.abs(y) < 0.34 && x < D.H * 0.62) return rail(Math.max(x, D.c1 + 0.25));
     if (Math.hypot(x - this.R.b.mastX, y) < 0.35) return null; const Y = clamp(y, -e + 0.3, e - 0.3); return [Y, this.ground(x, Y), -x, -this.me.face, 'kneesUp', 0];
   }
   sit(sp) { const me = this.me; me.drive = null; me.hurry = false; me.walk([], sp); me.pose = sp[4]; this.place = 'sit'; this.settling = true; this.vel.set(0, 0, 0); this.turnTo = -sp[3]; this.emit('sit', { spot: sp }); }
@@ -133,7 +139,7 @@ export class Pov {
     const f = V(0, -G, 0).sub(l.a).applyQuaternion(this._bq.copy(this.q).invert()), y = Math.max(4, -f.y); return V(f.x / y, 0, f.z / y);
   }
   _bq = new THREE.Quaternion();
-  trip(x, z, v) { const l = Math.hypot(x, z) || 1; this.slip = { x: x / l * v, z: z / l * v, t: 0.45 }; this.off.multiplyScalar(0.3); this.offV.multiplyScalar(0.3); this.tripT = 0.8; this.emit('stumble', { v }); }
+  trip(x, z, v) { const l = Math.hypot(x, z) || 1; this.slip = { x: x / l * v, z: z / l * v, v, t: 0.45 }; this.off.multiplyScalar(0.3); this.offV.multiplyScalar(0.3); this.tripT = 0.8; this.emit('stumble', { v }); }
 
   // Called by company.update after it has decided what the others do and before anybody moves
   step(dt) {
@@ -153,8 +159,9 @@ export class Pov {
   walk(dt, pull) {
     const me = this.me, p = me.pos, m = this.move, D = this.D, asked = this.keys.has('Space'); this.tripT = Math.max(0, (this.tripT || 0) - dt); this.autoT = Math.max(0, (this.autoT || 0) - dt);
     // hold on: when asked, or by reflex when you are about to go
-    const steep = Math.hypot(pull.x, pull.z); if (!asked && (this.balance < 0.5 || steep > 0.4 || this.shock > 0.45)) this.autoT = 0.9; const grip = asked || this.autoT > 0 ? this.hold(p) : null; if (grip && !this.held) this.emit('grab', { at: grip }); this.held = grip;
-    const crouch = this.keys.has('KeyX') || asked && !grip, ub = this.underBoom(p), duck = ub.d < (this.ducked ? 0.27 : 0.21) && p.y + 1.72 * me.K > ub.y - 0.06 && p.y < ub.y - 0.85; this.ducked = duck; this.low = crouch ? 1 : 0; const o = this.steady(dt, pull, grip ? 95 : crouch ? 60 : 24);
+    const steep = Math.hypot(pull.x, pull.z); if (!asked && (this.balance < 0.5 || steep > 0.4 || this.shock > 0.45)) this.autoT = 0.9; const grip = (asked || this.autoT > 0) && !(this.slip?.v > 2 && !asked) ? this.hold(p) : null; if (grip && !this.held) this.emit('grab', { at: grip }); this.held = grip;
+    const crouch = this.keys.has('KeyX') || asked && (!grip || this.low > 0.5 && grip.y < p.y + 0.95), ub = this.underBoom(p), duck = ub.d < (this.ducked ? 0.27 : 0.21) && p.y + 1.72 * me.K > ub.y - 0.06 && p.y < ub.y - 0.85; this.ducked = duck; const bent = crouch || steep > (this.bent ? 0.4 : 0.5); this.bent = bent; this.low = bent ? 1 : 0; // on a wall of a deck nobody stands tall
+    const o = this.steady(dt, pull, grip ? 95 : crouch ? 60 : 24);
     if (o > 0.15 && !this.tripT) this.trip(this.off.x, this.off.z, 0.8 + 2.2 * Math.min(0.4, o)); if (this.slip && (this.slip.t -= dt) < 0) this.slip = null;
     // what you want, along the view, and what the deck makes of it
     const top = (crouch ? LOW : m.run && !grip ? RUN : WALK) * (grip ? 0.55 : 1) * (duck ? 0.7 : 1) * (1 - 0.25 * this.drunk), s = Math.sin(this.yaw), c = Math.cos(this.yaw), f = m.f * top * (m.f < 0 ? 0.7 : 1), r = m.s * top * 0.85, sx = this.stagger.x, sy = this.stagger.y; this.vel.x += (r * c - f * s - this.vel.x) * ease(dt, 9); this.vel.z += (-r * s - f * c - this.vel.z) * ease(dt, 9);
@@ -162,11 +169,11 @@ export class Pov {
     for (const id in this.C.people) { const q = this.C.people[id]; if (q === me || q.free) continue; const dx = p.x - q.pos.x, dz = p.z - q.pos.z, d = Math.hypot(dx, dz); if (d < 0.38 && Math.abs(p.y - q.pos.y) < 0.8) { vx += dx / (d || 1) * (0.38 - d) * 5; vz += dz / (d || 1) * (0.38 - d) * 5; } } if (p.y >= ub.y - 0.85 && ub.d < 0.32 && ub.d > 1e-3) { vx += ub.nx / ub.d * (0.32 - ub.d) * 9; vz += ub.nz / ub.d * (0.32 - ub.d) * 9; }
     const y0 = this.ground(-p.z, p.x), high = Math.abs(y0 - p.y), slow = high > 0.1 ? 0.4 : 1, dx = vx * dt * slow, dz = vz * dt * slow, ok = (x, z) => { if (this.solid(-z, x)) return false; const h = this.ground(-z, x) - y0; return h < STEP_UP && h > -STEP_DOWN; }; let mx = 0, mz = 0; if (ok(p.x + dx, p.z + dz)) { mx = dx; mz = dz; } else if (ok(p.x + dx, p.z)) mx = dx; else if (ok(p.x, p.z + dz)) mz = dz;
     // knocked against the wires hard enough: over you go
-    const side = sg(p.x), out = vx * side; if (this.solid(-p.z, p.x + side * 0.05) && Math.abs(p.x) > D.edge(-p.z) - 0.3 && !grip && !crouch && (this.slip || this.slide > 0.8) && out > 1.15) { const w = V(side * out * 1.1, 0, vz).applyQuaternion(this.q), v = [w.x, w.z]; this.slip = null; this.slide = 0; if (!this.emit('overboard', { v })) this.game.party.overboard(this.id, v); return; }
+    const side = sg(p.x), out = vx * side; if (this.solid(-p.z, p.x + side * Math.max(0.05, Math.abs(dx))) && Math.abs(p.x) > D.edge(-p.z) - 0.36 && !grip && !crouch && (this.slip || this.slide > 0.8) && out > 1.15) { const w = V(side * out * 1.1, 0, vz).applyQuaternion(this.q), v = [w.x, w.z]; this.slip = null; this.slide = 0; if (!this.emit('overboard', { v })) this.game.party.overboard(this.id, v); return; }
     p.x += mx; p.z += mz; p.y += (this.ground(-p.z, p.x) - p.y) * ease(dt, 8); const gone = Math.hypot(mx, mz), v = this.speed = gone / dt, going = v > 0.12; this.place = going ? 'walk' : 'stand';
     // the feet: along the way you go, never more than a half turn from where you look
     const back = m.f < -0.1; let face = me.face; if (going) { const a = Math.atan2(-mx, -mz) + (back ? Math.PI : 0); face = this.yaw + clamp(wrap(a - this.yaw), -0.8, 0.8); this.turning = false; } else { const d = wrap(this.yaw - me.face); if (Math.abs(d) > 0.85) this.turning = true; if (Math.abs(d) < 0.12) this.turning = false; if (this.turning) face = this.yaw; }
-    me.pose = duck && !crouch ? 'stoop' : crouch ? 'crouch' : grip && steep > 0.25 ? 'brace' : 'stand'; me.drive = { step: gone * (back ? -1 : 1), v, face, duck: crouch ? 1 : duck ? 0.6 : 0 };
+    me.pose = duck && !crouch ? 'stoop' : bent ? 'crouch' : grip && steep > 0.25 ? 'brace' : 'stand'; me.drive = { step: gone * (back ? -1 : 1), v, face, duck: bent ? 1 : duck ? 0.6 : 0 };
     const half = Math.floor(me.cyc * 2); if (going && half !== this.half) this.emit('step', { foot: half ? 'R' : 'L', v, surface: p.y > D.dk(-p.z) + 0.12 ? 'roof' : -p.z > D.c0 && -p.z < D.c1 && Math.abs(p.x) < D.CW ? 'cockpit' : 'deck' }); this.half = half;
     if (grip) { const s2 = (grip.x - p.x) * c - (grip.z - p.z) * s; this.gripSide = s2 > 0.08 ? 'R' : s2 < -0.08 ? 'L' : this.gripSide || 'R'; this.hand(this.gripSide, { at: grip, grip: 0.9, pri: 0 }); }
   }
