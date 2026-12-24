@@ -101,6 +101,8 @@ export class Sos {
     const to = this.m.body.localToWorld(V(...w.to)), k = S(0, 0.9, w.t); p.pos.lerpVectors(w.from, to, k); p.pos.y += 0.7 * Math.sin(Math.PI * k); p.pose = 'leap'; if (k >= 1) { this.m.body.add(p.g); p.loose(false); p.place([w.to[0], w.to[1], w.to[2], 0, 'crouch', 0]); p.snap = false; delete P.sw[id]; this.C.key[id] = null; this.C.scan = 0; this.once('back', 15); } return true;
   }
   hop(id) { const P = this.P, p = P.people[id], w = P.sw[id], b = this.boat, D = this.C.D; if (!w) return; delete b.seats[id]; const q = p.g.getWorldPosition(V()); p.j.chest.getObjectByName('foil')?.removeFromParent(); p.off_ = false; p.loose(true); P.group.add(p.g); p.pos.copy(q); w.ph = 'hop'; w.t = 0; w.from = q.clone(); const x = D.r0 + 0.1, y = -(b.sd || 1) * -0.55; w.to = [y, D.dk(x), -x + 0.3]; }
+  // out of the sea and onto the deck without the way between (free mode)
+  aboard(id) { const P = this.P, p = P.people[id], D = this.C.D, x = D.r0 + 0.1; if (!P.sw[id] || !p) return; if (this.r?.id === id) { this.r = null; this.buoy.visible = this.cord.visible = false; } this.m.body.add(p.g); p.loose(false); p.place([0.55, D.dk(x), -x + 0.3, 0, 'crouch', 0]); p.snap = false; p.spin = 0; delete P.sw[id]; this.C.key[id] = null; this.C.scan = 0; }
 
   // the life ring, for whoever went in without meaning to
   throwRing(dt) {

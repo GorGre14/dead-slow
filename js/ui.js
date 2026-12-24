@@ -74,7 +74,7 @@ export class UI {
 
   // ---- title
   page_home() { return `<h1 id="title">Blue Balls</h1><p class="sub">Hell yeah simulator</p><nav aria-label="Main menu"><button id="m-free" class="go" data-first type="button">Just sail</button><button data-go="trips" type="button">Adventures<small>${this.count()}</small></button><button data-go="garage" type="button">Boat and crew</button>${this.on.showcase ? '<button id="m-show" type="button">Showcase</button>' : ''}<button data-go="settings" type="button">Settings</button></nav>`; }
-  on_home() { $('m-free').onclick = () => this.on.free ? this.on.free() : this.on.start?.({ id: 'open', boat: this.boat, crew: this.crew, kit: this.kit, wind: null, time: null, from: 'bay', demo: false }); if ($('m-show')) $('m-show').onclick = () => this.on.showcase(); }
+  on_home() { $('m-free').onclick = () => this.on.free?.(); if ($('m-show')) $('m-show').onclick = () => this.on.showcase(); }
   count() { const L = this.items.filter(q => !q.s.free); return `${L.reduce((a, q) => a + (this.best[q.id]?.stars || 0), 0)}<i>${STAR(true)}</i>of ${L.length * 3}`; }
 
   // ---- adventures
@@ -128,7 +128,7 @@ ${s.how?.length ? `<details><summary>How to pull it off</summary><ol>${s.how.map
   }
 
   // ---- settings, from the title and from the pause
-  page_settings() { return this.head('Settings') + this.tabs(Object.fromEntries(TABS.map(t => [t, t])), this.tab, 'Settings') + `<div class="body">${this.tab === 'Picture' && document.fullscreenEnabled && !DEV.phone ? `<div class="opt"><span>Full screen</span><button id="o-full" type="button">${document.fullscreenElement ? 'Leave' : 'Fill the screen'}</button></div>` : ''}${settingsHtml(this.tab)}</div>`; }
+  page_settings() { return this.head('Settings') + this.tabs(Object.fromEntries(TABS.map(t => [t, t])), this.tab, 'Settings') + `<div class="body">${this.tab === 'Picture' && document.fullscreenEnabled && !DEV.phone ? `<div class="opt"><span>Full screen</span><button id="o-full" type="button">${document.fullscreenElement ? 'Leave' : 'Fill the screen'}</button></div>` : ''}${settingsHtml(this.tab, this.trail.includes('pause') && this.play.R.sc.easy)}</div>`; }
   on_settings(P) {
     P.querySelectorAll('[data-tab]').forEach(e => { e.onclick = () => { this.tab = e.dataset.tab; this.open('settings'); P.querySelector(`[data-tab="${this.tab}"]`).focus(); }; }); wire(P, this.tab, this.set, (k, v) => this.option(k, v)); const f = $('o-forget'), u = $('o-full');
     if (u) u.onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).then(() => put(u, document.fullscreenElement ? 'Leave' : 'Fill the screen'), () => {}); };

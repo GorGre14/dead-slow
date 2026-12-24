@@ -27,9 +27,11 @@ const KEYS = {
   Party: [['M', 'Music and dancing'], ['N', 'Cheers'], ['K', 'Somebody jumps in'], ['B', 'Everybody back aboard'], ['Z', 'Drink'], ['Y', 'Another drink'], ['L', 'Smoke'], ['O', 'Dance'], ['Shift + O', 'Sunglasses on or off']],
   Everything: [['I', 'First person and back'], ['C', 'Next camera'], ['Tab', 'Instruments in first person'], ['F', 'Fast forward in open water'], ['Shift + H', 'Call for help'], ['P V', 'Drift outlines, force arrows'], ['R', 'Start again'], ['Esc', 'Pause']],
 };
+// free mode needs only these
+const EASY = { 'Just sail': [['W S', 'Motor'], ['A D', 'Steer'], ['G', 'Stop, or go on'], ['U', 'Sails up and down'], ['T', 'Go somewhere else'], ['K', 'Jump in'], ['M', 'Music'], ['C', 'Next camera'], ['I', 'First person and back'], ['Esc', 'Pause']] };
 const TOUCH = { 'With your thumbs': [['Helm and lever', 'Drag them. The helm stays where you leave it'], ['Left stick', 'Walk or swim. Push past the rim to run'], ['Drag the picture', 'Look around. Two fingers zoom from outside'], ['Big button', 'Do what it says: sit, talk, take the rope you look at'], ['With a rope in hand', 'Drag down to pull, arm over arm'], ['Eye', 'First person and back'], ['Gauge', 'Instruments, sails, lines and anchor in first person'], ['More', 'Drinks, smokes, dancing and music']] };
 const kbd = s => s.split(' ').map(k => k === 'to' || k === '+' ? k : `<kbd>${esc(k)}</kbd>`).join(' ');
-const keys = () => Object.entries(DEV.phone ? TOUCH : KEYS).map(([h, L]) => `<h3>${h}</h3><dl class="keys">${L.map(([k, t]) => `<div><dt>${DEV.phone ? esc(k) : kbd(k)}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>`).join('');
+const keys = easy => Object.entries(DEV.phone ? TOUCH : easy ? EASY : KEYS).map(([h, L]) => `<h3>${h}</h3><dl class="keys">${L.map(([k, t]) => `<div><dt>${DEV.phone ? esc(k) : kbd(k)}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>`).join('');
 
 const row = q => {
   const id = 'o-' + q.k, note = q.note ? `<small>${esc(q.note)}</small>` : '';
@@ -37,9 +39,9 @@ const row = q => {
   if (q.dial) return `<div class="opt"><label for="${id}">${esc(q.t)}${note}</label><span class="dial"><input type="range" id="${id}" min="${q.k === 'look' ? 1 : 0}" max="10" step="1"><output id="${id}-v" for="${id}"></output></span></div>`;
   return `<fieldset class="opt pk"><legend>${esc(q.t)}${note}</legend><div class="chips">${q.o.map(([v, t]) => `<label><input type="radio" name="${id}" id="${id}-${v}" value="${v}"><span>${esc(t)}</span></label>`).join('')}</div></fieldset>`;
 };
-export const settingsHtml = tab => tab === 'About'
+export const settingsHtml = (tab, easy = false) => tab === 'About'
   ? `<div class="about"><p>The coast from Koper to Piran, at true scale. Simplified, so please do not navigate by it.</p><p>Map data © OpenStreetMap contributors (ODbL). Terrain: Mapzen terrain tiles on AWS. People built with MakeHuman (CC0). Title lettering: Shrikhand by Jonny Pinhorn (OFL).</p><div class="opt"><span>Forget my stars<small>All stars and best times on this device.</small></span><button id="o-forget" type="button">Forget them</button></div></div>`
-  : SETTINGS[tab].map(row).join('') + (tab === 'Controls' ? keys() : '');
+  : SETTINGS[tab].map(row).join('') + (tab === 'Controls' ? keys(easy) : '');
 
 // Shows the values and passes on what the player changes: change(key, value)
 export function wire(root, tab, set, change) {

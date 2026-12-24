@@ -7,7 +7,7 @@ export const LINES = {
     first: 'Fenders out on port. We come in like we have all day.', finger: 'Second slot on the left. The breeze will push the bow down, so aim a little high.', backout: 'Lines off, then straight astern with some conviction.', blownoff: 'The wind wants us off that pier. Bow line first, and quickly.',
     gap: 'A boat length and a half. We have fitted into less.', sternto: 'Stern to the quay, half of Piran watching. No pressure.', anchor: 'The hook goes down well out. Drop it early, not late.', raft: 'They are having dinner over there. Let us not join them through the hull.',
     ferry: 'Point her into the stream and let the water do the work.', pinned: 'Wind on the beam, boats at both ends. The spring line is our friend.', lunch: 'Sand is what we want under the anchor. Then lunch.', buoy: 'No engine today. The wind is the brake.', dead: 'The outboard has stopped talking to me. We sail her in.',
-    daysail: 'Nice breeze, nothing in the diary. Lines off when you are ready.', cans: 'Three marks, one lap. Do not hit any of them.', coasthop: 'Next stop Piran. The burja is behind us and so is my reputation.', bora: 'Cold wind, short gusts. If it looks wrong, we go round again.', open: 'Where to, skipper? The whole coast is open.',
+    daysail: 'Nice breeze, nothing in the diary. Lines off when you are ready.', cans: 'Three marks, one lap. Do not hit any of them.', coasthop: 'Next stop Piran. The burja is behind us and so is my reputation.', bora: 'Cold wind, short gusts. If it looks wrong, we go round again.', open: 'Where to, skipper? The whole coast is open.', free: 'You point, we do the rest. Somebody pass the wine.',
     lads: 'Look at us. Five handsome men and one empty guest list.',
     any: 'Everybody ready? Then we go.',
   },
@@ -87,6 +87,7 @@ export class Coach {
   gapTo(p, P) { let m = 1e9; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], x = b[0] - a[0], z = b[1] - a[1], l = x * x + z * z || 1, t = Math.min(1, Math.max(0, ((p[0] - a[0]) * x + (p[1] - a[1]) * z) / l)), d = Math.hypot(p[0] - a[0] - x * t, p[1] - a[1] - z * t); if (d < m) m = d; } return m; }
 
   danger(q) {
+    if (this.R.sc.easy) return null;
     const R = this.R, sim = R.sim, s = sim.s, W = { hot: true, tone: 'warn' }; if (this.wait > 0 && this.lastHot > this.t - 4.5) return null; const go = l => { if (l) this.lastHot = this.t; return l; };
     if (q.hull && q.hull.v > 0.08) return go(this.say('hull', LINES.hull, { ...W, cool: 9 })); if (q.e('part')) return go(this.say('part', LINES.part, { ...W, cool: 6 })); if (q.e('aground')) return go(this.say('aground', LINES.aground, { ...W, cool: 20 }));
     if (sim.shoal || sim.depth != null && sim.depth < R.b.draft + 0.45 && q.v > 0.4 && !q.lines) return go(this.say('shoal', LINES.shoal, { ...W, cool: 25 }));
@@ -95,6 +96,7 @@ export class Coach {
     if (q.sailing && Math.abs(s.roll) > 0.44) return go(this.say('heel', LINES.heel, { ...W, cool: 35 })); if (q.sailing && q.awa < 30 && q.v < 0.6 && R.goal.g.type === 'course' && this.t > 20) { this.ironT = (this.ironT || 0) + 0.2; if (this.ironT > 4) return go(this.say('irons', LINES.irons, { ...W, tone: 'calm', cool: 40 })); } else this.ironT = 0; return null;
   }
   help(q) {
+    if (this.R.sc.easy) return null; // free mode is not a lesson
     const R = this.R, sim = R.sim, s = sim.s, crew = R.crew, F = this.flags, g = R.goal.g, once = (k, L, o) => F[k] ? null : (l => { if (l) F[k] = 1; return l; })(this.say(k, L, o)); let l = null;
     if (q.e('missed') || F.miss) { F.miss = 0; if (l = this.say('missed', LINES.missed, { hot: true, cool: 8 })) return l; } if (q.fender && q.fender.v > 0.22 && (l = this.say('bump', LINES.bump, { cool: 30 }))) return l;
     if (q.e('anchorset') && (l = this.say('hookDown', LINES.hookDown, { cool: 30 }))) return l; if (q.e('anchorup') && (l = this.say('hookUp', LINES.hookUp))) return l; const a = sim.anchor; if (a && a.set && a.mode === 'free' && g.type === 'anchor' && a.scope < g.scope && s.gear <= 0 && (l = this.say('hookRun', LINES.hookRun, { cool: 60 }))) return l; if (a && a.set && a.mode !== 'free' && a.tension > R.b.mass * 0.3 && a.drag < 6 && (l = once('hookSet', LINES.hookSet))) return l;

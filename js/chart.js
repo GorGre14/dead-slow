@@ -16,10 +16,6 @@ const LAMP = { r: '#d5302a', g: '#0b8a4d', w: '#e9b61c', y: '#e9b61c' };
 // [name, second name, x, z, from this scale (px per metre), to, align]
 const TOWNS = [['Koper', 'Capodistria', 7500, -900, 0, 9, 'right'], ['Izola', 'Isola', 900, 180, 0, 9, 'left'], ['Strunjan', '', -2500, 640, 0, 9, 'center'], ['Piran', 'Pirano', -5900, 1180, 0, 9, 'left'], ['Portorož', '', -4300, 1960, 0, 9, 'left'], ['Ankaran', '', 7300, -4950, 0, 9, 'right']];
 const SEAS = [['Koprski zaliv', 2900, -3250, 14]];
-export const HARBOURS = {
-  izola: { name: 'Izola', x: 300, z: -210, r: 560 }, piran: { name: 'Piran', x: -6560, z: 1010, r: 620 }, strunjan: { name: 'Strunjan', x: -3150, z: -520, r: 1000 },
-  koper: { name: 'Koper', x: 5830, z: -1540, r: 330 }, portoroz: { name: 'Portorož', x: -4205, z: 3200, r: 330 }, bay: { name: 'The whole coast', x: -300, z: -900, r: 0 },
-};
 
 const trace = (p, pts, close) => { pts.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); if (close) p.closePath(); };
 let G = null; // paths in world metres, built on first use
@@ -67,7 +63,7 @@ const dot = (c, p, x, y, col, r = 3) => { c.beginPath(); c.arc(x, y, r, 0, 7); c
 const light = (c, p, x, y, col) => { c.save(); c.translate(x, y); c.rotate(0.7); c.beginPath(); c.moveTo(0, -1); c.quadraticCurveTo(-5.4, -13, 0, -17); c.quadraticCurveTo(5.4, -13, 0, -1); c.fillStyle = p.mag; c.fill(); c.restore(); dot(c, p, x, y, col, 2.6); };
 
 export class Chart {
-  constructor(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.pal = isDark() ? NIGHT : DAY; this.layer = null; this.hits = []; }
+  constructor(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.pal = isDark() ? NIGHT : DAY; this.layer = null; }
   size() { const r = this.cv, d = Math.min(2, devicePixelRatio || 1), w = r.clientWidth, h = r.clientHeight; if (w < 8 || h < 8) return false; const W = Math.round(w * d), H = Math.round(h * d); if (r.width !== W || r.height !== H) { r.width = W; r.height = H; this.layer = null; } this.d = d; this.w = w; this.h = h; return true; }
   // The still layer is larger than the window, so it is repainted only when the boat leaves the middle of it
   still(x, z, k, H, opt = {}, over = 2) {
@@ -79,29 +75,6 @@ export class Chart {
   line(pts, F) { const c = this.c; c.beginPath(); for (let i = 0; i < pts.length; i++) { const w = F ? F.world(pts[i][0], pts[i][1]) : pts[i], q = this.P(w[0], w[1]); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); } }
   ship(b, F, x, z, h, fill, stroke, lw = 1) { const c = this.c, w = F.world(x, z), [px, py] = this.P(w[0], w[1]), k = Math.max(this.v.k, 15 / b.loa), S = Math.sin(h + F.rot * D) * k, C = Math.cos(h + F.rot * D) * k, o = outline(b); c.beginPath(); for (let i = 0; i < o.length; i++) { const X = px + S * o[i][0] + C * o[i][1], Y = py - C * o[i][0] + S * o[i][1]; i ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); } }
 
-  // ---- the menu sheet: the coast from Koper to Piran, with the chosen harbour enlarged over the open sea
-  // pins: [{ id, n, harbour, x, z, title, stars }]
-  sheet(pins, sel, harbour) {
-    if (!this.size()) return; const c = this.c, p = this.pal, w = this.w, h = this.h, X0 = -8100, X1 = 7900, k = w / (X1 - X0), cx = (X0 + X1) / 2, cz = 2650 - h / 2 / k;
-    this.blit(cx, cz, k, this.still(cx, cz, k, null, { contours: true, names: true }, 1)); this.neat(cx, cz, k);
-    this.hits = []; const HB = HARBOURS[harbour] || HARBOURS.izola, groups = {}; for (const q of pins) (groups[q.harbour] ||= []).push(q);
-    // each harbour: a magenta ring with its exercise numbers
-    for (const id in groups) { if (id === 'bay') continue; const q = HARBOURS[id], [x, y] = this.P(q.x, q.z), ns = groups[id].map(a => a.n), s = ns.length > 2 ? `${ns[0]} to ${ns[ns.length - 1]}` : ns.join(', '), on = id === harbour; c.beginPath(); c.arc(x, y, on ? 15 : 12, 0, 7); c.lineWidth = on ? 2.5 : 1.6; c.strokeStyle = p.mag; c.stroke(); label(c, s, x, y - 25, { col: p.mag, font: `700 14px ${UI_FONT}`, align: 'center', halo: p.deep }); this.hits.push({ harbour: id, x, y, r: 26 }); }
-    // the enlargement
-    const whole = !HB.r, iw = whole ? w - 30 : Math.min(w * 0.46, 330), ih = whole ? h - 30 : Math.min(this.P(0, -900)[1] - 48, iw * 0.8), ix = 15, iy = 15, ik = whole ? k : Math.min(iw, ih * 1.25) / (HB.r * 2) * 1.12, key = `${harbour}|${iw}|${ih}|${p === DAY}`;
-    if (!whole && this.insetKey !== key) { this.insetKey = key; const cv = this.inset ||= document.createElement('canvas'); cv.width = Math.round(iw * this.d); cv.height = Math.round(ih * this.d); paint(cv.getContext('2d'), p, { x: HB.x, z: HB.z, k: ik, w: iw, h: ih, d: this.d }, null, { names: false, contours: ik < 0.2 }); }
-    const [tx, ty] = this.P(HB.x, HB.z); if (!whole) { c.beginPath(); c.moveTo(Math.min(ix + iw - 20, Math.max(ix + 20, tx)), iy + ih); c.lineTo(tx, ty - 34); c.lineWidth = 1.2; c.strokeStyle = p.mag; c.stroke();
-    c.drawImage(this.inset, ix, iy, iw, ih); c.lineWidth = 1; c.strokeStyle = p.edge; c.strokeRect(ix + 0.5, iy + 0.5, iw - 1, ih - 1); c.lineWidth = 2; c.strokeRect(ix - 3, iy - 3, iw + 6, ih + 6); label(c, HB.name, ix + 9, iy + ih - 14, { col: p.ink, font: `700 15px ${UI_FONT}`, halo: p.land }); }
-    const gl = whole ? w * 0.2 : ix + iw + 8, gr = this.P(4150, 0)[0] - 6; label(c, 'Tržaški zaliv', (gl + gr) / 2, whole ? h * 0.22 : this.P(0, -5300)[1], { col: p.soft, font: `italic ${whole ? 21 : Math.max(13, Math.min(18, (gr - gl) / 6.9))}px ${SEA_FONT}`, align: 'center' });
-    const Q = (groups[harbour] || []).map(q => { const o = this.P(q.x, q.z); return { ...q, tx: whole ? o[0] : ix + iw / 2 + (q.x - HB.x) * ik, ty: whole ? o[1] : iy + ih / 2 + (q.z - HB.z) * ik }; }), R = 13, cl = (v, a, b) => Math.min(b, Math.max(a, v)); for (const q of Q) { q.px = q.tx; q.py = q.ty; }
-    for (let it = 0; it < 90; it++) { for (let i = 0; i < Q.length; i++) for (let j = i + 1; j < Q.length; j++) { const a = Q[i], b = Q[j]; let dx = b.px - a.px, dy = b.py - a.py, e = Math.hypot(dx, dy); if (e < R * 2 + 5) { if (e < 0.4) { dx = Math.cos(i * 2.4 + j); dy = Math.sin(i * 2.4 + j); e = 1; } const m = (R * 2 + 6 - e) / 2 / e; a.px -= dx * m; a.py -= dy * m; b.px += dx * m; b.py += dy * m; } } for (const q of Q) { q.px = cl(q.px, ix + R + 4, ix + iw - R - 4); q.py = cl(q.py, iy + R + 4, iy + ih - R - 4); } }
-    for (const on of [false, true]) for (const q of Q) { if ((q.id === sel) !== on) continue; if (Math.hypot(q.tx - q.px, q.ty - q.py) > R) { c.beginPath(); c.moveTo(cl(q.tx, ix, ix + iw), cl(q.ty, iy, iy + ih)); c.lineTo(q.px, q.py); c.strokeStyle = p.mag; c.lineWidth = 1.2; c.stroke(); } c.beginPath(); c.arc(q.px, q.py, on ? R + 3 : R, 0, 7); c.fillStyle = on ? p.mag : p.deep; c.fill(); c.lineWidth = 2; c.strokeStyle = p.mag; c.stroke(); c.textBaseline = 'middle'; label(c, String(q.n), q.px, q.py + 0.5, { col: on ? p.onmag : p.mag, font: `700 14px ${UI_FONT}`, align: 'center' }); this.hits.unshift({ id: q.id, x: q.px, y: q.py, r: 22 }); }
-  }
-  neat(cx, cz, k) { // graduated border, one minute of arc per bar
-    const c = this.c, p = this.pal, w = this.w, h = this.h, m = 1 / 60; c.fillStyle = p.deep; c.fillRect(0, 0, w, 6); c.fillRect(0, 0, 6, h); c.fillRect(w - 6, 0, 6, h); c.fillStyle = p.edge; const lo = i => w / 2 + ((i * m - 13.65) * KX - cx) * k, la = i => h / 2 + (-(i * m - 45.535) * KY - cz) * k;
-    for (let i = Math.floor((13.65 + (cx - w / 2 / k) / KX) * 60); lo(i) < w; i++) if (i % 2 === 0) c.fillRect(Math.max(6, lo(i)), 1.5, Math.min(w - 6, lo(i + 1)) - Math.max(6, lo(i)), 3.5); for (let i = Math.floor((45.535 - (cz + h / 2 / k) / KY) * 60); la(i) > 0; i++) if (i % 2 === 0) { const y0 = Math.max(6, la(i + 1)), y1 = Math.min(h, la(i)); if (y1 > y0) { c.fillRect(1.5, y0, 3.5, y1 - y0); c.fillRect(w - 5, y0, 3.5, y1 - y0); } } c.lineWidth = 1; c.strokeStyle = p.edge; c.beginPath(); c.moveTo(6.5, h); c.lineTo(6.5, 6.5); c.lineTo(w - 6.5, 6.5); c.lineTo(w - 6.5, h); c.stroke(); c.fillStyle = p.edge; c.fillRect(0, h - 1, w, 1);
-  }
-  pick(x, y) { let b = null; for (const q of this.hits) { const d = Math.hypot(q.x - x, q.y - y); if (d < q.r && (!b || d < b.d - 4)) b = { d, q }; } return b && b.q; }
 
   // ---- the plotter. o: { range (metres from the boat to the edge), ghost, done }
   live(R, o) {

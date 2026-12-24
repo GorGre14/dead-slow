@@ -128,3 +128,19 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
 #sh-fade { position: absolute; inset: 0; background: #05060a; opacity: 0; transition: opacity .85s; pointer-events: none; } #sh-fade.on { opacity: 1; }
 #sh-b { position: absolute; left: 0; right: 0; bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px)); display: flex; justify-content: center; gap: 10px; opacity: 0; pointer-events: none; transition: opacity .4s; } #show.touched #sh-b, #sh-b:has(:focus-visible) { opacity: 1; pointer-events: auto; }
 #sh-b button { min-height: 46px; padding: 0 18px; border-radius: 23px; border-color: #fff6; background: #0a1a2499; color: #fff; } #sh-b button:active { background: #fff; color: #0f212b; }
+
+/* ---- free mode (js/free.js): five buttons, a helm and a lever, and the rest of the picture is sea */
+#easy { display: none; } .easy #easy { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; grid-area: dock; align-self: end; justify-self: start; pointer-events: none; } #easy button { pointer-events: auto; } #easy button[hidden] { display: none; }
+.easy #play :is(#task, #nums, #plot, #dock, #hint, #swing, #sos, #mark, #quick, #h-mid, #lev-rpm, #pane-crew), .easy #heads { display: none !important; }
+/* nothing here needs pointing out */ .easy .want { animation: none; box-shadow: none; }
+#trip { background: light-dark(#0f212b8c, #000a10a6); place-items: center; } #trip .card { width: min(620px, 100%); display: grid; gap: 12px; } #trip h3 { margin: 6px 0 0; } #trip .opt { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; } #trip .opt button { min-height: 52px; padding: 0 8px; } #trip .opt:first-of-type { grid-template-columns: repeat(6, minmax(0, 1fr)); } #trip-x { justify-self: start; } @media (max-width: 560px) { #trip .opt, #trip .opt:first-of-type { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 980px), (max-height: 600px) {
+  .easy #easy { flex-flow: row wrap; justify-content: center; justify-self: center; } #easy button { padding: 0 12px; }
+  .easy #play, .touch.easy #play { grid-template: "btns btns" auto "talk talk" minmax(0, 1fr) "dock dock" auto "helm lever" auto / minmax(0, 1fr) 112px; }
+}
+@media (max-height: 600px) {
+  .easy #play, .touch.easy #play { grid-template: "dock dock btns" auto "talk talk talk" minmax(0, 1fr) "helm . lever" auto / 224px minmax(0, 1fr) auto; } .easy #easy { align-self: start; justify-self: start; justify-content: flex-start; } #easy button { padding: 0 10px; } #trip .card { padding: 12px 16px; gap: 8px; } #trip .opt button { min-height: 44px; }
+}
+@media (max-width: 980px) and (min-height: 601px) { .touch.easy #helm { width: 100%; } }
+/* through your own eyes on a phone the party has its own buttons, so ours go to the top */
+.touch.easy.eyes #easy :is(#e-jump, #e-music) { display: none; } .touch.easy.eyes #easy { grid-area: talk; align-self: start; justify-self: start; justify-content: flex-start; } .touch.easy.eyes #b-glance { display: none; } .touch.easy.eyes #easy button:not(.go) { background: #0a1a2499; color: #fff; border-color: #fff6; }
