@@ -37,7 +37,7 @@ export class Weather {
     const a = R() * 6.283, D = 900 + R() * 2600, X = cam.position.x + Math.sin(a) * D, Z = cam.position.z - Math.cos(a) * D, cx = Math.cos(a), cz = Math.sin(a), H = 1100, p = this.bp; let n = 0;
     const seg = (u0, y0, u1, y1, w) => { if (n >= 150) return; const j = n++ * 12; for (const [k, u, y] of [[0, u0, y0], [6, u1, y1]]) for (const s of [0, 1]) { p[j + k + s * 3] = X + cx * (u + (s - 0.5) * w); p[j + k + s * 3 + 1] = y; p[j + k + s * 3 + 2] = Z + cz * (u + (s - 0.5) * w); } };
     const run = (u, y, end, drift, w, depth) => { while (y > end && n < 150) { const h = 18 + R() * 34, v = u + drift * h + (R() - 0.5) * h * 1.5, b = Math.max(end, y - h); seg(u, y, v, b, w); u = v; y = b; if (depth < 2 && R() < 0.13) run(u, y, y - 120 - R() * 300, (R() < 0.5 ? -1 : 1) * (0.5 + R() * 0.7), w * 0.45, depth + 1); } };
-    run(0, H, 0, (R() - 0.5) * 0.4, 1.6 + D * 0.0011, 0); p.fill(0, n * 12); this.bolt.geometry.attributes.position.needsUpdate = true; this.age = 0; this.D = D; this.thunder.push([D / 340, clamp(1.25 - D / 4200, 0.25, 1)]);
+    run(0, H, 0, (R() - 0.5) * 0.4, 1.6 + D * 0.0011, 0); p.fill(0, n * 12); this.bolt.geometry.attributes.position.needsUpdate = true; this.age = 0; this.D = D; this.thunder.push([D / 340, clamp(1.25 - D / 4200, 0.25, 1), [X, 300, Z]]);
   }
 
   // a new round: which sky, which wind
@@ -57,6 +57,6 @@ export class Weather {
     this.spray.visible = live > 0 && !this.dry; if (live || this.wasLive) { this.spray.geometry.attributes.position.needsUpdate = true; this.spray.geometry.attributes.a.needsUpdate = true; } this.wasLive = live;
     // lightning
     if (this.bolts) { this.next -= dt; if (this.next < 0) { this.next = 5 + R() * 15; this.strike(cam); } } this.age = (this.age ?? 9) + dt; const g = this.age, f = g > 0.9 ? 0 : g < 0.07 ? 1 : g < 0.13 ? 0.25 : g < 0.2 ? 0.85 : Math.max(0, 0.6 * (1 - (g - 0.2) / 0.7)); this.bolt.visible = f > 0.02 && g < 0.45; this.bolt.material.uniforms.k.value = f; const lit = f * clamp(1.3 - (this.D || 0) / 4500, 0.35, 1) * (this.still ? 0.12 : 1); this.sky.flash(lit); water.u.uFlash.value = lit;
-    for (let i = this.thunder.length - 1; i >= 0; i--) { const q = this.thunder[i]; q[0] -= dt; if (q[0] <= 0) { this.thunder.splice(i, 1); sound?.thunder(q[1]); } }
+    for (let i = this.thunder.length - 1; i >= 0; i--) { const q = this.thunder[i]; q[0] -= dt; if (q[0] <= 0) { this.thunder.splice(i, 1); sound?.from(q[2], () => sound.thunder(q[1]), 0, 9); } }
   }
 }

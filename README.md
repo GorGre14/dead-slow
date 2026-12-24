@@ -17,8 +17,11 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **A boat that rides the waves**: she pitches, slams, planes, surfs and gets knocked flat, the crew hikes out to hold her up, and a careless gybe brings the boom over with a bang.
 - **Current, lee and sea bed**: water that sets along the coast, wind shadows under the cliffs, and an anchor that digs into mud and sand but drags through weed.
 - **First person**: press `I` and you look through Captain Tony's eyes, with his body under you. Walk the deck, sit on the bench or with your feet over the side, hold on when she heels, and go over the wires if you do not. `js/pov.js` is the shared camera and body.
+- **Go for a swim**: in first person you jump, dive, backflip or bomb off the rail, or a wave takes you over the side. Swim among the waves, go under and look up at the light, meet the fish and the jellyfish, run out of breath, and climb back up the ladder. If the boat leaves without you, the crew turns round and picks you up, in a storm too. `js/swimmer.js` is the swimming, `js/deep.js` the view below the surface.
+- **You are one of the crew**: in first person you drink, smoke, toast, dance and talk nonsense with friends who look at you. The evening builds up: double vision, a deck that sways, slurred words, and too much of it puts you out until a friend wakes you.
 - **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder. There are two loudspeakers far too big for the boat, and vodka and wine straight from the bottle. Hands close around whatever they hold: glass, bottle, cigarette or e-cigarette.
 - **Two crews**: the whole party of eight, or only dudes, who are sad because no girls came. In the exercise of that name you cheer them up.
+- **Eyes and ears**: in first person your eyes adjust to the light, the sun dazzles and leaves a mark, spray lands on your face, and every sound comes from where it is made.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
 
 ![The container quay and the cruise quay in Koper](docs/koper.jpg)
@@ -48,8 +51,14 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | U, J, comma, full stop, T | main, jib, ease, trim, let the crew trim |
 | G, H | anchor, heave in |
 | M, N | music and dancing, cheers |
+| Z, Y | in first person: take a sip, pick another drink (beer, wine, vodka, spritz, water) |
+| L, Shift + L | light and smoke a cigarette, swap it for an electric one |
+| O | dance, and again for the next move |
 | K, B | somebody jumps in, everybody back aboard |
 | C, P, V | camera, predicted track, force arrows |
+| K, then W, S or X | in first person: jump in, as a dive, a backflip or a bomb |
+| W A S D, Space, X | in the water: swim where you look, up, down. Shift swims faster, E climbs the ladder, B calls the boat |
+| Shift + O | sunglasses on or off, in first person |
 | I | through your own eyes, and back. Mouse looks (click first), W A S D walks once you leave the helm with Enter, E uses or sits, Space holds on, Shift runs, X crouches, arrows look, Tab shows the instruments |
 | F | fast forward in open water |
 | R, Esc | start again, pause |
