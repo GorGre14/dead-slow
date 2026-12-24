@@ -19,18 +19,20 @@ import { BLUE } from './banter.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), S = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), X = V(1, 0, 0), Y = V(0, 1, 0);
 // who holds what, the preferred hand first
 const KIT = { tony: [['cig', 'L']], iris: [['wine', 'R']], vida: [['spritz', 'R']], fair: [['vodka', 'R']], dark: [['bottle', 'R'], ['cig', 'L']], lana: [['bottle', 'R']], neza: [['vodka', 'R']], zala: [['wine', 'R'], ['vape', 'L']], rok: [['vodka', 'R']], miha: [['beer', 'R'], ['vape', 'L']] };
+const BRING = [[['beer', 'R']], [['bottle', 'R']], [['spritz', 'R']], [['beer', 'R'], ['cig', 'L']], [['vodka', 'R']], [['wine', 'R'], ['vape', 'L']], [['beer', 'L']]], bring = id => BRING[[...id].reduce((s, c) => s * 7 + c.charCodeAt(0), 0) % BRING.length]; // friends of friends bring whatever there was at the shop
 // hands a pose can spare
 const SPARE = { stand: 'LR', hip: 'L', sit: 'LR', rail: 'LR', kneesUp: 'LR', drink: 'LR', danceStep: 'LR', danceUp: 'LR', danceTwist: 'R', danceFist: 'L', tillerL: 'R', tillerR: 'L', wheel: 'R', cheer: 'LR', mope: 'R', chin: 'R', railMope: 'LR', gloom: 'R' };
 const TASTE = { iris: ['danceUp', 'danceStep', 'danceTwist'], vida: ['danceUp', 'danceStep', 'danceDisco'], fair: ['danceFist', 'danceGuitar', 'danceStep', 'danceTwist'], dark: ['danceSprinkler', 'danceDisco', 'danceStep', 'danceFist'], lana: ['danceUp', 'danceTwist', 'danceStep'], neza: ['danceDisco', 'danceUp', 'danceFist'], zala: ['danceStep', 'danceUp', 'danceGuitar'], rok: ['danceFist', 'danceTwist', 'danceGuitar'], miha: ['danceSprinkler', 'danceStep', 'danceDisco'] };
 const LEAPS = { iris: ['dive', 'star'], vida: ['bomb', 'front', 'dive'], fair: ['bomb', 'back', 'star'], dark: ['star', 'bomb', 'front'], lana: ['bomb', 'star'], neza: ['dive', 'front'], zala: ['back', 'star', 'bomb'], rok: ['bomb', 'back'], miha: ['star', 'bomb'] };
 const STRONG = { vodka: 0.13, bottle: 0.08, beer: 0.05, wine: 0.05, spritz: 0.05 };
+const MATES = new Set(['iris', 'vida', 'fair', 'dark']); // those with a post
 const CHIN = 0.56, SWIM = 1.25;
 
 export class Party {
   constructor(company, round, model) {
     this.C = company; this.R = round; this.m = model; this.on = false; this.asked = false; this.beat = 0; this.mood = 0.15; this.hell = 0; this.sfx = []; this.wetting = []; /* water thrown about, for the face it lands in */ this.toast = 0; this.sw = {}; this.idle = 0; this.swimT = 25; this.bar = -1; this.lit = 1; this.coach = null; this.lads = company.cast === 'lads'; this.blue = this.lads; this.tune = this.lads ? 'blue' : 'party'; if (this.lads) this.mood = 0.1; this.tally = { jumps: 0 }; round.goal.party = this; round.swim = 0;
     const g = this.group = new THREE.Group(); g.name = 'party'; this.fx = new Puffs(g); this.foam = new Foam(g); this.kit = {}; this.dance = {}; this.wind = [0, 0]; this.flow = [0, 0];
-    for (const id in company.people) { this.kit[id] = (KIT[company.people[id].o.id] || []).map(([k, side]) => { const o = held(k); company.people[id].j['ha' + side].add(o); return { k, pref: side, side, o, w: 0, t: rnd(2, 9), g: 0, on: false, puff: 0 }; }); this.dance[id] = this.taste(id); }
+    for (const id in company.people) { this.kit[id] = (KIT[company.people[id].o.id] || bring(id)).map(([k, side]) => { const o = held(k); company.people[id].j['ha' + side].add(o); return { k, pref: side, side, o, w: 0, t: rnd(2, 9), g: 0, on: false, puff: 0 }; }); this.dance[id] = this.taste(id); }
     const D = company.D, x = D.r0 + 0.22, b = round.b, sx = Math.min(b.mastX + 0.62, D.r1 - 0.35); this.boxes = [-1, 1].map(e => { const o = speaker(), y = Math.max(0.24, Math.min(0.42, D.cw(sx) * 0.5)); o.position.set(e * y, D.top(sx - 0.15) - (model.q ? 0 : 0.05), -sx); o.rotation.y = e * 0.22; return o; }); this.wine = crate(); this.wine.position.set(-0.24, D.surf(x + 0.05, 0.2) + 0.005, -(x + 0.05)); this.wine.visible = false;
     this.step = model.q ? { y: b.beam * 0.2, low: D.dk(-D.H + 0.3) } : { y: 0.56, low: 0.53 }; this.lad = ladder(this.step.low); this.lad.position.set(this.step.y, 0, D.H); this.lad.visible = false; company.extra.add(...this.boxes, this.wine, this.lad);
     if (round.sc.social) this.toggle(true, true);
@@ -110,7 +112,12 @@ export class Party {
     // left alone at anchor, they put the music on and go in by themselves; what the player asked for is never overruled
     const calm = this.C.relaxT > 0 && R.sim.sog < 0.7 && !this.menu; if (calm && !this.on && !this.asked && this.C.relaxT > 6 && !R.sim.near.length && !(Math.max(s.main, s.jib) > 0.5)) this.toggle(true, true); if (calm && !this.blue && !(Math.max(s.main, s.jib) > 0.5) && (this.swimT -= dt) < 0) { this.swimT = rnd(22, 48); if (Object.keys(this.sw).length < 3) { const a = this.asked; this.jump(); this.asked = a; } }
     this.wine.visible = this.mellow && !(Math.max(s.main, s.jib) > 0.1); { const k = this.on ? Math.exp(-(this.people.tony.beat % 1) * 6) : 0; for (const o of this.boxes) { for (const c of o.userData.cones) c.position.z = c.userData.z + 0.014 * k; o.userData.glow.color.setRGB(0.02 + 0.1 * k, 0.06 + 0.75 * k + (this.on ? 0.12 : 0), 0.12 + 1.9 * k + (this.on ? 0.3 : 0)); } }
-    for (const id in this.sw) this.swim(id, this.sw[id], dt, t); const n = this.swimmers.length; R.swim = n; this.lad.visible = n > 0; if (n) this.guard(dt); if (R.sim.people !== undefined) R.sim.people = Object.keys(this.people).length - n; this.guest?.before?.(dt, t);
+    for (const id in this.sw) this.swim(id, this.sw[id], dt, t); this.spill(dt); const n = this.swimmers.length; R.swim = n; this.lad.visible = n > 0; if (n) this.guard(dt); if (R.sim.people !== undefined) R.sim.people = Object.keys(this.people).length - n; this.guest?.before?.(dt, t);
+  }
+  // more people than there are places to hold on to: when she leans far over, the ones on the low side go in
+  spill(dt) {
+    this.slip = Math.max(0, (this.slip || 0) - dt); const s = this.R.sim.s, L = this.aboard, a = Math.abs(s.roll); if (this.menu || this.slip > 0 || L.length <= 9 || a < 0.44) return; const low = Math.sign(s.roll), id = L.filter(q => !MATES.has(q)).sort((p, q) => low * (this.people[q].pos.x - this.people[p].pos.x))[0]; if (!id) return;
+    this.slip = a > 0.7 ? 0.35 : 1.3; const u = this.R.sim.toWorld(0, low), k = 1.4; this.overboard(id, [(u[0] - s.x) * k, (u[1] - s.z) * k]);
   }
   guard(dt) { // the propeller, and those left behind
     const s = this.R.sim.s; this.warn = Math.max(0, (this.warn || 0) - dt); if (this.warn > 0) return; const far = this.swimmers.some(id => this.sw[id].far > 40); if (s.gear !== 0 && !far) { this.warn = 20; this.say(this.lines?.prop); } else if (far) { this.warn = 25; this.say(this.lines?.left); }
@@ -124,7 +131,7 @@ export class Party {
   swim(id, w, dt, t) {
     const p = this.people[id], sim = this.R.sim, s = sim.s, D = this.C.D, K = p.K; w.t += dt; p.hurry = w.ph === 'walk';
     if (w.mine && (w.ph === 'walk' || w.ph === 'wind')) return; if (w.ph === 'walk') { if (!p.moving) { w.ph = 'wind'; w.t = 0; p.pose = 'crouch'; const L = this.lines?.jump[p.o.id]; if (L && Math.random() < 0.8) this.say([[p.o.name, pick(L)]]); } else if (w.t > 20) { delete this.sw[id]; this.C.key[id] = null; } return; }
-    if (w.ph === 'wind') { if (sim.sog > 2.2 || this.R.crew.job && this.C.who(this.R.crew.job.id) === id) { delete this.sw[id]; this.C.key[id] = null; return; } if (w.t > 0.42) this.launch(id, pick(LEAPS[p.o.id] || ['bomb'])); return; }
+    if (w.ph === 'wind') { if (sim.sog > 2.2 || this.R.crew.job && this.C.who(this.R.crew.job.id) === id) { delete this.sw[id]; this.C.key[id] = null; return; } if (w.t > 0.42) this.launch(id, pick(LEAPS[p.o.id] || ['bomb', 'star', 'front'])); return; }
     if (w.mine && w.ph !== 'climb') return; /* the player, see swimmer.js */ const P = p.pos, lv = this.level(P.x, P.z), v = w.v;
     if (w.ph === 'air') {
       const u = w.t / w.air, flip = w.style === 'front' ? -1 : w.style === 'back' ? 1 : 0; if (w.style !== 'leap' && w.style !== 'fall' && u > 0.12) p.pose = flip ? (u < 0.8 ? 'bomb' : 'star') : w.style; p.spin = flip ? flip * 2 * Math.PI * S(0.12, 0.88, u) : w.style === 'dive' ? -2.65 * S(0.1, 0.85, u) : w.style === 'star' ? 0.25 * u : w.style === 'fall' ? 1.1 * S(0, 1, u) : 0;

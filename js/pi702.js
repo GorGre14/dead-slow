@@ -5,6 +5,7 @@ import { halfBreadth } from './boats.js';
 import { Sail, sailMaterial } from './sails.js';
 
 const S = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+const NUMBER = { hell: 'HELL\nYEAH', pirate: null, balls: null }; // what is written on the main instead of her sail number
 const L = 8, H = L / 2, BLUE = '#0b7fcb', WHITE = '#f4f6f6', NAVY = '#131d33', STEEL = '#c9ced2', ALU = '#b9bfc4';
 const CAB0 = -1.28, CAB1 = 1.85, CW = 0.66, SOLE = 0.24;
 
@@ -27,7 +28,7 @@ export class PI702 {
     this.spec = spec; const g = this.group = new THREE.Group(), B = new Builder();
     this.body = new THREE.Group(); g.add(this.body);
     this.hull(spec); this.deck(B, spec); this.keel(B); this.fittings(B, spec); this.body.add(B.mesh());
-    this.rig(spec); this.steering(spec); this.deckY = x => sheer(x) + 0.02;
+    this.rig(spec); this.wings(spec); this.steering(spec); this.deckY = x => sheer(x) + 0.02;
     this.spots(spec);
   }
 
@@ -134,29 +135,44 @@ export class PI702 {
   }
 
   rig(spec) {
-    const mx = this.mx = 0.7, foot = this.cabTop(mx), top = sheer(mx) + 10.0, hound = sheer(mx) + 8.5; this.boomY = sheer(mx) + 0.92; const B = new Builder();
-    const mast = []; for (let i = 0; i <= 10; i++) { const k = i / 10, y = foot + (top - foot) * k, w = 0.062 * (1 - 0.35 * S(0.6, 1, k)), r = []; for (let j = 0; j <= 12; j++) { const a = j / 12 * Math.PI * 2; r.push([w * 0.72 * Math.cos(a), y, -mx + w * 1.15 * Math.sin(a)]); } mast.push(r); } B.sheet('metal', '#dfe3e6', mast, 'ring');
+    const mx = this.mx = 0.7, Q = spec.rig || { k: 1, rise: 1, boom: 3, roach: 0.17, jibE: 3.05, jibK: 1, cloth: 'white' }, foot = this.cabTop(mx), top = sheer(mx) + 10.0 * Q.k, hound = sheer(mx) + 8.5 * Q.k, spar = Q.carbon ? ['gloss', '#1b1e21'] : ['metal', '#dfe3e6']; this.boomY = sheer(mx) + 0.92; const B = new Builder();
+    // everything that comes down with the mast hangs in rigG, which turns about the mast foot; inside it, `up` has the boat's own axes again
+    this.rigG = new THREE.Group(); this.rigG.position.set(0, foot, -mx); this.body.add(this.rigG); const up = this.rigUp = new THREE.Group(); up.position.set(0, -foot, mx); this.rigG.add(up);
+    const mast = []; for (let i = 0; i <= 10; i++) { const k = i / 10, y = foot + (top - foot) * k, w = 0.062 * (1 - 0.35 * S(0.6, 1, k)), r = []; for (let j = 0; j <= 12; j++) { const a = j / 12 * Math.PI * 2; r.push([w * 0.72 * Math.cos(a), y, -mx + w * 1.15 * Math.sin(a)]); } mast.push(r); } B.sheet(...spar, mast, 'ring');
     B.box('metal', ALU, 0, top + 0.02, -mx + 0.06, 0.06, 0.03, 0.26);
-    const spY = sheer(mx) + 4.7, cpx = -0.45, W = '#8f979c';
+    const spY = sheer(mx) + 4.7 * Q.k, cpx = -0.45, W = '#8f979c';
     for (const s of [1, -1]) {
       const tip = [s * 0.72, spY + 0.03, -mx + 0.62], cp = [s * (skin(spec, cpx, 1) + 0.02), sheer(cpx) - 0.02, -cpx]; B.bar('metal', '#d4d8db', [0, spY, -mx], tip, 0.022, 0.015); B.bar('metal', W, cp, tip, 0.0045, 0.0045, 5); B.bar('metal', W, tip, [0, hound, -mx], 0.0045, 0.0045, 5); B.bar('metal', W, [s * (skin(spec, cpx, 1) + 0.02), sheer(cpx) - 0.02, -cpx + 0.05], [0, spY - 0.1, -mx], 0.0045, 0.0045, 5); B.bar('metal', ALU, cp, [cp[0] * 0.985, cp[1] + 0.22, cp[2] - 0.03], 0.012, 0.012, 6);
     }
-    B.bar('metal', W, [0, 1.02, -3.95], [0, hound, -mx - 0.04], 0.012, 0.012, 6); B.bar('metal', W, [0, top, -mx + 0.18], [0, 2.3, 3.7], 0.004, 0.004, 5); for (const s of [1, -1]) B.bar('metal', W, [0, 2.3, 3.7], [s * 0.7, 0.86, 3.92], 0.004, 0.004, 5); B.box('matte', '#1b1e20', 0, 2.3, 3.7, 0.04, 0.1, 0.05);
+    B.bar('metal', W, [0, 1.02, -3.95], [0, hound, -mx - 0.04], 0.012, 0.012, 6); if (Q.top) for (const s of [1, -1]) B.bar('metal', W, [0, hound, -mx + 0.05], [s * 0.95, 0.86, 3.75], 0.004, 0.004, 5); /* a square-topped main has no room for a backstay */ else { B.bar('metal', W, [0, top, -mx + 0.18], [0, 2.3, 3.7], 0.004, 0.004, 5); for (const s of [1, -1]) B.bar('metal', W, [0, 2.3, 3.7], [s * 0.7, 0.86, 3.92], 0.004, 0.004, 5); B.box('matte', '#1b1e20', 0, 2.3, 3.7, 0.04, 0.1, 0.05); }
+    if (Q.kite) { const S = new Builder(); S.bar('gloss', '#1b1e21', [0, 1.0, -3.3], [0, 1.04, -5.15], 0.045, 0.032, 12); S.bar('metal', W, [0, 1.03, -5.1], [0, 0.35, -4.0], 0.005, 0.005, 5); this.body.add(S.mesh()); }
     for (const [y, c] of [[0.03, '#c8372d'], [-0.03, '#3355a8']]) B.bar('rope', c, [y, foot, -mx + 0.09], [y, top - 0.3, -mx + 0.07], 0.004, 0.004, 4);
-    this.body.add(B.mesh()); this.mastTop = new THREE.Vector3(0, top, -mx);
+    up.add(B.mesh()); this.mastTop = new THREE.Vector3(0, top, -mx);
     // wind vane
-    this.vane = new THREE.Group(); this.vane.position.set(0, top + 0.12, -mx); const V = new Builder(); V.bar('matte', '#111', [0, 0, -0.22], [0, 0, 0.16], 0.006); V.box('matte', '#d2232a', 0, 0.03, 0.17, 0.006, 0.09, 0.1); V.bar('matte', '#111', [0, -0.12, 0], [0, 0, 0], 0.005); this.vane.add(V.mesh({ cast: false })); this.body.add(this.vane);
+    this.vane = new THREE.Group(); this.vane.position.set(0, top + 0.12, -mx); const V = new Builder(); V.bar('matte', '#111', [0, 0, -0.22], [0, 0, 0.16], 0.006); V.box('matte', '#d2232a', 0, 0.03, 0.17, 0.006, 0.09, 0.1); V.bar('matte', '#111', [0, -0.12, 0], [0, 0, 0], 0.005); this.vane.add(V.mesh({ cast: false })); up.add(this.vane);
     // boom, swinging about the mast
-    this.boom = new THREE.Group(); this.boom.position.set(0, this.boomY, -mx + 0.08); const Bm = new Builder(); const E = this.E = 3.0;
-    Bm.bar('metal', '#c3c9cd', [0, 0, 0], [0, 0, E + 0.06], 0.052, 0.045, 10); Bm.box('matte', '#22262a', 0, -0.005, E + 0.07, 0.085, 0.1, 0.05); this.boom.add(Bm.mesh()); this.body.add(this.boom);
+    this.boom = new THREE.Group(); this.boom.position.set(0, this.boomY, -mx + 0.08); const Bm = new Builder(); const E = this.E = Q.boom;
+    Bm.bar(spar[0], Q.carbon ? spar[1] : '#c3c9cd', [0, 0, 0], [0, 0, E + 0.06], 0.052, 0.045, 10); Bm.box('matte', '#22262a', 0, -0.005, E + 0.07, 0.085, 0.1, 0.05); this.boom.add(Bm.mesh()); up.add(this.boom);
     const F = new Builder(), fl = []; for (let i = 0; i <= 16; i++) { const z = 0.1 + i / 16 * (E - 0.2), r = [], h = 0.17 * Math.sin(Math.PI * (0.18 + 0.75 * i / 16)) + 0.05; for (let j = 0; j <= 10; j++) { const a = Math.PI * j / 10; r.push([0.095 * Math.cos(a) * (1 + 0.16 * Math.sin(i * 2.1 + j)), 0.04 + h * Math.sin(a), z]); } fl.push(r); } F.sheet('matte', '#eceef0', fl, [0, -3, 1.5]); for (let i = 0; i < 5; i++) { const z = 0.4 + i * 0.55; F.bar('rope', '#24478f', [-0.1, 0.08, z], [0.1, 0.08, z], 0.012); F.tube('rope', '#24478f', [[-0.1, 0.0, z], [-0.09, 0.17, z], [0, 0.25, z], [0.09, 0.17, z], [0.1, 0, z]], 0.012, 12, 5); } this.flake = F.mesh(); this.boom.add(this.flake);
     // jib bundle lashed on the foredeck
     const J = new Builder(); J.tube('matte', '#d6cfb9', [[0.12, 1.12, -3.6], [0.24, 1.13, -3.0], [0.36, 1.11, -2.3], [0.3, 1.13, -1.95]], 0.085, 24, 8); for (const z of [-3.3, -2.8, -2.3]) J.tube('rope', '#c33', [[0.1, 1.04, z], [0.18, 1.2, z], [0.4, 1.18, z], [0.42, 1.04, z]], 0.01, 10, 5); this.jibBag = J.mesh(); this.body.add(this.jibBag);
-    const main = sailMaterial('main'), jib = sailMaterial('jib');
-    this.main = new Sail({ kind: 'main', tack: [mx - 0.07, this.boomY + 0.06], P: 8.85, E: E - 0.05, mat: main }); this.body.add(this.main.mesh);
-    this.jib = new Sail({ kind: 'jib', tack: [3.9, 1.06], head: [mx + 0.06, hound - 0.15], E: 3.05, mat: jib }); this.body.add(this.jib.mesh);
+    const cloth = Q.storm && Q.cloth === 'white' ? 'storm' : Q.cloth, main = sailMaterial('main', false, cloth), jib = sailMaterial('jib', false, Q.kite && cloth === 'white' ? 'kite' : cloth), J0 = Q.kite ? [5.08, 1.1] : [3.9, 1.06], J1 = [mx + 0.06, hound - 0.15 + (Q.kite ? 0.3 : 0)], jk = Q.jibK;
+    this.main = new Sail({ kind: 'main', tack: [mx - 0.07, this.boomY + 0.06], P: (10 * Q.k - 1.15) * Q.rise, E: E - 0.05, mat: main, roach: Q.roach, top: Q.top, number: NUMBER[cloth], ink: cloth === 'hell' ? '#fff6d6' : undefined }); up.add(this.main.mesh);
+    this.jib = new Sail({ kind: 'jib', tack: J0, head: [J0[0] + (J1[0] - J0[0]) * jk, J0[1] + (J1[1] - J0[1]) * jk], E: Q.jibE, mat: jib, kite: Q.kite }); up.add(this.jib.mesh);
     // mainsheet tackle: redrawn each frame
     this.sheets = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 1, 5), std({ color: '#d9c23a', roughness: 0.9 })); this.body.add(m); return m; });
+  }
+
+  // Two wings on arms that swing down from the gunwales, like a big foiling racer, and a small one under the rudder
+  wings(spec) {
+    this.foils = new THREE.Group(); this.body.add(this.foils); this.arms = []; const f = spec.foil; if (!f) return; const hx = 1.32, hy = 0.62, dx = f.y - hx, dy = -f.d - hy, C = '#17191c';
+    const blade = (B, col, x0, x1, y0, chord, th, bend, tipCol) => { const rows = [], n = 14, m = 8; for (let i = 0; i <= n; i++) { const k = i / n, e = Math.abs(k * 2 - 1), c = chord * (1 - 0.55 * e ** 2.4), z0 = 0.16 * e * e, r = [], y = y0 + bend * e * e; for (let j = 0; j <= m; j++) { const u = j / m; r.push([x0 + (x1 - x0) * k, y + th * c * 3.0 * Math.sqrt(u) * (1 - u), z0 + (u - 0.35) * c]); } for (let j = m; j >= 0; j--) { const u = j / m; r.push([x0 + (x1 - x0) * k, y - th * c * 1.6 * Math.sqrt(u) * (1 - u), z0 + (u - 0.35) * c]); } rows.push(r); } B.sheet('gloss', col, rows, 'ring'); if (tipCol) { B.sheet('gloss', tipCol, rows.slice(0, 3).map(r => r.map(p => [p[0], p[1] + (p[1] - y0) * 0.02, p[2]])), 'ring'); B.sheet('gloss', tipCol, rows.slice(-3), 'ring'); } };
+    for (const s of [1, -1]) {
+      const g = new THREE.Group(), B = new Builder(); g.position.set(s * hx, hy, -0.15); const path = new THREE.CubicBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(s * dx * 0.95, 0.12, 0), new THREE.Vector3(s * dx * 1.12, dy * 0.45, 0), new THREE.Vector3(s * dx, dy, 0)), rows = [];
+      for (let i = 0; i <= 18; i++) { const u = i / 18, p = path.getPoint(u), t = path.getTangent(u), c = 0.36 - 0.1 * u, th = 0.042 - 0.012 * u, r = []; for (let j = 0; j <= 14; j++) { const a = j / 14 * Math.PI * 2, w = Math.sin(a) * th; r.push([p.x - t.y * w, p.y + t.x * w, c * 0.5 * Math.cos(a)]); } rows.push(r); } B.sheet('gloss', C, rows, 'ring');
+      blade(B, BLUE, s * dx - f.span / 2, s * dx + f.span / 2, dy, f.S / f.span / 2 * 0.9 + 0.12, 0.05, 0.1, '#f28a1d'); B.ball('gloss', C, s * dx, dy, 0, 0.075, 1, 12); B.bar('metal', ALU, [-s * 0.1, 0, -0.2], [-s * 0.1, 0, 0.2], 0.05, 0.05, 12); g.add(B.mesh()); g.userData.side = s; this.arms.push(g); this.foils.add(g);
+    }
+    const R = new Builder(); blade(R, BLUE, -0.55, 0.55, -1.22, 0.24, 0.05, 0.03); const t = R.mesh(); t.position.z = H + 0.2; this.foils.add(t);
   }
 
   steering(spec) {
@@ -194,6 +210,7 @@ export class PI702 {
   update(sim, dt, time) {
     const s = sim.s, side = s.side; this.rudder.rotation.y = -s.rudder * -1; this.ob.rotation.y = (s.ob || 0); this.prop.rotation.z += s.gear * s.rpm / 60 / 2.08 * 6.28 * dt; const up = !this.low && (s.gear === 0 && !sim.engineOk || (s.main > 0.5 && s.gear === 0 && sim.sog > 1)); /* low: somebody has a hand on it */ this._t = (this._t || 0) + ((up ? 1 : 0) - (this._t || 0)) * Math.min(1, dt * 1.2); this.ob.rotation.x = -this._t * 1.05;
     this.vane.rotation.y = -s.awa; if (this.balls) for (const g of this.balls) { g.rotation.z = -this.body.rotation.z * 0.9; g.rotation.x = Math.max(-0.02, -this.body.rotation.x) + 0.02 * Math.sin(time * 1.3 + g.position.x); }
+    for (const g of this.arms) { const k = s.wings || 0; g.rotation.z = g.userData.side * 2.55 * (1 - k * k * (3 - 2 * k)); }
     const st = s.main < 0.03; this.boom.rotation.y = (st ? 0 : s.boom / 57.2958) * -1; this.flake.visible = s.main < 0.55; this.flake.scale.y = Math.max(0.2, 1 - s.main * 1.4); this.jibBag.visible = s.jib < 0.3;
     this.main.update(s.main, st ? 0 : s.boom, s.mainAoa || 0, side, s.aws || 0, time); this.jib.update(s.jib, s.clew, s.jibAoa || 0, side, s.aws || 0, time);
     const a = this.boom.rotation.y, E = this.E - 0.55; const top = new THREE.Vector3(Math.sin(a) * E, this.boomY - 0.05, -this.mx + 0.08 + Math.cos(a) * E); this.sheets.forEach((m, i) => { const b = new THREE.Vector3((i ? 0.12 : -0.12), SOLE + 0.06, 3.05), d = top.clone().sub(b), l = d.length(); m.position.copy(b).addScaledVector(d, 0.5); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); });

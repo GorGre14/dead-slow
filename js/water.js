@@ -157,18 +157,18 @@ export class Water {
     if (s.row >= SHORE_N) { s.row = -1; const t = this.u.uShore.value; t.image.data.set(s.d); t.needsUpdate = true; this.u.uShoreO.value.set(x0, z0, W); this.rocks = s.list; }
   }
   // The physics rides the waves (seakeeping.js). What is drawn follows it.
-  ride(sim) { this.h = sim.s.heave; this.pt = sim.s.pitch; this.rl = 0; return this; }
+  ride(sim) { this.up = Math.max(0, sim.s.fly > 0.2 ? sim.s.up : 0); this.dry = sim.b.foil ? 1 - Math.min(1, sim.s.wet) : 0; this.h = sim.s.heave; this.pt = sim.s.pitch; this.rl = 0; return this; }
   step(sim, dt, env) {
     const U = this.su, s = sim.s, c = Math.sin(s.h), n = -Math.cos(s.h), px = SPAN / N_SIM, ox = Math.round(s.x / px) * px, oz = Math.round(s.z / px) * px; if (Math.abs(ox - this.o.x) > SPAN) { this.clear(); this.o.set(ox, oz); U.uB.value.set(s.x, s.z, c, n); }
     U.uB0.value.copy(U.uB.value); U.uB.value.set(s.x, s.z, c, n); U.uShift.value.set((ox - this.o.x) / SPAN, (oz - this.o.y) / SPAN); this.o.set(ox, oz); U.uO.value.copy(this.o); const f = env.streamAt(s.x, s.z); U.uFlow.value.set(f[0], f[1]); U.uDt.value = Math.min(dt, 1 / 40); U.uSeed.value = Math.floor(performance.now() / 90) % 97;
     const b = sim.b, T = sim.F.thrust || 0, ob = b.outboard ? s.ob || 0 : 0, side = b.outboard ? b.propY : 0, P = sim.toWorld(b.propX - (b.outboard ? 0.35 : 0.2), side), dir = (T > 0 ? -1 : 1), a = s.h + (b.outboard ? -ob * 1 : -s.rudder * (T > 0 ? 0.6 : 0)); const w = Math.min(1, Math.pow(Math.abs(T) / (b.mass * 0.32), 0.7)); const pp = T < 0 ? sim.toWorld(b.propX + 0.5, side) : P; U.uProp.value.set(pp[0], pp[1], Math.abs(T) > 5 ? w : 0, 0); U.uJet.value.set(Math.sin(a) * dir, -Math.cos(a) * dir, 0.6 + w * 1.6);
-    U.uBow.value = Math.max(0, Math.min(1.3, (Math.abs(s.stw) - 1.15) * 0.55)); U.uThr.value = b.thruster ? s.thr : 0;
+    U.uBow.value = Math.max(0, Math.min(1.3, (Math.abs(s.stw) - 1.15) * 0.55)) * (1 - 0.85 * (this.dry || 0)); U.uHull.value.z = 0.055 * Math.sqrt(b.canoe / 0.3) * (1 - 0.9 * (this.dry || 0)); U.uThr.value = b.thruster ? s.thr : 0;
     for (const v of U.uSpl.value) { const p = this.spl.shift(); p ? v.set(...p) : v.set(0, 0, 1, 0); }
     const q = this.r, old = q.getRenderTarget(); for (let i = 0; i < 1; i++) { U.uP.value = this.a.texture; q.setRenderTarget(this.b); q.render(this.ss, this.oc);[this.a, this.b] = [this.b, this.a]; U.uShift.value.set(0, 0); } q.setRenderTarget(old); this.u.uSim.value = this.a.texture; this.u.uSimO.value.copy(this.o);
   }
   frame(t, env) {
     const u = this.u; u.uT.value = t % 3600; u.uAdv.value.set(env.adv[0], env.adv[1]); if (this.waves) { if (env.rise) this.blow(env); u.uSeaLv.value = this.waves.level; this.waves.waves.forEach((w, i) => { u.uWv.value[i].z = (w[4] - w[2] * t) % 6.283185307; }); }
-    this.lev += (this.h - this.lev) * 0.2; u.uLev.value = this.lev; const e = this.waves ? this.waves.hsAt(this.o.x, this.o.y) : 0; u.uMirK.value = e > 1e-9 ? 1 - 0.8 * Math.min(1, Math.max(0, (e - 0.5) / 1.3)) : 1; AIR.uWl.value.set(this.o.x, this.o.y, this.h); if (this.body) u.uBoatI.value.copy(this.body.matrixWorld).invert();
+    const sea = this.h - (this.up || 0); /* on her wings she is above the water she is over */ this.lev += (sea - this.lev) * 0.2; u.uLev.value = this.lev; const e = this.waves ? this.waves.hsAt(this.o.x, this.o.y) : 0; u.uMirK.value = e > 1e-9 ? 1 - 0.8 * Math.min(1, Math.max(0, (e - 0.5) / 1.3)) : 1; AIR.uWl.value.set(this.o.x, this.o.y, sea); if (this.body) u.uBoatI.value.copy(this.body.matrixWorld).invert();
   }
   // Mirror pass: the scene seen from below the surface, clipped at the waterline
   reflect(cam, w, h, keep = false) { // keep: last frame's mirror picture still does

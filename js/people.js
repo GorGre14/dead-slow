@@ -245,8 +245,15 @@ export const CREW = {
   rok: { id: 'rok', name: 'Rok', h: 1.81, skin: '#bd8260', hair: '#3a2a1c', hairY: 0.14, hairBack: -0.42, hairFront: 0.64, stubble: '#90684e', eyes: '#55663f', shorts: '#1f7a45', arm: 1.16, build: 1.02, sh: 1.04, leg: 0.07 },
   miha: { id: 'miha', name: 'Miha', h: 1.73, skin: '#dba98a', hair: '#a4552a', hairY: 0.12, hairBack: -0.45, hairFront: 0.62, eyes: '#8a6a3a', shorts: '#d9781f', arm: 0.96, build: 0.95, sh: 0.98, leg: 0.07 },
 };
+// friends of friends, for a crowded boat (FRIENDS in js/human.js)
+const FEM = [['maja', 'Maja', 1.66], ['eva', 'Eva', 1.73], ['tina', 'Tina', 1.67], ['nika', 'Nika', 1.8], ['sara', 'Sara', 1.71], ['ana', 'Ana', 1.65]], DUDES = [['luka', 'Luka', 1.83], ['jan', 'Jan', 1.79], ['matic', 'Matic', 1.77], ['ziga', 'Žiga', 1.88], ['tilen', 'Tilen', 1.87], ['gasper', 'Gašper', 1.75], ['anze', 'Anže', 1.82], ['blaz', 'Blaž', 1.84], ['urban', 'Urban', 1.81], ['jure', 'Jure', 1.89], ['domen', 'Domen', 1.72], ['nejc', 'Nejc', 1.87], ['vid', 'Vid', 1.76], ['aljaz', 'Aljaž', 1.9], ['bor', 'Bor', 1.8]];
+for (const [id, name, h] of FEM) CREW[id] = { ...CREW.lana, id, name, h, hair: '#4a3222', swim: '#a3305a' }; for (const [id, name, h] of DUDES) CREW[id] = { ...CREW.rok, id, name, h };
 // Who is on board: { post on the boat: id in CREW }. company.js explains the posts; company.cast is the key of the cast in use
 export const CASTS = {
   party: { name: 'The whole party', people: Object.fromEntries(['tony', 'iris', 'vida', 'fair', 'dark', 'lana', 'neza', 'zala'].map(id => [id, id])) },
   lads: { name: 'Only dudes', people: { tony: 'tony', iris: 'rok', vida: 'miha', fair: 'fair', dark: 'dark' } }, // nobody came
 };
+const MORE = { party: ['rok', 'maja', 'miha', 'eva', 'luka', 'tina', 'jan', 'nika', 'matic', 'sara', 'ziga', 'ana'], lads: DUDES.map(q => q[0]) };
+// the same for any number of people, five to twenty: { post: id in CREW }. 0 is the usual number. The first five have posts, so they always come along
+export function castOf(kind, n = 0) { const L = Object.entries((CASTS[kind] || CASTS.party).people); if (n) { for (const id of MORE[kind] || MORE.party) if (L.length < n) L.push([id, id]); L.length = Math.min(L.length, n); } return Object.fromEntries(L); }
+export const usual = kind => Object.keys((CASTS[kind] || CASTS.party).people).length;

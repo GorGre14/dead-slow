@@ -21,6 +21,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **You are one of the crew**: in first person you drink, smoke, toast, dance and talk nonsense with friends who look at you. The evening builds up: double vision, a deck that sways, slurred words, and too much of it puts you out until a friend wakes you.
 - **Your own hands**: in first person you take hold of the rope itself. Pull it in hand over hand, let it slip, or let it fly. Hoist and drop the sails at the mast, throw the anchor from the bow and hold its chain, throw the mooring lines, and yank the starter cord until the motor catches. A sheet that pulls harder than you do runs away with you. Meanwhile a mate holds the course. `js/hands.js` draws the hands, `js/ropework.js` holds the weights and the friction.
 - **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder. There are two loudspeakers far too big for the boat, and vodka and wine straight from the bottle. Hands close around whatever they hold: glass, bottle, cigarette or e-cigarette.
+- **A workshop**: day, race and storm sails or a big gennaker, five sail colours, a short or a tall carbon mast, two kinds of foils that lift her out of the water, the waves you want, and 5 to 20 people on board. Every choice changes how she looks and how she sails. `js/workshop.js` holds all of them.
 - **Two crews**: the whole party of eight, or only dudes, who are sad because no girls came. In the exercise of that name you cheer them up.
 - **Eyes and ears**: in first person your eyes adjust to the light, the sun dazzles and leaves a mark, spray lands on your face, and every sound comes from where it is made.
 - **The night after**: bring the boat into Portorož marina at nine in the evening with everybody drunk, squeeze eight people into a pickup, drive Obala to the Alaya club and stay until sunrise. A road that moves, a patrol car with a radar, a white bar, bottles with sparklers, dancing on the beat until the fireworks go up. `js/night/` holds all of it and loads only when it starts.
@@ -30,6 +31,8 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 ![Hoisting the main with your own hands](docs/hands.jpg)
 
 ![The container quay and the cruise quay in Koper](docs/koper.jpg)
+
+![The workshop, with twenty people on board](docs/workshop.jpg)
 
 ![The start menu, a sea chart of the coast](docs/menu.jpg)
 
@@ -77,7 +80,7 @@ On a phone, drag the lever and the helm and use the buttons. A gamepad works too
 npm test
 ```
 
-`node test/land.mjs` checks the coast and `node test/ships.mjs` the big ships. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`. `node test/ropework.mjs` checks the work by hand, `node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor.
+`node test/land.mjs` checks the coast and `node test/ships.mjs` the big ships. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`. `node test/workshop.mjs` checks that every choice in the workshop really changes how she sails. `node test/ropework.mjs` checks the work by hand, `node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor.
 
 ## Good to know
 
