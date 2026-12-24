@@ -135,7 +135,7 @@ export class PI702 {
   }
 
   rig(spec) {
-    const mx = this.mx = 0.7, Q = spec.rig || { k: 1, rise: 1, boom: 3, roach: 0.17, jibE: 3.05, jibK: 1, cloth: 'white' }, foot = this.cabTop(mx), top = sheer(mx) + 10.0 * Q.k, hound = sheer(mx) + 8.5 * Q.k, spar = Q.carbon ? ['gloss', '#1b1e21'] : ['metal', '#dfe3e6']; this.boomY = sheer(mx) + 0.92; const B = new Builder();
+    const mx = this.mx = 0.7, Q = spec.rig || { k: 1, len: 10.6, rise: 1, boom: 3.35, roach: 0.17, jibE: 3.05, jibK: 1, cloth: 'white' }, foot = this.cabTop(mx), top = sheer(mx) + Q.len, hound = sheer(mx) + 8.9 * Q.k, spar = Q.carbon ? ['gloss', '#1b1e21'] : ['metal', '#dfe3e6']; this.boomY = sheer(mx) + 0.92; const B = new Builder();
     // everything that comes down with the mast hangs in rigG, which turns about the mast foot; inside it, `up` has the boat's own axes again
     this.rigG = new THREE.Group(); this.rigG.position.set(0, foot, -mx); this.body.add(this.rigG); const up = this.rigUp = new THREE.Group(); up.position.set(0, -foot, mx); this.rigG.add(up);
     const mast = []; for (let i = 0; i <= 10; i++) { const k = i / 10, y = foot + (top - foot) * k, w = 0.062 * (1 - 0.35 * S(0.6, 1, k)), r = []; for (let j = 0; j <= 12; j++) { const a = j / 12 * Math.PI * 2; r.push([w * 0.72 * Math.cos(a), y, -mx + w * 1.15 * Math.sin(a)]); } mast.push(r); } B.sheet(...spar, mast, 'ring');
@@ -157,7 +157,7 @@ export class PI702 {
     // jib bundle lashed on the foredeck
     const J = new Builder(); J.tube('matte', '#d6cfb9', [[0.12, 1.12, -3.6], [0.24, 1.13, -3.0], [0.36, 1.11, -2.3], [0.3, 1.13, -1.95]], 0.085, 24, 8); for (const z of [-3.3, -2.8, -2.3]) J.tube('rope', '#c33', [[0.1, 1.04, z], [0.18, 1.2, z], [0.4, 1.18, z], [0.42, 1.04, z]], 0.01, 10, 5); this.jibBag = J.mesh(); this.body.add(this.jibBag);
     const cloth = Q.storm && Q.cloth === 'white' ? 'storm' : Q.cloth, main = sailMaterial('main', false, cloth), jib = sailMaterial('jib', false, cloth, Q.kite), J0 = Q.kite ? [5.62, 1.02] : [3.9, 1.06], J1 = [mx + 0.06, Q.kite ? top - 0.2 : hound - 0.15], jk = Q.jibK;
-    this.main = new Sail({ kind: 'main', tack: [mx - 0.07, this.boomY + 0.06], P: (10 * Q.k - 1.15) * Q.rise, E: E - 0.05, mat: main, roach: Q.roach, top: Q.top, number: NUMBER[cloth], ink: cloth === 'hell' ? '#fff6d6' : undefined }); up.add(this.main.mesh);
+    this.main = new Sail({ kind: 'main', tack: [mx - 0.07, this.boomY + 0.06], P: (Q.len - 1.1) * Q.rise, E: E - 0.05, mat: main, roach: Q.roach, top: Q.top, number: NUMBER[cloth], ink: cloth === 'hell' ? '#fff6d6' : undefined }); up.add(this.main.mesh);
     this.jib = new Sail({ kind: 'jib', tack: J0, head: [J0[0] + (J1[0] - J0[0]) * jk, J0[1] + (J1[1] - J0[1]) * jk], E: Q.jibE, mat: jib, kite: Q.kite, number: Q.kite ? NUMBER[cloth] : null, ink: cloth === 'hell' ? '#fff6d6' : undefined }); up.add(this.jib.mesh);
     // mainsheet tackle: redrawn each frame
     this.sheets = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 1, 5), std({ color: '#d9c23a', roughness: 0.9 })); this.body.add(m); return m; });
@@ -165,7 +165,7 @@ export class PI702 {
 
   // Two wings on arms that swing down from the gunwales, like a big foiling racer, and a small one under the rudder
   wings(spec) {
-    this.foils = new THREE.Group(); this.body.add(this.foils); this.arms = []; const f = spec.foil; if (!f) return; const hx = 1.32, hy = 0.62, dx = f.y - hx, dy = -f.d - hy, C = '#17191c';
+    this.foils = new THREE.Group(); this.body.add(this.foils); this.arms = []; const f = spec.foil; if (!f) return; const hx = spec.beam / 2 - 0.03, hy = 0.62, dx = f.y - hx, dy = -f.d - hy, C = '#17191c';
     const blade = (B, col, x0, x1, y0, chord, th, bend, tipCol) => { const rows = [], n = 14, m = 8; for (let i = 0; i <= n; i++) { const k = i / n, e = Math.abs(k * 2 - 1), c = chord * (1 - 0.55 * e ** 2.4), z0 = 0.16 * e * e, r = [], y = y0 + bend * e * e; for (let j = 0; j <= m; j++) { const u = j / m; r.push([x0 + (x1 - x0) * k, y + th * c * 3.0 * Math.sqrt(u) * (1 - u), z0 + (u - 0.35) * c]); } for (let j = m; j >= 0; j--) { const u = j / m; r.push([x0 + (x1 - x0) * k, y - th * c * 1.6 * Math.sqrt(u) * (1 - u), z0 + (u - 0.35) * c]); } rows.push(r); } B.sheet('gloss', col, rows, 'ring'); if (tipCol) { B.sheet('gloss', tipCol, rows.slice(0, 3).map(r => r.map(p => [p[0], p[1] + (p[1] - y0) * 0.02, p[2]])), 'ring'); B.sheet('gloss', tipCol, rows.slice(-3), 'ring'); } };
     for (const s of [1, -1]) {
       const g = new THREE.Group(), B = new Builder(); g.position.set(s * hx, hy, -0.15); const path = new THREE.CubicBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(s * dx * 0.95, 0.12, 0), new THREE.Vector3(s * dx * 1.12, dy * 0.45, 0), new THREE.Vector3(s * dx, dy, 0)), rows = [];
