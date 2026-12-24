@@ -29,6 +29,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **Two crews**: the whole party of nine, dressed for the sun or, in the evening and in a burja, in jumpers and sailing jackets (Captain Toni in red bib trousers), or only dudes, who are sad because no girls came. In the exercise of that name you cheer them up.
 - **Eyes and ears**: in first person your eyes adjust to the light, the sun dazzles and leaves a mark, spray lands on your face, and every sound comes from where it is made.
 - **The night after**: bring the boat into Portorož marina at nine in the evening with everybody drunk, squeeze eight people into a pickup, drive Obala to the Alaya club and stay until sunrise. A road that moves, a patrol car with a radar, a white bar, bottles with sparklers, dancing on the beat until the fireworks go up. `js/night/` holds all of it and loads only when it starts.
+- **Showcase**: no instruments and no task, only the coast and the boat. The camera wanders between thirteen places from Koper to Portorož, in changing light and weather, a storm and a burja among them. A touch shows two buttons for three seconds, one to leave and one to go somewhere else (Esc and the right arrow on a keyboard). `js/showcase.js` holds the places and the shots.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Toni. He says the boat is named after her two round blue fenders.
 
 ![Dancing at Alaya until the fireworks go up](docs/alaya.jpg)
