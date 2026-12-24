@@ -6,10 +6,10 @@ import { Play } from './ui-play.js';
 import { $, put, esc, clamp, deg, point, three, clock, ICON, STAR, stars, boatName, TIME, hide } from './ui-kit.js';
 
 const wide = () => innerWidth > 980 && innerHeight > 600, reduce = matchMedia('(prefers-reduced-motion: reduce)');
-const HOME = { marina: 'izola', pierS: 'izola', pierN: 'izola', piran: 'piran', customs: 'piran', race: 'piran', moon: 'strunjan', terminal: 'koper', koperPier: 'koper' }, WHOLE = { open: [1100, -2500], coasthop: [-1700, -2300] }; // these two sit out at sea on the small-scale chart
+const HOME = { marina: 'izola', pierS: 'izola', pierN: 'izola', piran: 'piran', customs: 'piran', race: 'piran', moon: 'strunjan', terminal: 'koper', koperPier: 'koper', portoroz: 'portoroz' }, WHOLE = { open: [1100, -2500], coasthop: [-1700, -2300] }; // these two sit out at sea on the small-scale chart
 const pinOf = sc => { const w = WHOLE[sc.id], a = w || sc.at || [0, -1500]; return { harbour: w ? 'bay' : HOME[sc.venue] || 'bay', x: a[0], z: a[1] }; };
 const rotOf = (sc, from) => VENUES[(from && sc.startVenue?.[from]) || sc.venue]?.frame.rot ?? 0, trueOf = sc => deg(sc.wind.true ?? sc.wind.from + rotOf(sc)); // rounds run in a turned frame, players see true directions
-const ORDER = ['izola', 'piran', 'strunjan', 'koper', 'bay'];
+const ORDER = ['izola', 'piran', 'portoroz', 'strunjan', 'koper', 'bay'];
 const KEYS = [['W S', 'Engine lever, ahead and astern'], ['Space', 'Neutral'], ['A D', 'Helm to port and starboard'], ['X', 'Helm midships'], ['Q E', 'Swing the outboard, or bow thruster'], ['1 to 5', 'Line: tap to throw or take in, hold to haul'], ['Shift + 1 to 5', 'Ease a line'], ['Alt + 1 to 5', 'Let a line go'], ['0', 'Let go all lines'], ['G', 'Let go the anchor, then brake or free the chain'], ['H', 'Heave in chain while held'], ['U J', 'Main and jib, up and down'], [', .', 'Ease and trim the sheets'], ['T', 'Crew trims the sails'], ['M', 'Music and dancing'], ['N', 'Cheers'], ['K', 'Somebody jumps in'], ['B', 'Everybody back aboard'], ['C', 'Next camera'], ['P V', 'Predicted track, force arrows'], ['F', 'Fast forward in open water'], ['R', 'Start again'], ['Esc', 'Pause']];
 const kbd = s => s.split(' ').map(k => k === 'to' || k === '+' ? k : `<kbd>${esc(k)}</kbd>`).join(' ');
 const diff = n => n ? `<span class="diff" role="img" aria-label="Difficulty ${n} of 5">${'<i class="on"></i>'.repeat(n)}${'<i></i>'.repeat(5 - n)}</span>` : '';

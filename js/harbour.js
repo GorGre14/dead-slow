@@ -22,6 +22,7 @@ export const VENUES = {
   terminal: { name: 'Koper, passenger quay', frame: quay([5829.4, -1629.3], [5717.6, -1573.8], 45), quay: [-16, 107], sites: [[5790, -1550, 230]] },
   koperPier: { name: 'Koper, customs pier', frame: FRAMES.koperPier, sites: [[5790, -1500, 200]] },
   moon: { name: 'Moon Bay', frame: new Frame([40, 20], [-3105, -412], 150), sites: [] },
+  portoroz: { name: 'Marina Portorož', frame: new Frame([0, 0], [-4205, 3280], 0), sites: [[-4170, 3350, 90]] },
   race: { name: 'Off Piran', frame: FRAMES.race, sites: [[-6430, 940, 200]] },
 };
 
@@ -106,6 +107,12 @@ export function buildHarbour(boat, seed = 5, venue = 'marina', far = false) {
   // ---- stern-to berths along Piran's south-east quay, bows to the harbour
   if (venue === 'piran') { const mp = Math.max(boat.beam, 2.9) + 1.15; H.medPitch = mp; for (let i = 0, x = V.quay[0] + 4.5; x < V.quay[1] - 3; x += mp, i++) H.slots['M' + i] = { id: 'M' + i, x, z: QUAY_Z + 1.3 + boat.loa / 2 + (boat.rudOver || 0), h: 180, kind: 'med' }; H.cut = b => b.pier === 'Piran quay'; }
   if (venue === 'customs') H.cut = b => b.pier === 'Piran customs';
+
+  // ---- Marina Portorož: a guest pontoon in the open corner of the basin, close to the car park. Invented; the real one has berths all round.
+  if (venue === 'portoroz') {
+    const [x0, z] = F.local(-4152, 3352), x1 = F.local(-4109, 3352)[0]; H.guest = { x: x0 + 11, z: z + 1.2 }; H.pontoons.push({ x0, z0: z - 1.2, x1, z1: z + 1.2 }); add({ pts: rect(x0, z - 1.2, x1, z + 1.2), kind: 'pontoon', h: 0.5 });
+    for (let x = x0 + 0.8; x < x1 - 3; x += 3.2) for (const s of [-1, 1]) cleat(x, z + s * 0.95, 0.6, 'guest');
+  }
 
   // ---- the rest of the real piers, and who lies on them
   for (const p of W.piers) { if (replaced.has(p)) continue; H.piers.push(p); const w = p.w / 2, near = inSite(...p.pts[0]);
