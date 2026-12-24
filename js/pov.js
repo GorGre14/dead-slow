@@ -62,14 +62,14 @@ export class Pov {
   unlock() { if (document.pointerLockElement === this.canvas) { this.freed = true; document.exitPointerLock(); } }
   // Your own head must not be in the way, but it still casts a shadow and shows in the water: only the picture for your eyes leaves it out
   behead(p, v) {
-    const b = p.body; if (!b.near) return; const hide = [...b.near.children.filter(o => o !== b.body), ...p.j.head.children.filter(o => o.isObject3D && !p.j[o.name])]; const keep = b.near.children[1]; // the swimwear stays
+    const b = p.body; if (!b.near) return; const hide = [...b.near.children.filter(o => o !== b.body), ...p.j.head.children.filter(o => o.isObject3D && !p.j[o.name])]; const worn = b.near.children.filter(o => o !== b.body && o.geometry?.attributes.edge); // swimwear and whatever else is cut from the body stays
     // seen from so near, the limbs need a finer skin than the others get
-    if (v) { const c = b.near.children[1]; b.rough ||= [b.body.geometry, c.geometry]; if (!b.fine) { b.fine = [refine(b.body.geometry), refine(c.geometry)]; b.split = 0; } b.body.geometry = b.fine[0]; c.geometry = b.fine[1]; b._f = ''; } else if (b.rough) { [b.body.geometry, b.near.children[1].geometry] = b.rough; b._f = ''; }
+    const skins = [b.body, ...worn]; if (v) { b.rough ||= skins.map(o => o.geometry); if (!b.fine) { b.fine = b.rough.map(refine); b.split = 0; } skins.forEach((o, i) => { o.geometry = b.fine[i]; }); b._f = ''; } else if (b.rough) { skins.forEach((o, i) => { o.geometry = b.rough[i]; }); b._f = ''; }
     if (v && !b.split) { // head and jaw to the end of the index, so the rest can be drawn without them
       const g = b.body.geometry, ix = g.index.array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, H = new Set(['head', 'jaw'].map(n => BODY.bones.indexOf(n))), on = i => { let w = 0, t = 0; for (let k = 0; k < 4; k++) { t += sw[i * 4 + k]; if (H.has(si[i * 4 + k])) w += sw[i * 4 + k]; } return w > t * 0.3; }, a = [], c = []; for (let i = 0; i < ix.length; i += 3) (on(ix[i]) || on(ix[i + 1]) || on(ix[i + 2]) ? c : a).push(ix[i], ix[i + 1], ix[i + 2]); ix.set(a); ix.set(c, a.length); g.index.needsUpdate = true; b.split = a.length;
     }
     const cut = (o, n) => { o.onBeforeRender = v ? (r, s, cam) => { if (cam === this.cams.cam) o.geometry.setDrawRange(0, n); } : () => {}; o.onAfterRender = v ? () => o.geometry.setDrawRange(0, Infinity) : () => {}; o.geometry.setDrawRange(0, Infinity); };
-    cut(b.body, b.split); for (const h of hide) if (h !== keep) h.traverse(o => { if (o.isMesh) cut(o, 0); });
+    cut(b.body, b.split); for (const h of hide) if (!worn.includes(h)) h.traverse(o => { if (o.isMesh) cut(o, 0); });
   }
 
   // ---- what the player does
