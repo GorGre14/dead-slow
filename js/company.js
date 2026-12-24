@@ -1,7 +1,7 @@
 // The people on board and what they do: Tony steers, the others take lines, fend off, hoist, drop the anchor, hike out, and lie in the sun when there is nothing to do.
 // No physics here: this only shows what crew.js and physics.js are doing. Body coordinates: x forward, y starboard; in three.js that is [y, height, -x].
 import * as THREE from 'three';
-import { Person, CREW, CASTS } from './people.js';
+import { Person, CREW, CASTS, castOf } from './people.js';
 import { Human } from './human.js';
 import { skin } from './pi702.js';
 import { Builder, std, canvasTex } from './kit.js';
@@ -49,11 +49,11 @@ function cup(c) { const B = new Builder(); B.bar('gloss', c, [0, 0, 0], [0, 0.1,
 
 const SEATED = new Set(['sit', 'kneesUp', 'rail', 'supine', 'flat', 'prone', 'hike', 'lounge', 'drink', 'sheet', 'sitDance', 'sitClap', 'crouch', 'fend', 'mope', 'chin', 'railMope']);
 // Four posts work the boat, named after those who usually fill them: iris at the bow, vida astern, fair and dark amidships. Guests have no post and sit where there is room. CASTS in people.js says who fills which.
-const MATES = ['iris', 'vida', 'fair', 'dark'];
+const FACES = 7, MATES = ['iris', 'vida', 'fair', 'dark'];
 export class Company {
   constructor(round, model, cast = 'party') {
     this.R = round; this.m = model; this.cast = round.sc.crew || (CASTS[cast] ? cast : 'party'); const b = round.b, D = this.D = new Deck(model, b), H = D.H; this.people = {}; this.key = {}; this.t = 0; this.scan = 0; this.quiet = 0; this.relaxT = 0; this.turn = 0; this.shock = 0; this.fend = null; this.sailT = {}; this.trimT = 0; this.last = {}; this.helmSide = 1; this.helmT = 0; this.warm = true; this.extra = new THREE.Group(); model.body.add(this.extra);
-    const who = CASTS[this.cast].people; this.hands = Object.keys(who).filter(id => id !== 'tony'); for (const id in who) { const p = this.people[id] = new Person(CREW[who[id]], Human); model.body.add(p.g); }
+    const who = castOf(this.cast, b.kit?.people); this.hands = Object.keys(who).filter(id => id !== 'tony'); for (const id in who) { const p = this.people[id] = new Person(CREW[who[id]], Human); model.body.add(p.g); }
     this.quay = this.berthSide(); const sail = !!(round.sc.sail || round.sc.far || round.goal.g.type === 'anchor'), bg = bag(); bg.position.set(-(D.CW - 0.22) * 0.9, D.model.q ? D.sole : D.bench + 0.01, -(D.c1 - 0.3)); bg.visible = sail; this.extra.add(bg); const cx = D.r0 + 0.32; [['#c9502c', 0.18], ['#2f7f86', 0.3]].forEach(([c, y]) => { const u = cup(c); u.position.set(y, D.top(cx) + (model.q ? 0 : 0.03), -cx); u.visible = sail && !model.q; this.extra.add(u); });
     this.sun = [this.D.at(D.r1 + (H - D.r1) * 0.42, 0.33, 0.06, 'supine'), this.D.at(D.r1 + (H - D.r1) * 0.42, -0.36, Math.PI - 0.1, 'flat')]; if (H > 5) { for (const s of this.sun) { s[2] = -(D.r1 + 0.95); s[0] *= 1.35; } } this.sun.forEach(s => { s[1] = this.surfAround(s) + 0.015; }); this.towels = this.sun.map((s, i) => { const t = towel(D, s, i + (b.loa > 10 ? 1 : 0)); this.extra.add(t); return t; });
     this.duck = 0; this.party = new Party(this, round, model); this.party.lines = BANTER; this.sea = this.party.group; // sea: those who are off the boat, and everything in the air
@@ -71,7 +71,11 @@ export class Company {
   byCleat(bp, pose) { const D = this.D, s = sg(bp[1]), end = bp[0] > D.H * 0.94, aft = bp[0] < -D.H * 0.8, x = end ? D.H * 0.8 : aft ? bp[0] + 0.32 : bp[0] - 0.3, lim = Math.max(0.12, D.edge(x) - 0.24); return this.footing(D.at(x, end ? 0.1 : s * Math.min(lim, Math.max(D.side(x), Math.abs(bp[1]) - 0.22)), end ? 0 : aft ? s * 2.3 : s * (bp[0] > D.H * 0.5 ? 1.0 : HALF), pose)); }
   hand(id) { const j = this.R.crew.job; if (!j || id && j.id !== id) return null; const p = this.people[this.job || this.who(j.id)]; return p ? p.hand('R', this._h ||= V()) : null; }
   talk(who) { for (const k in this.people) if (this.people[k].o.name.includes(who)) this.people[k].talk(2); }
-  detail(near) { for (const k in this.people) this.people[k].body.detail?.(near); }
+  // near: the camera is close enough for faces and fingers. On a crowded boat only the closest few get them
+  detail(near, cam = null) {
+    const P = Object.values(this.people); if (!near || P.length <= FACES + 1 || !cam) { for (const p of P) p.body.detail?.(near); return; }
+    if ((this.dn = (this.dn || 0) + 1) % 12 !== 1) return; const at = this.m.body.worldToLocal(V(cam.x, cam.y, cam.z)), D = P.map(p => [p.free ? 1e3 : p.pos.distanceTo(at) - (p.body._d ? 0.5 : 0), p]).sort((a, b) => a[0] - b[0]); D.forEach(([, p], i) => p.body.detail?.(i < FACES));
+  }
 
   // Decide what everybody does. want[id] = { k: key, sp, pose, gaze, hurry }
   plan(dt) {
@@ -103,7 +107,7 @@ export class Company {
     else if (this.cruise > 9) { const w = this.quay; put('iris', 'cr-f', this.spotFor('cr-f', () => D.at(D.r1 + 0.5, 0.05, 0.1, 'kneesUp'))); put('dark', 'rail0.42' + w, this.spotFor('rail0.42' + w, () => this.rail(w, 0.42, 'rail'))); put('vida', 'bench' + w, this.spotFor('bench' + w, () => this.bench(w, 0.75, 'sit'))); put('fair', 'cr-m', this.spotFor('cr-m', () => { const mx = R.b.mastX; return D.at(mx - 0.42, -0.36, 0, 'stand', 0, D.top(mx - 0.42)); }), { pose: 'mast', gaze: [0, 1.6, -30] }); }
     else if (sailing) { const S = [['dark', 0.12, 'rail'], ['iris', 0.42, 'rail'], ['fair', 0.72, 'rail']]; S.forEach(([id, k, p]) => put(id, 'rail' + k + wind, this.spotFor('rail' + k + wind, () => this.rail(wind, k, p)))); put('vida', 'bench' + wind, this.spotFor('bench' + wind, () => this.bench(wind, 0.75, 'sit'))); }
     else this.stations(put, tgt, local);
-    if (this.hands.length > MATES.length) this.guests(put, wind, sailing);
+    const many = this.hands.length > 8; if (this.hands.length > MATES.length && !(many && this.party.dancing)) this.guests(put, wind, sailing); if (many) this.crowd(put, wind, up > 0.1);
     // the boom comes across: everybody on their feet goes down
     if (this.duck > 0) for (const id in W) if (id !== 'tony' && !this.people[id].moving && !SEATED.has(W[id].pose)) W[id].pose = 'duck';
   }
@@ -112,6 +116,18 @@ export class Company {
     const D = this.D, close = this.R.sim.near.length || this.R.sim.lines.length, hs = -this.helmSide, S = [['b1' + hs, () => this.bench(hs, 0.8, 'sit')], ['b2' + hs, () => this.bench(hs, 0.25, 'sit')], ['fo', () => D.at(D.r1 + (D.H - D.r1) * 0.24, 0.1 * wind, 0.3, 'kneesUp')], ...(close ? [] : [0.46, 0.62, 0.06, 0.3, 0.78].map(k => ['r' + k, () => this.rail(wind, k, 'rail')])), ['bo', () => D.at(D.r1 + (D.H - D.r1) * 0.6, -0.1 * wind, -0.4, 'kneesUp')], ...(sailing ? [] : [1, -1].map(e => ['c' + e, () => D.at(D.r0 + 0.62, e * 0.32, e * 0.3, 'kneesUp')]))];
     const taken = [], full = sp => taken.some(q => Math.hypot(q[0] - sp[0], q[2] - sp[2]) < 0.58), spot = q => this.spotFor('g' + q[0] + wind, q[1]); for (const id in this.want) taken.push(this.want[id].sp); const seat = this.seats ||= {}, todo = this.hands.filter(id => !this.want[id] && !this.party.away(id));
     const take = (id, q) => { const sp = spot(q); if (full(sp)) return false; seat[id] = q[0]; taken.push(sp); put(id, 'g' + q[0] + wind, sp); return true; }; for (const id of todo) { const q = S.find(q => q[0] === seat[id]); if (!q || !take(id, q)) seat[id] = null; } for (const id of todo) if (!seat[id]) S.find(q => take(id, q));
+  }
+  // more people than the boat was built for: every bit of rail, bench, roof and foredeck, and dancing wherever there is room to stand
+  crowd(put, wind, sails) {
+    const D = this.D, c = this.crew20 ||= {}, dance = this.party.dancing, key = 'x' + (dance ? 'd' : 's') + (sails ? wind : 0), S = [], hs = this.helmSide, half = s => [-1.75, -2.35, -2.95].forEach((x, i) => { if (s === hs && i) return; S.push(['b' + s + i, () => { const sp = [...this.bench(s, 0.5, 'sit')]; sp[2] = -clamp(D.c1 + (x + 1.28) * (D.c1 - D.c0) / 2.24, D.c0 + 0.3, D.c1 - 0.42); return sp; }]); }), rails = (s, L) => L.forEach(k => S.push(['r' + s + k, () => this.rail(s, k, 'rail')]));
+    if (dance) { const st = (n, x, y, f) => S.push([n, () => D.at(x, y, f, 'danceStep')]), m = D.r1 - D.r0, F = D.H - D.r1;
+      st('a', D.r0 + m * 0.12, -Math.max(0.42, D.cw(D.r0 + 0.3) * 0.58), 0.4); st('b', D.r1 + F * 0.16, 0.5, 2.4); if (!sails) { st('c', D.r0 + m * 0.13, Math.max(0.42, D.cw(D.r0 + 0.3) * 0.58), -0.3); st('d', D.c1 - 0.45, 0.43, 3.4); st('e', D.c1 - 0.45, -0.43, 2.9); } st('f', D.r1 + F * 0.42, 0.42, 3.4); st('g', D.r1 + F * 0.66, 0.3, 2.6);
+      for (const s of [wind, -wind]) for (const k of [0.3, 0.72]) S.push(['s' + s + k, () => this.beside(s, k, 'danceStep')]); }
+    if (sails) { rails(wind, [0.02, 0.17, 0.32, 0.47, 0.62, 0.77, 0.92]); half(wind); half(-wind); S.push(['f1', () => D.at(D.r1 + (D.H - D.r1) * 0.2, wind * 0.4, 0.2, 'kneesUp')], ['f2', () => D.at(D.r1 + (D.H - D.r1) * 0.45, wind * 0.15, -0.2, 'kneesUp')], ['f3', () => D.at(D.r1 + (D.H - D.r1) * 0.68, 0, 0, 'kneesUp')]); rails(-wind, [0.1, 0.32, 0.55, 0.78, 0.95]); for (const e of [1, -1]) S.push(['c' + e, () => D.at(D.r0 + 0.45, e * 0.4, e * 0.3, 'kneesUp')], ['k' + e, () => D.at(D.r0 + 1.05, e * 0.42, e * 0.3, 'kneesUp')]); }
+    else { half(-hs); half(hs); rails(1, [0.1, 0.32, 0.55, 0.78, 0.95]); rails(-1, [0.1, 0.32, 0.55, 0.78, 0.95]); for (const e of [1, -1]) S.push(['c' + e, () => D.at(D.r0 + 0.45, e * 0.4, e * 0.3, 'kneesUp')], ['k' + e, () => D.at(D.r0 + 1.05, e * 0.42, e * 0.3, 'kneesUp')]); S.push(['f1', () => D.at(D.r1 + (D.H - D.r1) * 0.2, 0.3, 0.2, 'kneesUp')], ['f3', () => D.at(D.r1 + (D.H - D.r1) * 0.66, 0, 0, 'kneesUp')]); }
+    const close = !dance && !sails && (this.R.sim.near.length || this.R.sim.lines.length), taken = Object.values(this.want).map(w => w.sp), spot = q => this.spotFor(key + q[0] + hs, q[1]), full = sp => taken.some(q => Math.hypot(q[0] - sp[0], q[2] - sp[2]) < 0.44);
+    const take = (id, q) => { if (close && q[0][0] === 'r' && q[0].startsWith('r' + this.quay)) return false; const sp = spot(q); if (full(sp)) return false; c[id] = key + q[0]; taken.push(sp); const sad = this.party.moping, P = sp[4]; put(id, key + q[0] + hs, sp, { pose: P === 'danceStep' ? (this.party.hell > 0 ? 'cheer' : this.party.dance[id]) : sad && P === 'rail' ? 'railMope' : sad && P === 'kneesUp' ? 'kneesUp' : P }); return true; }; // no legs between the hull and the quay
+    const todo = this.hands.filter(id => !this.want[id] && !this.party.away(id)); for (const id of todo) { const q = S.find(q => key + q[0] === c[id]); if (!q || !take(id, q)) c[id] = null; } for (const id of todo) if (!c[id] && !S.some(q => take(id, q))) { const p = this.people[id]; if (!p.spot) put(id, 'last', this.spotFor('last', () => D.at(D.c1 - 1, 0, 0, 'crouch'))); }
   }
   far(id, f) { const p = this.people[id].pos; return Math.hypot(p.x - f.sp[0], p.z - f.sp[2]); }
   spotFor(k, make) { return (this.cache ||= {})[k] ||= make(); }
