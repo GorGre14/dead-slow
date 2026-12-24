@@ -50,7 +50,7 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | M, N | music and dancing, cheers |
 | K, B | somebody jumps in, everybody back aboard |
 | C, P, V | camera, predicted track, force arrows |
-| O | sunglasses on or off, in first person |
+| Shift + O | sunglasses on or off, in first person |
 | I | through your own eyes, and back. Mouse looks (click first), W A S D walks once you leave the helm with Enter, E uses or sits, Space holds on, Shift runs, X crouches, arrows look, Tab shows the instruments |
 | F | fast forward in open water |
 | R, Esc | start again, pause |
