@@ -92,8 +92,8 @@ export class Company {
       let id = this.who(j.id); if (W[id] && W[id].pose === 'brace') delete W[id]; if (this.party.away(id)) id = free(['dark', 'fair', 'vida', 'iris']) || 'tony'; if (id === 'tony' && hm === 'tony') delete W.tony; this.job = id; const sp = this.spotFor('line' + j.id, () => this.byCleat(j.c.bp, 'throwA')); put(id, 'line' + j.id, sp, { pose: j.d.rule === 'buoy' || j.d.rule === 'lazy' ? (j.t < j.T * 0.4 ? 'point' : 'crouch') : j.t < j.T * 0.42 ? 'throwA' : 'throwB', gaze: local(j.c.cleat.x, j.c.cleat.z), hurry: true }); }
     // lines being hauled or eased
     for (const l of sim.lines) if (l.haul) { let id = this.who(l.id); if (W[id] || this.party.away(id)) id = free(['dark', 'fair', 'vida', 'iris']); if (id) put(id, 'line' + l.id, this.spotFor('line' + l.id, () => this.byCleat(l.bp, 'haul')), { pose: 'haul', gaze: local(l.shore[0], l.shore[1]), hurry: true }); }
-    // anchor: one at the bow, looking down the chain
-    if (a && (a.mode === 'free' || a.haul)) { const id = free(['dark', 'fair']); if (id) put(id, 'anchor', this.spotFor('anchor', () => D.at(H * 0.8, 0.08, 0, 'crouch')), { pose: a.haul ? 'haul' : 'crouch', gaze: [0, -1, -H - 3], hurry: true }); }
+    // anchor: one at the bow, looking down the chain, unless the player stands there
+    const me = this.player?.free && this.people[this.player.id].pos; if (a && (a.mode === 'free' || a.haul) && !(me && -me.z > H * 0.5)) { const id = free(['dark', 'fair']); if (id) put(id, 'anchor', this.spotFor('anchor', () => D.at(H * 0.8, 0.08, 0, 'crouch')), { pose: a.haul ? 'haul' : 'crouch', gaze: [0, -1, -H - 3], hurry: true }); }
     // a fender under load: hands there
     if (this.fend) { const f = this.fend, id = f.id && !W[f.id] && !this.party.away(f.id) ? f.id : MATES.filter(q => !W[q] && !this.party.away(q)).sort((p, q) => this.far(p, f) - this.far(q, f))[0]; if (id) { f.id = id; put(id, 'fend' + f.k, f.sp, { pose: 'fend', gaze: [f.sp[0] * 2.2, 0.2, f.sp[2]], hurry: true }); } }
     // sails going up or down
