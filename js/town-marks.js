@@ -9,4 +9,4 @@ import { port } from './port.js';
 
 const PLACES = { piran, strunjan, izola, koper, portoroz }, all = k => Object.values(PLACES).flatMap(p => p[k] || []);
 export const SKIP = all('SKIP'), SPECIAL = all('SPECIAL');
-export function landmarks(M, R, lights) { for (const k in PLACES) PLACES[k].build(M(k), R, lights); port(M('port'), R); portoroz.alaya(M('alaya')); }
+export function landmarks(M, R, lights) { for (const k in PLACES) PLACES[k].build(M(k), R, lights, M); port(M('port'), R); portoroz.alaya(M('alaya')); }

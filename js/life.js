@@ -10,18 +10,19 @@ import { CAR_FIELDS } from './port.js';
 import { fleet } from './fleet.js';
 import { beach } from './beach.js';
 import { palms } from './palms.js';
+import { koperStreet } from './koper-street.js';
 import { ACT, HAS, Crowd, person } from './folk.js';
 
 const PI2 = Math.PI * 2, D = Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), S = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 // Where people swim: [x, z, radius, how many]. Towels lie on whatever is there: shingle, lawn or the warm stone of a promenade.
-const BEACHES = [[466, -745, 60, 30], [-470, 330, 110, 34], [-5000, 2440, 130, 46], [-6600, 500, 130, 30], [-6785, 525, 50, 12], [-5350, 1085, 90, 24], [-3850, 270, 100, 24], [5420, -920, 90, 26], [-3150, -285, 130, 10], [-2060, -45, 90, 12]];
-const JUMPS = [[455, -715, 4], [-6780, 505, 3], [-6470, 1090, 3], [5230, -745, 2]]; // rocks and quays the young jump from
+const BEACHES = [[466, -745, 60, 30], [-470, 330, 110, 34], [-5000, 2440, 130, 46], [-6600, 500, 130, 30], [-6785, 525, 50, 12], [-5350, 1085, 90, 24], [-3850, 270, 100, 24], [5420, -920, 90, 26], [5934, -1672, 38, 26], [-3150, -285, 130, 10], [-2060, -45, 90, 12]];
+const JUMPS = [[455, -715, 4], [-6780, 505, 3], [-6470, 1090, 3], [5230, -745, 2], [5832, -1634, 3]]; // rocks and quays the young jump from
 const BARS = [[540, -748], [-4930, 2448], [-6640, 640], [5560, -1030]]; // a counter, two loudspeakers and people who stay too long
 
 export class Life {
   constructor() {
     const t0 = performance.now(), R = this.R = rng(61); this.group = new THREE.Group(); this.group.name = 'life'; this.crowd = new Crowd(); this.group.add(this.crowd.group); this.still = []; this.walkers = []; this.aboard = []; this.boats = []; this.jumpers = []; this.events = []; this.hs = this.grid(); this.stat = {};
-    this.lanes(); this.cafes(); this.beaches(); this.bars(); this.lawns(); this.cars(); this.road(); this.puffs(); this.cam = [0, 0]; this.near = []; this.scan = 0; this.sx = this.sz = 1e9; this.stat.people = this.still.length + this.walkers.length + this.jumpers.length + this.mowers.length; this.stat.ms = Math.round(performance.now() - t0);
+    this.lanes(); this.cafes(); this.beaches(); this.bars(); this.lawns(); this.cars(); this.road(); this.puffs(); this.koper = koperStreet(); this.group.add(this.koper.group); this.cam = [0, 0]; this.near = []; this.scan = 0; this.sx = this.sz = 1e9; this.stat.people = this.still.length + this.walkers.length + this.jumpers.length + this.mowers.length; this.stat.ms = Math.round(performance.now() - t0);
   }
   grid() { const m = new Map(); for (const [x, z, w, d] of houses()) { const r = Math.hypot(w, d) / 2 + 1, k = Math.floor(x / 40) * 9999 + Math.floor(z / 40); (m.get(k) || m.set(k, []).get(k)).push([x, z, r, 0.5 * Math.max(w, d) + 1]); } return m; }
   free(x, z) { if (nightGround(x, z)) return false; const i = Math.floor(x / 40), j = Math.floor(z / 40); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const h of this.hs.get((i + a) * 9999 + j + b) || []) if (Math.hypot(x - h[0], z - h[1]) < h[3]) return false; return true; }
@@ -101,7 +102,7 @@ export class Life {
   // height(x, z): the sea in the local frame. me: your boat. Returns what could be heard: splashes and cheers, in world metres
   update(t, dt, cam, me, height) {
     const F = this.frame; if (!F) return []; this.events.length = 0; const c = this.cam = F.world(cam.position.x, cam.position.z), sea = height ? (X, Z) => { const l = F.local(X, Z); return height(l[0], l[1]); } : () => 0, W = this.crowd, m = me ? F.world(me.x, me.z) : null, FAR = 640000, d2 = (x, z) => (x - c[0]) ** 2 + (z - c[1]) ** 2; W.begin(t); this.pm.uniforms.uT.value = t; this.pm.uniforms.uPx.value = innerHeight * 1.2; if (dt > 0.2) dt = 0.2;
-    this.scan -= dt; if (this.scan <= 0 || Math.hypot(c[0] - this.sx, c[1] - this.sz) > 60) { this.scan = 5; [this.sx, this.sz] = c; const all = this.night ? this.still.filter(q => !q.swim && !q.day) : this.still; this.near = [...all, ...this.boats].map(q => [d2(q.x, q.z), q]).filter(q => q[0] < FAR).sort((a, b) => a[0] - b[0]).slice(0, 460).map(q => q[1]); this.loungers.visible = Math.hypot(c[0] + 4720, c[1] - 2400) < 900; this.palms.visible = this.palms.userData.near(c[0], c[1]); this.carMesh.visible = Math.hypot(c[0] - 6700, c[1] + 2600) < 2600; }
+    this.scan -= dt; if (this.scan <= 0 || Math.hypot(c[0] - this.sx, c[1] - this.sz) > 60) { this.scan = 5; [this.sx, this.sz] = c; const all = this.night ? this.still.filter(q => !q.swim && !q.day) : this.still; this.near = [...all, ...this.boats].map(q => [d2(q.x, q.z), q]).filter(q => q[0] < FAR).sort((a, b) => a[0] - b[0]).slice(0, 460).map(q => q[1]); this.loungers.visible = Math.hypot(c[0] + 4720, c[1] - 2400) < 900; this.palms.visible = this.palms.userData.near(c[0], c[1]); this.koper.near(c[0], c[1]); this.carMesh.visible = Math.hypot(c[0] - 6700, c[1] + 2600) < 2600; }
     // whoever goes, goes; those on foot stop and wave when you come close
     for (const e of this.aboard) { const o = e.e.o, g = e.e.g, h = o.deg * D, x = o.x + Math.cos(h) * e.a - Math.sin(h) * e.b, z = o.z + Math.sin(h) * e.a + Math.cos(h) * e.b, d = d2(x, z); if (d < FAR) W.put(e.q, d, x, g.position.y + e.y + Math.sin(g.rotation.z) * e.a, z, e.q.h + h); }
     for (const q of this.walkers) { const p = this.paths[q.k0], n = p.length - 1; q.s += q.v * q.dir * dt * (q.chat > 0 ? 0 : 1); if (q.s < 0 || q.s > n * 5 - 0.01) { q.dir = -q.dir; q.s = clamp(q.s, 0, n * 5 - 0.01); } const i = Math.floor(q.s / 5), f = q.s / 5 - i, a = p[i], b = p[i + 1]; if (d2(a[0], a[2]) > FAR) continue; const tx = b[0] - a[0], tz = b[2] - a[2], l = Math.hypot(tx, tz) || 1, ux = tx / l * q.dir, uz = tz / l * q.dir, x = a[0] + tx * f - uz * q.side, z = a[2] + tz * f + ux * q.side; let h = Math.atan2(uz, ux), act = q.act; if (m && q.act === ACT.walk) { const g = Math.hypot(x - m[0], z - m[1]); q.chat = g < 42 && q.ph < 0.55 ? Math.min(1, q.chat + dt) : Math.max(0, q.chat - dt); if (q.chat > 0) { act = ACT.cheer; h = Math.atan2(m[1] - z, m[0] - x); } } const keep = q.act; q.act = act; W.put(q, d2(x, z), x, a[1] + (b[1] - a[1]) * f, z, h); q.act = keep; }
