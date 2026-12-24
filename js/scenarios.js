@@ -120,6 +120,17 @@ export const SCENARIOS = [
     },
   },
   {
+    id: 'lads', venue: 'moon', title: 'Only dudes', place: 'Strunjan, on a buoy in Moon Bay', diff: 1, time: 'golden', wind: wind(158, 4, 6), par: 200, crew: 'lads', social: true,
+    goal: 'Five men, one boat, no girls. Cheer them up until the whole boat shouts Hell yeah.',
+    brief: 'Miha was in charge of the invitations. The speakers are huge, the vodka is cold, the evening is perfect and nobody came.',
+    how: ['They put on a sad song. Press M for something happier.', 'Press N for a toast. It helps a little every time.', 'Press K and push somebody overboard, in a friendly way. B brings them back.', 'Once spirits are up they dance. Keep going until the bar is full.'],
+    titles: ['', 'Better than nothing', 'Not bad for five men', 'Who needs girls?'],
+    setup(H, b, { wind: w }) {
+      H.moorings([[30, 6], [78, 14], [22, 40], [66, -8], [46, 50], [84, 40]], [0], w - 5); const bu = H.buoys[0], h = w * Math.PI / 180, d = b.loa / 2 + 1.2;
+      return { rig: 'buoy', lines: ['buoy'], start: { x: bu.x - Math.sin(h) * d, z: bu.z + Math.cos(h) * d, h: w }, goal: { type: 'cheer', hold: 5 } };
+    },
+  },
+  {
     id: 'buoy', venue: 'moon', title: 'Buoy under sail', place: 'Strunjan, Moon Bay moorings', diff: 3, time: 'midday', wind: wind(165, 9, 12), par: 150, sail: true, noEngine: true,
     goal: 'Pick up the free buoy under sail, then drop the sails.',
     brief: 'A jugo comes down off the cliffs and the engine stays off. Your brake is the wind: point at it and she stops.',
@@ -231,4 +242,5 @@ export const SCENARIOS = [
 ];
 // Where each exercise is on the coast (world metres) and the wind in its own frame
 const SPOT = { first: [-36, 46], finger: [-54, -12], backout: [-66, -12], blownoff: [46, -66], gap: [45, -66], sternto: [-48, -62], anchor: [-30, -62], raft: [45, -62], ferry: [124, -8], pinned: [45, -66], lunch: [20, -40], buoy: [30, 6], dead: [-33, -18], daysail: [-100, -400], cans: [0, 330], coasthop: [-3000, -900], bora: [-57, -12], open: [0, -300], neverin: [-60, 60], burja: [-60, 420], alaya: [-60, -150] };
+SPOT.lads = [2, 22];
 for (const s of SCENARIOS) { const F = VENUES[s.venue].frame; s.wind.from = ((s.wind.true - F.rot) % 360 + 360) % 360; s.at = F.world(...SPOT[s.id]); s.harbour = VENUES[s.venue].name; }

@@ -11,10 +11,12 @@
 //   lean, pitch                      radians the body should turn about the boat's z (aft) and x (starboard) axes to stay upright
 //   beat                             beats of the music so far, for the dances;  twirl()  once round on the spot
 //   say, laugh                       seconds of talking and laughing left;  still = true keeps the hands quiet while talking
+//   blue, tipsy                      sighs now and then;  0 .. 1, how unsteady the drinks have made them. smile may be negative
 //   free, spin                       off the deck (jumping, swimming): pos is then the hips, and spin tips the whole body over backwards
 //   gripTo = { L, R }                fingers around something held, or null for what the pose wants
 //   update(dt, t)                    once per frame, and after it
 //   reach('L' | 'R', Vector3, w)     puts a hand on a point in the boat's coordinates
+//   hold('L' | 'R', prop, P, Q, w, dt, pole?)   takes a prop from held() in that hand, fingers around it, and brings it to position P and turn Q in the world
 //   hand('L' | 'R', out?)            world position of the grip;  grip.L / grip.R: fingers, 0 open .. 1 fist
 //   dim                              { hipY, upperArm, foreArm, thigh, shin, foot, hand, shoulder, hip, height, eye, head } in metres
 //
@@ -27,6 +29,7 @@
 import * as THREE from 'three';
 import { Builder, std, mats } from './kit.js';
 import { MOVES, POSED_MOVES } from './moves.js';
+import { gripOf } from './grips.js';
 
 const RIG = { // the stand-in, for 1.78 m
   hips: [null, 0, 0, 0], spine: ['hips', 0, 0.1, 0], chest: ['spine', 0, 0.2, 0], neck: ['chest', 0, 0.245, 0.002], head: ['neck', 0, 0.085, -0.012], jaw: ['head', 0, 0.05, -0.03],
@@ -69,14 +72,14 @@ const P = {
 Object.assign(P, POSED_MOVES);
 export const POSES = Object.keys(P);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, S = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, wrap = a => { a %= 2 * Math.PI; return a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a; }, V3 = (x, y, z) => new THREE.Vector3(x, y, z), QN = () => new THREE.Quaternion();
-const TELL = new Set(['stand', 'hip', 'sit', 'lounge', 'rail', 'mast', 'drink', 'kneesUp', 'ready']); // poses with hands to spare
+const TELL = new Set(['stand', 'hip', 'sit', 'lounge', 'rail', 'mast', 'drink', 'kneesUp', 'ready', 'mope', 'chin', 'railMope', 'gloom']); // poses with hands to spare
 const ZERO = [0, 0, 0], A1 = V3(), A2 = V3(), A3 = V3(), M1 = new THREE.Matrix4(), E1 = new THREE.Euler(), Q1 = QN(), Q2 = QN(), Q3 = QN(), QL = QN(), QH = QN(), XX = V3(1, 0, 0), YY = V3(0, 1, 0), ZZ = V3(0, 0, 1);
 
 export class Person {
   constructor(look, Body = null) {
     this.o = look; const b = this.body = Body ? new Body(look.id) : new Standin(look); this.j = b.j; this.dim = b.dim; this.grip = b.grip; this.K = b.dim.height / 1.78; this.g = new THREE.Group(); this.g.add(b.group); this.cur = {}; for (const n of POSED) this.cur[n] = [0, 0, 0];
     this.pose = 'stand'; this.pos = V3(); this.t = Math.random() * 9; this.path = []; this.face = this.wantFace = this.cyc = this.pace = this.duck = this.lean = this.pitch = this.yaw = this.nod = this.via = this.gait = this.say = this.smile = this.act = 0; this.gaze = null; this.hurry = false; this.work = 1; this.hipY = b.dim.hipY; this.hx = [0, 0, 0]; this.off = 0; this.ik = 1; this.feet = [0, 1].map(i => ({ x: (i ? 1 : -1) * 0.1, f: 0, p: 0, y: 0, o: 0.12 })); this.fk = [0, 1].map(() => [QN(), QN(), QN()]);
-    this.beat = this.laugh = this.spin = this.tw = 0; this.free = this.still = false; this.gripTo = { L: null, R: null }; this.mw = {}; this.mo = Object.fromEntries([...POSED, ...LEGS].map(n => [n, [0, 0, 0]])); this.mh = [0, 0, 0, 0, 0]; this.mf = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    this.beat = this.laugh = this.spin = this.tw = 0; this.tipsy = 0; this.blue = this.free = this.still = false; this.gripTo = { L: null, R: null }; this.mw = {}; this.mo = Object.fromEntries([...POSED, ...LEGS].map(n => [n, [0, 0, 0]])); this.mh = [0, 0, 0, 0, 0]; this.mf = [[0, 0, 0, 0], [0, 0, 0, 0]];
     this.wear(look);
   }
   // things to wear or hold hang on the joints, so they fit either body
@@ -98,8 +101,8 @@ export class Person {
 
   // dances, laughter and swimming strokes, faded in and out, summed into mo (joints), mh (hips) and mf (feet)
   motion(dt, name, q, snap) {
-    const { mw, mo, mh, mf } = this; for (const n in mo) mo[n].fill(0); mh.fill(0); mf[0].fill(0); mf[1].fill(0); this.laugh = Math.max(0, this.laugh - dt); const on = { [name]: 1, laugh: this.laugh > 0, tell: this.say > 0 && !this.still && TELL.has(name), sway: this.nods && TELL.has(name) }; for (const k in on) if (on[k] && MOVES[k]) mw[k] ??= 0;
-    for (const k in mw) { const w = mw[k] = mw[k] + ((on[k] ? 1 : 0) - mw[k]) * (snap ? 1 : 1 - Math.exp(-dt * (this.free ? 9 : 5))); if (w < 0.005 && !on[k]) { delete mw[k]; continue; }
+    const { mw, mo, mh, mf } = this; for (const n in mo) mo[n].fill(0); mh.fill(0); mf[0].fill(0); mf[1].fill(0); this.laugh = Math.max(0, this.laugh - dt); const on = { [name]: 1, laugh: this.laugh > 0, tell: this.say > 0 && !this.still && TELL.has(name), sway: this.nods && TELL.has(name), sigh: this.blue && !!name && !this.free, tipsy: name && !this.free ? this.tipsy : 0 }; for (const k in on) if (on[k] && MOVES[k]) mw[k] ??= 0;
+    for (const k in mw) { const w = mw[k] = mw[k] + (+(on[k] || 0) - mw[k]) * (snap ? 1 : 1 - Math.exp(-dt * (this.free ? 9 : 5))); if (w < 0.005 && !on[k]) { delete mw[k]; continue; }
       MOVES[k](this.beat, (n, x, y = 0, z = 0) => { const a = mo[n]; a[0] += x * w; a[1] += y * w; a[2] += z * w; }, (...v) => { for (let i = 0; i < 5; i++) mh[i] += v[i] * w; }, (i, ...v) => { for (let c = 0; c < 4; c++) mf[i][c] += v[c] * w; }, q); }
     if (this.tw) { this.tw = Math.min(1, this.tw + dt / 1.5); if (this.tw >= 1) this.tw = 0; }
   }
@@ -110,10 +113,26 @@ export class Person {
     const ca = (U * U + D * D - F * F) / (2 * U * D), sa = Math.sqrt(Math.max(0, 1 - ca * ca)), p = A2.set(...(pole || [e * 0.55, -1, 0.45])); p.addScaledVector(d, -p.dot(d)).normalize(); const E = A3.copy(d).multiplyScalar(ca).addScaledVector(p, sa), Y = E.clone().negate(), Z = d.clone().multiplyScalar(D).addScaledVector(E, -U); Z.addScaledVector(E, -Z.dot(E)).normalize().negate(); M1.makeBasis(V3().crossVectors(Y, Z), Y, Z); a.quaternion.slerp(Q1.setFromRotationMatrix(M1), w);
     f.quaternion.slerp(Q1.setFromAxisAngle(XX, Math.PI - Math.acos(clamp((U * U + F * F - D * D) / (2 * U * F), -1, 1))), w); const h = this.j['ha' + side].rotation; h.x *= 1 - w; h.z *= 1 - w;
   }
+  // The arm for a wrist at d, in the axes of the collarbone: [upper arm, elbow bend]
+  arm(side, d, pole) {
+    const U = this.dim.upperArm, F = this.dim.foreArm, D = clamp(d.length(), 0.14, U + F - 0.004), u = d.clone().normalize(), ca = clamp((U * U + D * D - F * F) / (2 * U * D), -1, 1), p = V3(...pole); p.addScaledVector(u, -p.dot(u)).normalize(); const E = u.clone().multiplyScalar(ca).addScaledVector(p, Math.sqrt(1 - ca * ca)), Y = E.clone().negate(), Z = u.multiplyScalar(D).addScaledVector(E, -U); Z.addScaledVector(E, -Z.dot(E)).normalize().negate(); M1.makeBasis(V3().crossVectors(Y, Z), Y, Z);
+    return [QN().setFromRotationMatrix(M1), QN().setFromAxisAngle(XX, Math.PI - Math.acos(clamp((U * U + F * F - D * D) / (2 * U * F), -1, 1)))];
+  }
+  hold(side, prop, P, Q, w = 1, dt = 1 / 60, pole = null) {
+    const j = this.j, G = gripOf(this.body, side, prop), h = j['ha' + side], a = j['sh' + side], f = j['el' + side], e = side === 'L' ? -1 : 1, st = (this.hs ||= {})[side] ||= {}, po = pole || [e * 0.55, -1, 0.3]; if (prop.parent !== h) { h.add(prop); st.phi = undefined; } if (this.body.holds) this.body.holds[side] = { fingers: G.fingers, w };
+    const gi = G.q.clone().invert(), W = QN(), C = QN(), spin = QN(), hq = QN(), at = V3(), sh = V3(), solve = phi => { // the prop may turn about its own length: phi is where the wrist is
+      hq.copy(Q).multiply(spin.setFromAxisAngle(YY, phi)).multiply(gi); at.copy(P).sub(V3().copy(G.p).applyQuaternion(hq)).sub(sh).applyQuaternion(C); const [u, b] = this.arm(side, at, po), want = QN().copy(C).multiply(hq), rel = u.clone().multiply(b).invert().multiply(want); return { u, b, rel }; };
+    for (let k = 0; k < 2; k++) { // twice, because the collarbone follows the arm
+      a.getWorldPosition(sh); a.parent.getWorldQuaternion(W); C.copy(W).invert();
+      if (!k) { if (st.phi === undefined || (st.n = (st.n || 0) + 1) % 8 === 0) { let best = 1e9, to = 0; for (let i = 0; i < 16; i++) { const phi = i / 8 * Math.PI, { rel: r } = solve(phi), bend = 2 * Math.acos(clamp(Math.hypot(r.y, r.w), 0, 1)), tw = wrap(2 * Math.atan2(r.y, r.w)), c = bend * bend + 0.35 * Math.max(0, Math.abs(tw) - 0.8) ** 2 + (st.phi === undefined ? 0 : 0.06 * Math.abs(wrap(phi - st.phi))); if (c < best) { best = c; to = phi; } } st.to = to; st.phi ??= to; } st.phi = wrap(st.phi + clamp(wrap(st.to - st.phi), -1.2, 1.2) * Math.min(1, dt * 6)); }
+      const s = solve(st.phi); if (!k) { st.a0 = a.quaternion.clone(); st.f0 = f.quaternion.clone(); st.h0 = h.quaternion.clone(); } a.quaternion.copy(st.a0).slerp(s.u, w); f.quaternion.copy(st.f0).slerp(s.b, w); h.quaternion.copy(st.h0).slerp(s.rel, w); this.body.settle(0); a.parent.updateWorldMatrix(false, true);
+    }
+    prop.position.copy(G.p); prop.quaternion.copy(G.q).multiply(spin.setFromAxisAngle(YY, -st.phi)); prop.updateWorldMatrix(true, true);
+  }
   hand(side, out = V3()) { const h = this.j['ha' + side]; h.updateWorldMatrix(true, false); return h.localToWorld(out.set(side === 'L' ? 0.02 : -0.02, -this.dim.hand * 0.85, -0.01)); }
 
   update(dt, t) {
-    this.t += dt; const j = this.j, D = this.dim, K = this.K, want = this.path.length ? 'stand' : P[this.pose] ? this.pose : 'stand', q = this.t, snap = this.snap; this.snap = false;
+    if (this.body.holds) this.body.holds.L = this.body.holds.R = null; this.t += dt; const j = this.j, D = this.dim, K = this.K, want = this.path.length ? 'stand' : P[this.pose] ? this.pose : 'stand', q = this.t, snap = this.snap; this.snap = false;
     if (this.was !== want) { const a = P[this.was] || P.stand, b = P[want]; if (!snap && !this.free && ((a.l || 0) !== (b.l || 0) || (a.s && !b.s))) this.via = b.l || a.l ? 0.8 : 0.35; this.was = want; } if (this.via > 0) this.via -= dt; // lying down and getting up go through a crouch
     // walking: speed eases in and out, the feet turn over with the distance covered
     const T = this.path[0]; let step = 0; if (T && this.via <= 0) {
@@ -149,7 +168,7 @@ export class Person {
       const w = this.ik, hp = j['hp' + s].quaternion.copy(a).slerp(Q1, w), kn = j['kn' + s].quaternion.copy(b).slerp(Q3, w); Q2.copy(QH).invert().multiply(hp).multiply(kn).invert().multiply(Q1.setFromAxisAngle(YY, out)).multiply(Q3.setFromAxisAngle(XX, p)); j['ft' + s].quaternion.copy(c).slerp(Q2, w); j['to' + s].rotation.x = w * clamp(-p, 0, 0.9);
     }
     const turn = this.face + 2 * Math.PI * S(0, 1, this.tw); this.g.position.copy(HP).applyAxisAngle(YY, turn).add(this.pos); this.g.rotation.set(0, turn, 0);
-    for (const s of 'LR') this.grip[s] += ((this.gripTo[s] ?? B.g ?? 0.15) - this.grip[s]) * r; const m = this.body.face; if (m) { this.say = Math.max(0, this.say - dt); m.open = this.laugh > 0 ? 0.45 + 0.25 * Math.sin(q * 11) : this.say > 0 ? 0.25 + 0.3 * Math.sin(q * 17) * Math.sin(q * 7.3) : m.open * 0.8; m.smile += (Math.max(this.smile, this.laugh > 0 ? 1 : 0, name === 'cheer' || name === 'flex' ? 0.9 : low ? 0.35 : 0.1) - m.smile) * Math.min(1, dt * 4); } const hw = name === 'hip' && W < 0.3 ? 1 : 0; this.onHip = (this.onHip || 0) + (hw - (this.onHip || 0)) * r; if (this.onHip > 0.02 && this.g.parent) { this.g.updateWorldMatrix(true, true); this.reach('R', this.g.parent.worldToLocal(j.hips.localToWorld(V3(D.hip[0] + 0.075, 0.115, 0.01))), this.onHip, [0.9, -0.15, 0.55]); j.haR.rotation.set(-0.5 * this.onHip, 0.5 * this.onHip, 0); } this.body.settle(dt);
+    for (const s of 'LR') this.grip[s] += ((this.gripTo[s] ?? B.g ?? 0.15) - this.grip[s]) * r; const m = this.body.face; if (m) { this.say = Math.max(0, this.say - dt); m.open = this.laugh > 0 ? 0.45 + 0.25 * Math.sin(q * 11) : this.say > 0 ? 0.25 + 0.3 * Math.sin(q * 17) * Math.sin(q * 7.3) : m.open * 0.8; m.smile += ((this.smile < 0 && !(this.laugh > 0) ? this.smile : Math.max(this.smile, this.laugh > 0 ? 1 : 0, name === 'cheer' || name === 'flex' ? 0.9 : low ? 0.35 : 0.1)) - m.smile) * Math.min(1, dt * 4); } const hw = name === 'hip' && W < 0.3 ? 1 : 0; this.onHip = (this.onHip || 0) + (hw - (this.onHip || 0)) * r; if (this.onHip > 0.02 && this.g.parent) { this.g.updateWorldMatrix(true, true); this.reach('R', this.g.parent.worldToLocal(j.hips.localToWorld(V3(D.hip[0] + 0.075, 0.115, 0.01))), this.onHip, [0.9, -0.15, 0.55]); j.haR.rotation.set(-0.5 * this.onHip, 0.5 * this.onHip, 0); } this.body.settle(dt);
   }
   dispose() { this.body.dispose?.(); if (this.shades) this.shades.traverse(o => o.geometry?.dispose()); this.g.removeFromParent(); }
 }
@@ -216,4 +235,15 @@ export const CREW = {
   // The lads: Nace, short fair hair and navy trunks; Bine, short dark hair, round amber sunglasses and royal blue trunks
   fair: { id: 'fair', name: 'Nace', h: 1.83, skin: '#d6a27c', hair: '#a8875a', hairY: 0.12, hairBack: -0.45, hairFront: 0.62, eyes: '#5b7f94', shorts: '#23436f', arm: 1.08, build: 1.0, sh: 1.03, leg: 0.07 },
   dark: { id: 'dark', name: 'Bine', h: 1.86, skin: '#cf9873', hair: '#2a2019', hairY: 0.14, hairBack: -0.42, hairFront: 0.64, stubble: '#a87e64', eyes: '#4a3524', shorts: '#2746b8', arm: 1.0, build: 0.97, sh: 1.02, shades: 'round', rim: '#c8842a', lens: '#2a1a0c', leg: 0.07 },
+  // more friends, mixed from the bodies above (MIX in js/human.js): Lana, blonde in turquoise; Neža, red-haired in yellow; Zala, black hair and white; Rok, green trunks and his cap on backwards; Miha, ginger in orange
+  lana: { id: 'lana', name: 'Lana', fem: true, h: 1.69, skin: '#d8a583', hair: '#d9b777', hairFront: 0.6, hairBack: -0.6, hairdo: 'pony', eyes: '#4f7f9b', swim: '#1f9d94', arm: 0.84, sh: 0.86, leg: 0.13 },
+  neza: { id: 'neza', name: 'Neža', fem: true, h: 1.78, skin: '#dcae90', hair: '#8c3a1c', hairFront: 0.6, hairBack: -0.6, hairdo: 'bun', shades: 'round', rim: '#f2efe6', lens: '#23141c', swim: '#e8b92c', arm: 0.84, sh: 0.86, leg: 0.13 },
+  zala: { id: 'zala', name: 'Zala', fem: true, h: 1.7, skin: '#a06c4c', hair: '#15100f', hairFront: 0.6, hairBack: -0.6, hairdo: 'pony', eyes: '#3a2618', swim: '#f0efe8', arm: 0.84, sh: 0.86, leg: 0.13 },
+  rok: { id: 'rok', name: 'Rok', h: 1.81, skin: '#bd8260', hair: '#3a2a1c', hairY: 0.14, hairBack: -0.42, hairFront: 0.64, stubble: '#90684e', eyes: '#55663f', shorts: '#1f7a45', arm: 1.16, build: 1.02, sh: 1.04, leg: 0.07 },
+  miha: { id: 'miha', name: 'Miha', h: 1.73, skin: '#dba98a', hair: '#a4552a', hairY: 0.12, hairBack: -0.45, hairFront: 0.62, eyes: '#8a6a3a', shorts: '#d9781f', arm: 0.96, build: 0.95, sh: 0.98, leg: 0.07 },
+};
+// Who is on board: { post on the boat: id in CREW }. company.js explains the posts; company.cast is the key of the cast in use
+export const CASTS = {
+  party: { name: 'The whole party', people: Object.fromEntries(['tony', 'iris', 'vida', 'fair', 'dark', 'lana', 'neza', 'zala'].map(id => [id, id])) },
+  lads: { name: 'Only dudes', people: { tony: 'tony', iris: 'rok', vida: 'miha', fair: 'fair', dark: 'dark' } }, // nobody came
 };
