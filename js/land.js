@@ -1,6 +1,7 @@
 // The coast from Koper to Piran as you see it from a boat: hills, flysch cliffs, beaches, quays, breakwaters, piers, trees, the moored fleet and the far ranges.
 // Modelled once in world metres (see geo.js) and turned into the frame of the round with place().
 import * as THREE from 'three';
+import { nightGround } from './night/route.js'; // the road to Alaya and the club are kept clear
 import { Builder, mats, std, patch, canvasTex, sheetGeo, AIR } from './kit.js';
 import { rng } from './env.js';
 import { S, lerp, hsh, vn, fbm, TEX, landMats } from './world.js';
@@ -125,7 +126,7 @@ export class Land {
 
   // a coarse map of what is already built on, so nothing grows through a roof
   occupied() { const w = this.ow = 3600, h = 2320, o = this.occ = new Uint8Array(w * h); for (const [x, z, a, b, t] of G.houses()) { const c = Math.cos(t), s = Math.sin(t); for (let u = -a / 2 - 2.5; u <= a / 2 + 2.5; u += 3) for (let v = -b / 2 - 2.5; v <= b / 2 + 2.5; v += 3) { const i = (x + u * c - v * s - OX) / 5 | 0, j = (z + u * s + v * c - OZ) / 5 | 0; if (i > 0 && j > 0 && i < w && j < h) o[j * w + i] = 1; } } }
-  free(x, z) { const i = (x - OX) / 5 | 0, j = (z - OZ) / 5 | 0; return i < 0 || j < 0 || i >= this.ow || !this.occ[j * this.ow + i]; }
+  free(x, z) { if (nightGround(x, z)) return false; const i = (x - OX) / 5 | 0, j = (z - OZ) / 5 | 0; return i < 0 || j < 0 || i >= this.ow || !this.occ[j * this.ow + i]; }
 
   terrain() {
     const D = (x, z) => G.shore(x, z), T = this.tree = new Tree((x, z, s) => { const d = D(x, z); if (d < -s * 0.75) return -1; const e = Math.max(0, Math.abs(d) - s * 0.7), v = venue(x, z), k = v < 100 ? 1 : v < 1500 ? 2 : v < 4000 ? 2.6 : 4; return Math.max(10 * k, e < 40 ? 0 : e < 400 ? 22 * k : e < 1100 ? 44 * k : 170); });

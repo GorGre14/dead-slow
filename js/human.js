@@ -52,7 +52,7 @@ function clothMat(c, loose) {
 }
 
 // ---- shared topology
-let topo = null; const topology = () => topo ||= { src: u16(BODY.src), uv: u16(BODY.uv), si: raw(BODY.si), sw: raw(BODY.sw), idx: u16(BODY.idx) };
+let topo = null; export const topology = () => topo ||= { src: u16(BODY.src), uv: u16(BODY.uv), si: raw(BODY.si), sw: raw(BODY.sw), idx: u16(BODY.idx) };
 const place = (q, d, n) => { const o = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) o[i] = d.lo[i % 3] + q[i] / 65535 * d.sz[i % 3]; return o; };
 function smooth(P, idx, n) { // area-weighted normals
   const N = new Float32Array(n * 3); for (let i = 0; i < idx.length; i += 3) { const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const k of [a, b, c]) { N[k] += x; N[k + 1] += y; N[k + 2] += z; } } for (let i = 0; i < n; i++) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; N[i * 3] /= l; N[i * 3 + 1] /= l; N[i * 3 + 2] /= l; } return N;

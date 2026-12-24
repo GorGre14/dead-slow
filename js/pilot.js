@@ -288,4 +288,9 @@ export class Pilot {
     else yield* this.dock({ x: gx, z: gz, h: h / D }, ['bow', 'stern'], { vmax: 0.9, margin: 0.3, soft: 600, keep: 20, max: 200, vline: 0.8 });
     yield* this.finish(['bow', 'stern']);
   }
+  *alaya() {
+    const L = (x, z) => this.g.H.L(x, z), g = { ...this.o.goal, h: 90 }; this.say = 'Into Marina Portorož, everybody sit down.'; yield* this.motor([L(-4320, 3286), L(-4286, 3294)], 1.7, 7);
+    this.say = 'Round the pier head and into the basin.'; yield* this.motor([L(-4246, 3306), L(-4238, 3336), L(-4205, 3358)], 1.4, 7); this.say = 'The guest pontoon. Port side to.';
+    yield* this.dock(g, ['bow', 'stern'], { vmax: 1.0, margin: 0.3, soft: 400, keep: 6, max: 160 }); yield* this.finish(['bow', 'stern']);
+  }
 }

@@ -106,7 +106,9 @@ export const onLawn = (x, z, m = 0) => LAWNS.some(([a, b, w, d, r]) => { const e
 export const ground = (x, z) => profile(x, z).h;
 
 // ---- depth of the sea bed (negative), from the distance to the shore d < 0
-export const depth = (x, z, d) => { const q = inTown(x, z), o = openness0(x, z); return -(q * 4.6 + (1 - q) * (2.4 * S(0, 16, -d) + 2.6 * S(10, 90, -d)) + (9 * S(40, 260, -d) + 2 * q * S(0, 60, -d)) * (0.15 + 0.85 * o)); };
+// The marina at Portorož is dredged, up to its entrance
+const DREDGED = (x, z) => S(1.15, 0.85, Math.hypot((x + 4210) / 260, (z - 3340) / 230));
+export const depth = (x, z, d) => { const q = Math.max(inTown(x, z), DREDGED(x, z)), o = openness0(x, z); return -(q * 4.6 + (1 - q) * (2.4 * S(0, 16, -d) + 2.6 * S(10, 90, -d)) + (9 * S(40, 260, -d) + 2 * q * S(0, 60, -d)) * (0.15 + 0.85 * o)); };
 const openness0 = (x, z) => { let e = 1e9; for (const [ax, az, bx, bz, r] of SHELTER) e = Math.min(e, seg(x, z, ax, az, bx, bz) - r); return S(0, 70, e); };
 
 // ---- lights and buoys on their charted positions: [x, z, colour, height of the light, what it stands on]
