@@ -37,7 +37,7 @@ export function stepAnchor(sim, dt) {
   const a = sim.anchor; if (!a) return; const s = sim.s, bx = sim.cl.stem[0] + 0.1, p = sim.toWorld(bx, 0), size = Math.pow(sim.b.mass / 2150, 0.6);
   if (!a.set) { a.y -= 1.6 * dt; a.out = -a.y + 1.3; a.x = p[0]; a.z = p[1]; if (a.y <= -a.depth) { a.set = true; a.state = 'running'; sim.events.push({ t: 'anchorset', bed: a.bed.name }); } return; }
   const H = Math.max(2, a.depth + 1.3 + s.heave + bx * s.pitch), dx = a.x - p[0], dz = a.z - p[1], D = Math.hypot(dx, dz) || 1e-6;
-  if (a.haul > 0) a.out = Math.max(a.depth + 1.3, a.out - 0.4 * clamp(1.15 - a.tension / 6000 / size, 0, 1) * dt);
+  if (a.haul > 0) a.out = Math.max(a.depth + 1.3, a.out - 0.4 * a.haul * clamp(1.15 - a.tension / 6000 / size, 0, 1) * dt);
   if (a.mode === 'free') a.out = Math.max(a.out, Math.min(60, Math.hypot(D, H) * 1.05 + 0.5));
   let T = 0; if (D > a.out - H) { let lo = 1, hi = 60000; for (let i = 0; i < 22; i++) { const m = Math.sqrt(lo * hi); if (span(m, a.out, H) < D) lo = m; else hi = m; } T = Math.sqrt(lo * hi); }
   if (a.mode === 'free') T = Math.min(T, 160);

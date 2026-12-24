@@ -94,3 +94,6 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
 .eyes:not(.glance) :is(#plot, #nums, #dock, #mark, #hint, #ctl) { visibility: hidden; }
 @media (pointer: coarse) { #pov.feet #pov-pad { display: block; } #pov-tip kbd { display: none; } .eyes:not(.glance) #ctl { visibility: visible; } .eyes:has(#pov.feet) #ctl { visibility: hidden !important; } }
 @media (prefers-reduced-motion: reduce) { #pov-dot { transition: none; } }
+/* what you hold in your own hands */
+#grip { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: grid; justify-items: center; gap: 5px; max-width: min(520px, 90vw); text-align: center; color: #fff; text-shadow: 0 1px 3px #000a, 0 0 12px #0008; pointer-events: none; z-index: 3; } #grip[hidden] { display: none; }
+#grip b { font: 700 20px/1 "Barlow Condensed", sans-serif; letter-spacing: .02em; } #grip > i { display: block; width: 150px; height: 5px; border-radius: 3px; background: #0007; overflow: hidden; } #grip > i > i { display: block; height: 100%; background: #fff; transform-origin: left; transform: scaleX(0); } #grip.hot > i > i { background: #ff6a4d; } #grip span { font-size: 14px; } #grip span:empty { display: none; }

@@ -20,12 +20,13 @@ export class Round {
     this.sim = new Sim({ boat: this.b, world: this.H, env: this.env, start: o.start });
     if (sc.noEngine) { this.sim.engineOk = false; this.sim.s.rpm = 0; }
     this.crew = new Crew(this.sim, this.H, o.rig, { lazyX: o.lazyX }); if (o.lines) this.crew.setup(o.lines);
-    this.goal = new Goal(g); this.time = 0; this.done = false; this.track = []; this.trackT = 0; this.maxSog = 0; this.moves = 0; this._g = 0; this._c = 0; this.autoTrim = !!sc.trim;
+    this.goal = new Goal(g); this.time = 0; this.done = false; this.track = []; this.trackT = 0; this.maxSog = 0; this.moves = 0; this._g = 0; this._c = 0; this.autoTrim = !!sc.trim; // true, or 'main' or 'jib' when the crew has only that sheet
+    this.hands = null; // js/ropework.js, while somebody works the boat by hand
   }
   get heading() { return norm(this.sim.s.h * 57.29578 + this.rot); } // true
   get windFrom() { return norm(this.env.dirNow() + this.rot); }
   step(dt = DT) {
-    if (this.autoTrim) this.trim(dt);
+    if (this.autoTrim) this.trim(dt); this.hands?.step(dt);
     this.env.step(dt); this.sim.step(dt); this.crew.step(dt); this.time += dt; this.maxSog = Math.max(this.maxSog, this.sim.sog);
     if (this.sim.s.gear !== this._g) { if (this.sim.s.gear) this.moves++; this._g = this.sim.s.gear; }
     this.trackT -= dt; if (this.trackT <= 0) { this.trackT = this.sc.far ? 1 : 0.5; const s = this.sim.s; this.track.push([this.time, s.x, s.z, s.h, this.sim.sog]); }
@@ -34,7 +35,8 @@ export class Round {
   // The crew on the sheets: keep the sails just past luffing
   trim(dt) { const s = this.sim.s, c = this.sim.ctl; if (s.main + s.jib < 0.2) return; const A = Math.abs(s.awa) * 57.2958; const up = c.wheel * Math.sign(s.awa) > 0.5; // helm hard over towards the wind: she is trying to tack
     if (this.sim.time > 2 && s.gear === 0 && (A < 26 && s.stw < 0.75 || up && A < 38 && s.stw < 1.1)) c.backJib ||= Math.abs(c.wheel) > 0.5 && A < 38 ? Math.sign(c.wheel) : -s.side; else if (A > 40 || s.stw > 1.3 || s.gear) c.backJib = 0; // the crew holds the jib out so that it pushes the bow the way the helm wants to go, and keeps at it until she sails again
-    const want = Math.min(1, Math.max(0, 1 - (A - 21 - 5) / 77 - Math.max(0, Math.abs(s.roll) - 0.4) * 1.6)); c.sheet += Math.max((Math.abs(s.roll) > 0.5 ? -1.1 : -0.28) * dt, Math.min(0.2 * dt, want - c.sheet)); }
+    const want = Math.min(1, Math.max(0, 1 - (A - 21 - 5) / 77 - Math.max(0, Math.abs(s.roll) - 0.4) * 1.6)); const to = v => v + Math.max((Math.abs(s.roll) > 0.5 ? -1.1 : -0.28) * dt, Math.min(0.2 * dt, want - v)), who = this.autoTrim;
+    if (who !== 'jib') c.sheet = to(c.sheet); if (c.jibSheet != null && who !== 'main') { c.jibSheet = to(c.jibSheet); if (who === true && Math.abs(c.jibSheet - c.sheet) < 0.01) c.jibSheet = null; } }
   score() {
     const s = this.sim, bill = Math.round(s.damage / 10) * 10, par = this.sc.par || 120;
     const hull = s.hits.filter(h => h.hull && h.v > 0.05).length, over = this.time / par;

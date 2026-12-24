@@ -18,6 +18,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **Current, lee and sea bed**: water that sets along the coast, wind shadows under the cliffs, and an anchor that digs into mud and sand but drags through weed.
 - **First person**: press `I` and you look through Captain Tony's eyes, with his body under you. Walk the deck, sit on the bench or with your feet over the side, hold on when she heels, and go over the wires if you do not. `js/pov.js` is the shared camera and body.
 - **You are one of the crew**: in first person you drink, smoke, toast, dance and talk nonsense with friends who look at you. The evening builds up: double vision, a deck that sways, slurred words, and too much of it puts you out until a friend wakes you.
+- **Your own hands**: in first person you take hold of the rope itself. Pull it in hand over hand, let it slip, or let it fly. Hoist and drop the sails at the mast, throw the anchor from the bow and hold its chain, throw the mooring lines, and yank the starter cord until the motor catches. A sheet that pulls harder than you do runs away with you. Meanwhile a mate holds the course. `js/hands.js` draws the hands, `js/ropework.js` holds the weights and the friction.
 - **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder. There are two loudspeakers far too big for the boat, and vodka and wine straight from the bottle. Hands close around whatever they hold: glass, bottle, cigarette or e-cigarette.
 - **Two crews**: the whole party of eight, or only dudes, who are sad because no girls came. In the exercise of that name you cheer them up.
 - **Eyes and ears**: in first person your eyes adjust to the light, the sun dazzles and leaves a mark, spray lands on your face, and every sound comes from where it is made.
@@ -57,6 +58,7 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | C, P, V | camera, predicted track, force arrows |
 | Shift + O | sunglasses on or off, in first person |
 | I | through your own eyes, and back. Mouse looks (click first), W A S D walks once you leave the helm with Enter, E uses or sits, Space holds on, Shift runs, X crouches, arrows look, Tab shows the instruments |
+| E or left button (Enter at the helm) | in first person: take hold of the rope, anchor or motor you look at. Hold it down, or press shortly and press again to let go. Mouse towards you pulls (or scroll), right button lets it slip, X lets it fly. Right button at the helm: the mouse moves the tiller |
 | F | fast forward in open water |
 | R, Esc | start again, pause |
 
@@ -68,7 +70,7 @@ On a phone, drag the lever and the helm and use the buttons. A gamepad works too
 npm test
 ```
 
-`node test/land.mjs` checks the coast and `node test/ships.mjs` the big ships. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`. `node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor.
+`node test/land.mjs` checks the coast and `node test/ships.mjs` the big ships. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`. `node test/ropework.mjs` checks the work by hand, `node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor.
 
 ## Good to know
 
