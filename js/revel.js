@@ -12,7 +12,8 @@ import { TALK, SELF, OFFER, STAGE, EYES, NOEYES, WAKE, ALONE } from './nonsense.
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), S = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); }, rnd = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)], X = V(1, 0, 0), Y = V(0, 1, 0), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 // what is in the cool box, and how many swallows are in it
-const BAR = [['beer', 'Beer', 6], ['wine', 'Glass of wine', 5], ['bottle', 'Wine bottle', 12], ['spritz', 'Spritz', 6], ['vodka', 'Vodka', 9], ['water', 'Water', 6]];
+const BAR = [['beer', 'Laško', 6], ['havana', 'Havana cola', 5], ['can', 'Laško can', 7], ['rum', 'Havana Club', 9], ['wine', 'Glass of wine', 5], ['bottle', 'Wine bottle', 12], ['spritz', 'Spritz', 6], ['vodka', 'Vodka', 9], ['water', 'Water', 6]];
+const POUR = { vodka: 'Take the vodka', havana: 'Take the Havana cola', rum: 'Take the Havana Club', beer: 'Take the Laško' }; // what a friend may hand you
 const SWIG = 2.3, PUFF = 2.7, TOAST = 2.6, NEAR = 0.95 /* metres between friends who talk */, BEAT = 0.17 /* how far off the beat still counts */;
 
 // a turn that points +y along up and +z as near as it can to the other way
@@ -23,7 +24,7 @@ export function place(kind, side, eye, yaw, m, o = {}, u = { top: 0.1, r: 0.02 }
   const k = side === 'L' ? -1 : 1, q = new THREE.Quaternion().setFromAxisAngle(Y, yaw), at = (x, y, f) => V(x, y, -f).applyQuaternion(q).add(eye), way = (x, y, f) => V(x, y, -f).applyQuaternion(q).normalize(), low = o.low || 0, x = o.x || 0, y = o.y || 0;
   if (kind === 'cig') { const up = way(k * 0.25, 0.62, 0.75).lerp(way(k * 0.12, -0.12, 1), S(0.35, 1, m)).normalize(); return { at: at(k * 0.12 + x, -0.165 + y - low * 0.06, 0.33 - low * 0.04).lerp(at(k * 0.004, -0.074, 0.05).addScaledVector(up, 0.024), m), up, q: turned(up, way(-k * 0.55, 0.6, 0.25).lerp(way(-k * 0.75, 0.65, 0.1), m)) }; }
   const vape = kind === 'vape', tip = vape ? 0 : (o.tilt || 0) * m, a = vape ? m * 1.35 : tip, up = way(-k * 0.06 * (1 - m), Math.cos(a), -Math.sin(a)), rim = up.clone().multiplyScalar(u.top).add(way(0, Math.sin(a), Math.cos(a)).multiplyScalar(-u.r)), rest = vape ? at(k * 0.15 + x, -0.22 + y - low * 0.07, 0.38 - low * 0.05) : at(k * 0.2 + x, -0.25 + y - low * 0.1 - Math.max(0, u.grip?.y || 0), 0.44 - low * 0.08);
-  return { at: rest.lerp(at(0, -0.08, 0.05).sub(rim), m), up, q: turned(up, way(0, 0, -1)) };
+  return { at: rest.lerp(at(0, -0.08, 0.05).sub(rim), m), up, q: turned(up, way(0, 0, vape ? -1 : 1)) }; // labels are on -z, towards your eyes
 }
 
 export class Revel {
@@ -76,7 +77,7 @@ export class Revel {
     const c = pick(L); this.told.add(c); this.lines = c.map(([w, s]) => [w === 'me' ? this.id : w === 'you' ? id : w, s, w === 'me']); this.lineT = 0; this.punch = id; p.gaze = null;
   }
   // what a friend has just offered
-  take() { const o = this.offer; if (!o) return; this.offer = null; if (o.act === 'vodka') { this.next = BAR.findIndex(b => b[0] === 'vodka'); this.change = 0.6; this.hold = 1; this.want = 1; } else if (o.act === 'cig') { this.cig = null; this.smoke('cig'); } else if (o.act === 'dance') this.dance(); else this.talk(o.id); }
+  take() { const o = this.offer; if (!o) return; this.offer = null; if (POUR[o.act]) { this.next = BAR.findIndex(b => b[0] === o.act); this.change = 0.6; this.hold = 1; this.want = 1; } else if (o.act === 'cig') { this.cig = null; this.smoke('cig'); } else if (o.act === 'dance') this.dance(); else this.talk(o.id); }
 
   // ---- friends
   // nobody else may send away a friend who is with you, unless there is work on deck
@@ -111,7 +112,7 @@ export class Revel {
   // now and then somebody comes over with something
   hospitality(dt) {
     if (this.offer) { if ((this.offer.T -= dt) < 0) { const o = this.offer; this.offer = null; if (this.guest?.id === o.id) this.say([[o.id, pick(OFFER.no)]]); } return; } if (!this.party.mellow || this.lines.length || this.toast > 0 || this.drunk.asleep || this.pov.place === 'away') return; if ((this.offerT -= dt) > 0) return; this.offerT = rnd(32, 65);
-    const id = this.nearest(4.5); if (!id || this.G.company.job === id) return; const acts = ['cheers', 'vodka', 'talk', ...(this.cig ? [] : ['cig']), ...(this.dancing || !this.party.on || this.pov.place === 'helm' ? [] : ['dance'])], act = pick(acts); this.visit(id, 15); if (act === 'talk') return this.talk(id); this.offer = { id, act, T: 13, label: { vodka: 'Take the vodka', cig: 'Take a cigarette', dance: 'Dance', cheers: '' }[act] }; this.say([[id, pick(OFFER[act])]]);
+    const id = this.nearest(4.5); if (!id || this.G.company.job === id) return; const acts = ['cheers', pick(Object.keys(POUR)), 'talk', ...(this.cig ? [] : ['cig']), ...(this.dancing || !this.party.on || this.pov.place === 'helm' ? [] : ['dance'])], act = pick(acts); this.visit(id, 15); if (act === 'talk') return this.talk(id); this.offer = { id, act, T: 13, label: { ...POUR, cig: 'Take a cigarette', dance: 'Dance', cheers: '' }[act] }; this.say([[id, pick(OFFER[act])]]);
   }
   say(L) { this.lines = L.map(([w, s]) => [w, s, w === this.id]); this.lineT = 0; }
   chatter(dt) {
@@ -142,8 +143,8 @@ export class Revel {
   glass(dt, yaw, bounce, sway) {
     if (this.change > 0) { const c = this.change; this.change = Math.max(0, c - dt / 0.9); if (this.next != null && (c > 0.5 && this.change <= 0.5 || this.change <= 0)) { this.kind = this.next; this.next = null; this.left = BAR[this.kind][2]; } if (this.change === 0 && this.want) { this.want = 0; this.drink(); } }
     const [kind, , full] = BAR[this.kind], o = this.items[kind], u = o.userData, side = this.side.d, k = side === 'L' ? -1 : 1; for (const [q] of BAR) if (q !== kind) this.items[q].visible = false; const hid = Math.max(this.put, this.change > 0 ? 1 - Math.abs(this.change - 0.5) * 2 : 0), w = this.w = clamp((this.w || 0) + (this.hold && this.up > 0.5 ? 1 : -1) * dt * 3), show = S(0, 1, w) * (1 - S(0, 1, hid)); o.visible = show > 0.03; if (u.liquid) u.liquid.scale.y = Math.max(0.002, 0.15 * this.left / full); if (this.put > 0.3) this.swig = 0;
-    if (this.swig > 0) { const was = this.swig; this.swig += dt / SWIG; if (!this.gulped && this.swig > 0.42) { this.gulped = true; this.left--; this.drunk.drink(kind); this.sfx('gulp'); this.party.lift(0.012); if (kind === 'vodka' && this.drunk.stage < 3) this.burn = 1; } if (this.want && was < 0.62 && this.swig >= 0.62 && this.left > 0) { this.want = 0; this.swig = 0.3; this.gulped = false; } if (this.swig >= 1) { this.swig = 0; this.want = 0; if (this.left <= 0) { this.next = this.kind; this.change = 1; } } }
-    const g = this.swig, m = g > 0 ? S(0, 0.3, g) * (1 - S(0.7, 1, g)) : 0, glass = kind === 'wine' || kind === 'spritz', tilt = 0.35 + S(0.22, 0.42, g) * (glass ? 0.75 : 1.2 + 0.35 * (1 - this.left / full)); this.sip = m; if (!o.visible) return;
+    if (this.swig > 0) { const was = this.swig; this.swig += dt / SWIG; if (!this.gulped && this.swig > 0.42) { this.gulped = true; this.left--; this.drunk.drink(kind); this.sfx('gulp'); this.party.lift(0.012); if ((kind === 'vodka' || kind === 'rum') && this.drunk.stage < 3) this.burn = 1; } if (this.want && was < 0.62 && this.swig >= 0.62 && this.left > 0) { this.want = 0; this.swig = 0.3; this.gulped = false; } if (this.swig >= 1) { this.swig = 0; this.want = 0; if (this.left <= 0) { this.next = this.kind; this.change = 1; } } }
+    const g = this.swig, m = g > 0 ? S(0, 0.3, g) * (1 - S(0.7, 1, g)) : 0, glass = kind === 'wine' || kind === 'spritz' || kind === 'havana', tilt = 0.35 + S(0.22, 0.42, g) * (glass ? 0.75 : 1.2 + 0.35 * (1 - this.left / full)); this.sip = m; if (!o.visible) return;
     const q = place(kind, side, this.eye, yaw, m, { tilt, low: this.low, x: sway, y: bounce - (1 - show) * 0.42 + (/Up|Fist/.test(this.dancing) ? 0.2 : 0) }, u); this.clink(q.at, k, yaw, dt); this.carry(side, o, q, show, dt);
   }
   // the toast: glasses meet halfway, and in this country you look the other one in the eyes

@@ -50,7 +50,7 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | U, J, comma, full stop, T | main, jib, ease, trim, let the crew trim |
 | G, H | anchor, heave in |
 | M, N | music and dancing, cheers |
-| Z, Y | in first person: take a sip, pick another drink (beer, wine, vodka, spritz, water) |
+| Z, Y | in first person: take a sip, pick another drink (Laško from the bottle or the can, Havana cola, Havana Club, wine, vodka, spritz, water) |
 | L, Shift + L | light and smoke a cigarette, swap it for an electric one |
 | O | dance, and again for the next move |
 | K, B | somebody jumps in, everybody back aboard |
