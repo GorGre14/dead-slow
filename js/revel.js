@@ -22,7 +22,7 @@ const turned = (up, z) => { const y = up.clone().normalize(), c = z.clone().addS
 export function place(kind, side, eye, yaw, m, o = {}, u = { top: 0.1, r: 0.02 }) {
   const k = side === 'L' ? -1 : 1, q = new THREE.Quaternion().setFromAxisAngle(Y, yaw), at = (x, y, f) => V(x, y, -f).applyQuaternion(q).add(eye), way = (x, y, f) => V(x, y, -f).applyQuaternion(q).normalize(), low = o.low || 0, x = o.x || 0, y = o.y || 0;
   if (kind === 'cig') { const up = way(k * 0.25, 0.62, 0.75).lerp(way(k * 0.12, -0.12, 1), S(0.35, 1, m)).normalize(); return { at: at(k * 0.13 + x, -0.2 + y - low * 0.07, 0.4 - low * 0.06).lerp(at(k * 0.004, -0.074, 0.05).addScaledVector(up, 0.024), m), up, q: turned(up, way(-k * 0.55, 0.6, 0.25).lerp(way(-k * 0.75, 0.65, 0.1), m)) }; }
-  const vape = kind === 'vape', tip = vape ? 0 : (o.tilt || 0) * m, a = vape ? m * 1.35 : tip, up = way(-k * 0.06 * (1 - m), Math.cos(a), -Math.sin(a)), rim = up.clone().multiplyScalar(u.top).add(way(0, Math.sin(a), Math.cos(a)).multiplyScalar(-u.r)), rest = vape ? at(k * 0.15 + x, -0.22 + y - low * 0.07, 0.38 - low * 0.05) : at(k * 0.2 + x, -0.25 + y - low * 0.1, 0.44 - low * 0.08);
+  const vape = kind === 'vape', tip = vape ? 0 : (o.tilt || 0) * m, a = vape ? m * 1.35 : tip, up = way(-k * 0.06 * (1 - m), Math.cos(a), -Math.sin(a)), rim = up.clone().multiplyScalar(u.top).add(way(0, Math.sin(a), Math.cos(a)).multiplyScalar(-u.r)), rest = vape ? at(k * 0.15 + x, -0.22 + y - low * 0.07, 0.38 - low * 0.05) : at(k * 0.2 + x, -0.25 + y - low * 0.1 - Math.max(0, u.grip?.y || 0), 0.44 - low * 0.08);
   return { at: rest.lerp(at(0, -0.08, 0.05).sub(rim), m), up, q: turned(up, way(0, 0, -1)) };
 }
 
@@ -61,11 +61,11 @@ export class Revel {
   get holding() { const o = { L: null, R: null }; if (!this.on) return o; if (this.hold && this.put < 0.5) o[this.side.d] = BAR[this.kind][0]; if (this.cig && this.lip < 0.5) o[this.side.s] = this.cig; return o; }
   other(step = 1) { if (!this.ready() || this.change > 0) return; if (this.swig > 0) this.swig = 0; this.next = (this.kind + step + BAR.length) % BAR.length; this.change = this.hold > 0 ? 1 : 0.5; this.hold = 1; }
   dance() {
-    if (!this.ready()) return; const P = this.party, b = P.beat % 1, off = Math.min(b, 1 - b); if (!P.on) P.toggle(true); if (!this.dancing) { this.groove = 0; this.pov.claim?.('dance', { walk: false, look: true, pose: () => this.dancing || 'stand', update: () => this.restless() }); } else if (off < BEAT) { this.groove++; P.lift(0.02 + 0.006 * Math.min(8, this.groove)); if (this.groove % 4 === 0) { P.shout(2); this.G.ui.toast(`On the beat, ${this.groove} in a row`); } } else this.groove = 0;
+    if (!this.ready()) return; const P = this.party, b = P.beat % 1, off = Math.min(b, 1 - b); if (!P.on) P.toggle(true); if (!this.dancing) { this.groove = 0; this.pov.claim?.('dance', { walk: false, look: true, pose: 'danceStep', update: () => this.restless() }); } else if (off < BEAT) { this.groove++; P.lift(0.02 + 0.006 * Math.min(8, this.groove)); if (this.groove % 4 === 0) { P.shout(2); this.G.ui.toast(`On the beat, ${this.groove} in a row`); } } else this.groove = 0;
     this.dancing = pick(DANCES.filter(d => d !== this.dancing)); this.danceT = 0;
   }
   still() { if (!this.dancing) return; this.dancing = ''; this.pov.release?.('dance'); }
-  restless() { const m = this.pov.move; if (m && this.danceT > 0.4 && Math.hypot(m.f || 0, m.s || 0) > 0.3) this.still(); }
+  restless() { const m = this.pov.move, me = this.pov.me, o = this.pov.claims.find(c => c.name === 'dance'); if (o) o.pose = this.dancing; if (!me.spot) me.wantFace = this.pov.yaw; if (m && this.danceT > 0.4 && Math.hypot(m.f || 0, m.s || 0) > 0.3) this.still(); }
   cheers() { // party.js raises everybody's glass; here one friend comes close and touches yours
     if (!this.ready()) return; this.hold = 1; this.swig = 0; this.toast = TOAST + 0.6; this.seen = 0; this.rung = false; const id = this.nearest(3.4); if (id) this.visit(id, 7); this.met = id; if (this.offer?.act === 'cheers') this.offer = null;
   }
@@ -115,7 +115,7 @@ export class Revel {
 
   // ---- your eyes, in the boat's own coordinates
   see() {
-    const me = this.pov.me, B = this.G.model.body, h = me.j.head, d = me.dim; me.g.updateWorldMatrix(true, true); this.eye.copy(this.pov.place === 'away' ? this.pov.eye : h.localToWorld(V(0, d.eye[1] - d.head[1], d.eye[2] - d.head[2]))); B.worldToLocal(this.eye); const q = this._q ||= new THREE.Quaternion(); this.dir = (this.dir || V()).copy(this.pov.dir).applyQuaternion(B.getWorldQuaternion(q).invert()).normalize();
+    const me = this.pov.me, B = this.G.model.body, h = me.j.head, d = me.dim; me.g.updateWorldMatrix(true, true); this.eye.copy(this.pov.place === 'away' ? this.pov.eye : h.localToWorld(V(0, d.eye[1] - d.head[1], d.eye[2] - d.head[2]))); B.worldToLocal(this.eye); const cp = Math.cos(this.pov.pitch); this.eye.x -= Math.sin(this.pov.yaw) * 0.045 * cp; this.eye.z -= Math.cos(this.pov.yaw) * 0.045 * cp; /* as pov.js does */ const q = this._q ||= new THREE.Quaternion(); this.dir = (this.dir || V()).copy(this.pov.dir).applyQuaternion(B.getWorldQuaternion(q).invert()).normalize();
   }
   sfx(t) { this.party.sfx.push({ t, id: this.id }); }
 
@@ -127,7 +127,7 @@ export class Revel {
   }
   // Who gets which hand. The boat comes first: hands.js says how many hands it needs and which. The drink likes the right hand, a cigarette the left, or the right when there is no drink
   share(dt) {
-    const H = this.G.hands, n = H?.needs ?? (this.pov.place === 'helm' ? 1 : 0), busy = n === 1 ? H?.side ?? (this.G.company.helmSide > 0 ? 'L' : 'R') : '', free = busy === 'R' ? 'L' : 'R', drink = !!this.hold, both = drink && !!this.cig, other = c => c === 'L' ? 'R' : 'L';
+    const H = this.G.hands, grab = this.pov.held && this.pov.place !== 'helm', n = Math.max(grab ? 1 : 0, H?.needs ?? (this.pov.place === 'helm' ? 1 : 0)), busy = n === 1 ? (H?.needs ? H.side : grab ? this.pov.gripSide : this.G.company.helmSide > 0 ? 'L' : 'R') : '', free = busy === 'R' ? 'L' : 'R', drink = !!this.hold, both = drink && !!this.cig, other = c => c === 'L' ? 'R' : 'L';
     const d = drink || !this.cig ? free : other(free), s = !this.cig ? other(d) : both ? other(d) : free; // the hand each one should be in
     const step = (v, on) => clamp(v + (on ? 1 : -1) * dt * 3.2); this.put = step(this.put, n >= 2 || drink && d !== this.side.d); if (this.put >= 1 || !drink) this.side.d = d; // changing hands: down, and up on the other side
     const lips = n >= 2 || both && n === 1; if (this.cig === 'vape' && lips) { this.lip = step(this.lip, true); } else this.lip = step(this.lip, lips || !!this.cig && s !== this.side.s); if (this.lip >= 1 || !this.cig) this.side.s = s;
@@ -158,7 +158,7 @@ export class Revel {
     const tip = this.world(q.at.clone().addScaledVector(q.up, u.top)), fx = this.party.fx; if ((this.wisp = (this.wisp || 0) - dt) < 0 && this.light <= 0) { this.wisp = 0.07; fx.smoke(tip.x, tip.y, tip.z, 0, 0.16, 0, 0.12); } if (this.light > 0.35 && this.light < 1.1) this.flame(tip); else if (this.fire) this.fire.visible = false;
   }
   // grips.js closes the fingers round it; it wants the place in the world
-  carry(side, o, q, w, dt) { const B = this.G.model.body, wq = B.getWorldQuaternion(new THREE.Quaternion()); this.pov.me.hold(side, o, B.localToWorld(q.at.clone()), wq.multiply(q.q), w, dt); }
+  carry(side, o, q, w, dt) { const B = this.G.model.body, wq = B.getWorldQuaternion(new THREE.Quaternion()); this.pov.hand(side, { at: q.at, w: 0, pri: 2 }); this.pov.me.hold(side, o, B.localToWorld(q.at.clone()), wq.multiply(q.q), w, dt); }
   flame(p) { const f = this.fire ||= new THREE.Mesh(new THREE.SphereGeometry(0.0055, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.5, 0.35), transparent: true, opacity: 0.85, depthWrite: false })); if (f.parent !== this.G.scene) this.G.scene.add(f); f.visible = true; f.position.copy(p); f.position.y += 0.004; f.scale.set(1, 2.6 + 0.5 * Math.sin(this.drunk.t * 41), 1); f.updateMatrixWorld(); }
   exhale(dt, yaw, vape) { this.breath -= dt; if (this.breath > (vape ? 2 : 1.35) || (this.ex = (this.ex || 0) - dt) > 0) return; this.ex = vape ? 0.018 : 0.03; const p = this.world(V(0, -0.09, -0.09).applyAxisAngle(Y, yaw).add(this.eye)), d = this.pov.dir, k = 1.5 * Math.min(1, this.breath + 0.15); this.party.fx.smoke(p.x, p.y, p.z, d.x * k, d.y * k - 0.08, d.z * k, vape ? 1.15 : 0.75); }
   world(v) { return this.G.model.body.localToWorld(v); }
@@ -171,15 +171,15 @@ export class Revel {
   }
   // what the evening does to the picture: sway, the tilt of a swallow, the dance, and lying on the deck
   rig(r, dt) {
-    if (!this.on) return; const w = this.drunk.sway, c = this.drunk.calm ? 0.3 : 1, b = this.party.beat, s = Math.sin(r.yaw), n = Math.cos(r.yaw); let x = w.x, y = w.y; r.yaw += w.yaw; r.pitch += w.pitch; r.roll += w.roll; const m = this.sip || 0; r.pitch += 0.3 * m; if (this.burn > 0) { this.burn -= dt / 0.9; r.pitch -= 0.1 * Math.sin(Math.PI * clamp(this.burn)); r.roll += c * 0.02 * Math.sin(this.burn * 40) * clamp(this.burn); }
-    this.dw = (this.dw || 0) + ((this.dancing ? 1 : 0) - (this.dw || 0)) * Math.min(1, dt * 4); if (this.dw > 0.01) { const k = c * this.dw; x += k * 0.05 * Math.sin(b * Math.PI); y += k * 0.022 * Math.cos(b * 2 * Math.PI); r.roll -= k * 0.035 * Math.sin(b * Math.PI); r.pitch -= k * 0.02 * Math.cos(b * 2 * Math.PI); }
-    if (this.fell > 0 || this.rise > 0) { const f = this.drunk.asleep ? S(1, 0.55, this.fell = Math.max(0.5, this.fell - dt / 2)) : (this.fell = 0, S(0, 1, this.rise = Math.max(0, this.rise - dt / 3.5))); y -= 0.95 * f; r.roll += 1.1 * f; r.pitch += 0.25 * f; } r.pos.x += x * n; r.pos.z += -x * s; r.pos.y += y;
+    if (!this.on) return; const w = this.drunk.sway, c = this.drunk.calm ? 0.3 : 1, b = this.party.beat; let x = w.x, y = w.y; r.yaw += w.yaw; r.pitch += w.pitch; r.roll += w.roll; const m = this.sip || 0; r.pitch += 0.3 * m; if (this.burn > 0) { this.burn -= dt / 0.9; r.pitch -= 0.1 * Math.sin(Math.PI * clamp(this.burn)); r.roll += c * 0.02 * Math.sin(this.burn * 40) * clamp(this.burn); }
+    this.dw = (this.dw || 0) + ((this.dancing ? 1 : 0) - (this.dw || 0)) * Math.min(1, dt * 4); if (this.dw > 0.01) { const k = c * this.dw; r.roll -= k * 0.035 * Math.sin(b * Math.PI); r.pitch -= k * 0.02 * Math.cos(b * 2 * Math.PI); }
+    if (this.fell > 0 || this.rise > 0) { const f = this.drunk.asleep ? S(1, 0.55, this.fell = Math.max(0.5, this.fell - dt / 2)) : (this.fell = 0, S(0, 1, this.rise = Math.max(0, this.rise - dt / 3.5))); y -= 0.95 * f; r.roll += 1.1 * f; r.pitch += 0.25 * f; } r.pos.x += x; r.pos.y += y;
   }
 
   // ---- a line at the bottom of the picture: what is in your hands and which key does what
-  chip() { const e = this.strip = document.createElement('div'); e.id = 'revel'; e.hidden = true; e.setAttribute('aria-hidden', 'false'); (document.getElementById('ui') || document.body).append(e); }
+  chip() { const e = this.strip = document.createElement('div'); e.id = 'revel'; e.hidden = true; e.addEventListener('click', q => { const b = q.target.closest('button'); if (b) { this.G.act(b.dataset.do); b.blur(); } }); (document.getElementById('ui') || document.body).append(e); }
   label() { this.said = ''; }
   draw() {
-    const e = this.strip, hide = this.G.mode !== 'play' || this.G.paused || this.drunk.asleep; if (e.hidden !== hide) e.hidden = hide; if (hide) return; const o = this.offer, k = (c, s) => `<span><kbd>${c}</kbd>${s}</span>`, h = `<b>${STAGES[this.drunk.stage]}</b>` + k('Z', `${this.drinkName}, ${this.left} left`) + k('Y', 'Another drink') + k('L', this.cig === 'vape' ? 'Vape' : this.cig ? 'Smoke' : 'Light one') + k('Shift L', this.cig === 'vape' ? 'Cigarette' : 'Vape') + k('O', this.dancing ? 'Next move' : 'Dance') + k('N', o?.act === 'cheers' ? 'Toast with ' + this.G.company.people[o.id].o.name : 'Toast'); if (h !== this.said) { this.said = h; e.innerHTML = h; }
+    const e = this.strip, hide = this.G.mode !== 'play' || this.G.paused || this.drunk.asleep; if (e.hidden !== hide) e.hidden = hide; if (hide) return; const o = this.offer, k = (c, s, a) => `<button type="button" data-do="${a}"><kbd>${c}</kbd>${s}</button>`, h = `<b>${STAGES[this.drunk.stage]}</b>` + k('Z', `${this.drinkName}, ${this.left} left`, 'drink') + k('Y', 'Another drink', 'other') + k('L', this.cig === 'vape' ? 'Vape' : this.cig ? 'Smoke' : 'Light one', 'smoke') + k('Shift L', this.cig === 'vape' ? 'Cigarette' : 'Vape', 'vape') + k('O', this.dancing ? 'Next move' : 'Dance', 'dance') + k('N', o?.act === 'cheers' ? 'Toast with ' + this.G.company.people[o.id].o.name : 'Toast', 'cheers'); if (h !== this.said) { this.said = h; e.innerHTML = h; }
   }
 }

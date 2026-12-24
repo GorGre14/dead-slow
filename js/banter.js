@@ -20,3 +20,32 @@ export const BANTER = {
     [[V, 'Tony, why are you still single?'], [T, 'I am not single. I am at anchor.'], [V, 'You are dragging.']], [[T, 'Ladies love a man in uniform.'], [I, 'Those are swimming shorts.'], [T, 'Captain\'s swimming shorts.']], [[N, 'Blue Balls, this is Izola harbour. Is that your real name?'], [T, 'It is the boat\'s name.'], [N, 'The harbour asked about you.']], [[I, 'How long have you had blue balls, Tony?'], [T, 'Since the spring. I polish them every Sunday.'], [B, 'Nobody ask anything else.']],
   ],
 };
+
+// Lana, Neža and Zala, who come along with the full crew
+const L = 'Lana', Z = 'Neža', A = 'Zala';
+Object.assign(BANTER.jump, { lana: ['Hold my bottle. Do not drink my bottle!', 'Is my hair dry? Not for long!'], neza: ['Straight in, no thinking!', 'If I lose the sunglasses, somebody dives.'], zala: ['Watch this. Everybody, watch this!', 'Move, or come with me!'], rok: ['Nobody is watching anyway.', 'Goodbye, cruel deck!'], miha: ['At least the sea wants me.', 'If I am not back in five minutes, wait longer.'] });
+BANTER.music.push([A, 'These speakers were for a festival. The festival wants them back.'], [L, 'I can feel it in the keel!'], [T, 'They weigh more than the anchor. Worth it.']);
+BANTER.cheers.push([Z, 'Na zdravje! Straight from the bottle, like a lady.'], [L, 'Na zdravje! To swimming before washing up.'], [A, 'Živjo! Pass the vodka, not the captain.']);
+BANTER.tipsy = [[A, 'Is the boat turning, or is it me?'], [B, 'I am not swaying. I am compensating.'], [Z, 'Who moved the mast?'], [T, 'Water for everybody. The other kind, the drinking kind.']];
+BANTER.chat.push(
+  [[L, 'Who bought six bottles of vodka and one lemon?'], [N, 'It is a big lemon.']], [[A, 'How did the speakers get on board?'], [B, 'With a crane.'], [T, 'With my back.']], [[Z, 'What is in this bottle?'], [B, 'Refošk.'], [Z, 'And before that?'], [B, 'Diesel.']],
+  [[L, 'My phone says I walked nine kilometres today.'], [A, 'You were dancing.'], [L, 'On eight metres of boat.']], [[Z, 'Eight people on this boat. Is that legal?'], [T, 'Seven. Nace is ballast.']]);
+
+// ---- five men and no girls. Rok and Miha take the places of Iris and Vida, here and in every other conversation
+const R = 'Rok', M = 'Miha'; export const GIRLS = [L, Z, A], LADS = { Iris: R, Vida: M };
+export const BLUE = {
+  music: [[B, 'Fine. But I am not going to enjoy it.'], [M, 'This one? This one is for dancing. With whom?'], [R, 'All right. Louder.']],
+  sad: [[M, 'Leave it. This song understands me.'], [N, 'He says "baby" and I think of nobody.']],
+  cheers: [[N, 'Na zdravje. To the girls who nearly came.'], [M, 'To the group chat. Read by all, answered by none.'], [B, 'To the good weather. What a waste of it.'], [R, 'To us. Somebody has to.'], [T, 'To the boat. She has never left me.']],
+  up: [[B, 'You know what? Who needs girls? We have speakers the size of a fridge!'], [R, 'I am dancing. Nobody film this.'], [M, 'I feel something. I think it is joy. Or the vodka.']],
+  end: [[T, 'No girls, no regrets. Same time next week?'], [M, 'Next time I make the group chat bigger.'], [N, 'Best night of the summer. Tell nobody how it started.']],
+  down: [[M, 'And now I am sad again.'], [N, 'It is very quiet without girls, no?'], [B, 'Pass the bottle. No, the other bottle.']],
+  wet: [[N, 'Ten out of ten. There is no jury.'], [R, 'It is warm! Tell someone it is warm!'], [T, 'Beautiful dive. Shame about the audience.']], aboard: [[M, 'One towel for five men. This is what it has come to.'], [B, 'Who drank my bottle? Good. Who has another?']],
+  chat: [
+    [[N, 'Did you invite anyone?'], [M, 'I put it in the group chat.'], [N, 'Which group chat?'], [M, 'Ours.']], [[M, 'They said they would come if the weather was nice.'], [B, 'It is perfect.'], [M, 'I know.']], [[R, 'Is that a boat full of girls?'], [B, 'It is a buoy.'], [R, 'It was nodding at me.']],
+    [[M, 'I bought little umbrellas for the drinks.'], [N, 'Pass the bottle, Miha.']], [[B, 'We could call somebody.'], [N, 'Whom?'], [B, 'My mother says hello.']], [[R, 'I shaved for this.'], [T, 'It shows. The gulls are impressed.']],
+  ],
+  joke: [
+    [[T, 'I told her the name of the boat.'], [N, 'And?'], [T, 'She asked if it was a medical question.']], [[R, 'My profile says I have a boat.'], [T, 'It is my boat.'], [R, 'That is what she said too.']], [[B, 'Five men, one boat, no girls.'], [T, 'And they ask where the name comes from.']], [[N, 'Tony, how do you talk to women?'], [T, 'On channel sixteen. Nobody answers.']], [[M, 'She said she needed space.'], [T, 'Eight metres was not enough?']],
+  ],
+};
