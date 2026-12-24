@@ -73,7 +73,9 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | F | fast forward in open water |
 | R, Esc | start again, pause |
 
-On a phone, drag the lever and the helm and use the buttons. A gamepad works too.
+On a phone every key is a button: drag the lever and the helm, tap the eye to look through your own eyes, walk with the left thumb and look with the right one, and take a rope with the big button and drag down to pull. `?phone=1` shows the phone controls on a computer. A gamepad works too.
+
+**A new action needs a touch button.** One line, once, after the game has started: `game.touch.add({ id: 'bail', label: 'Bail out water', key: 'KeyB', when: g => g.leaking })`. The button presses the key for as long as the thumb is down. The rest is at the top of `js/touch.js`.
 
 ## Tests
 
@@ -86,7 +88,7 @@ npm test
 ## Good to know
 
 - Boat data, water depths and some building heights are estimates. **The chart is not for navigation.**
-- Tested in Chrome. Safari, Firefox and real phones have not been tested yet.
+- Tested in Chrome. Phone sizes were tested in Chrome with simulated fingers. Safari, Firefox and real phones have not been tested yet.
 
 ## Credits
 

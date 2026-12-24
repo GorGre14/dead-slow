@@ -34,6 +34,7 @@ import { Tunes } from './tunes.js';
 import { UI } from './ui.js';
 import { Hands } from './hands.js';
 import { Input } from './input.js';
+import { Touch } from './touch.js';
 import { preload } from './human.js';
 
 const $ = id => document.getElementById(id), wait = () => new Promise(r => { let n = 0; const go = () => n++ ? 0 : r(); requestAnimationFrame(go); setTimeout(go, 60); });
@@ -55,7 +56,8 @@ class Game {
     ui.on = { select: (id, o) => this.preview(id, o), start: o => this.start(o), restart: () => this.start(this.opts), menu: () => this.menu(), next: () => this.next(), pause: v => this.pause(v), camera: n => { n ? this.cams.set(n) : this.cams.next(); }, option: (k, v) => this.option(k, v), takeOver: () => this.takeOver(), crew: n => this.act(n), night: (d, c) => this.goNight(d, c) };
     addEventListener('resize', () => this.size()); new ResizeObserver(() => this.size()).observe(canvas.parentElement || canvas);
     document.addEventListener('visibilitychange', () => { if (document.hidden && !this.paused) this.night ? this.night.pause(true) : this.pause(true); this.sound.hush(document.hidden || this.paused); });
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; ui.toast('The graphics driver dropped out. Reload the page to carry on.'); });
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; this.sound.stop(); ui.lost(); }); // iOS does this to pages in the background. What was made at the start is gone, so only a reload brings it back
+    this.touch = new Touch(this); for (const t of ['touchend', 'click', 'keydown']) addEventListener(t, () => { if (store.settings.sound && this.mode !== 'menu' && !this.paused) this.sound.wake(); }, { capture: true, passive: true });
     this.tier = store.settings.quality === 'auto' ? (Math.min(innerWidth, innerHeight) < 620 ? 2 : 1) : store.settings.quality; this.quality(); this.mode = 'menu'; this.acc = 0; this.last = performance.now(); this.slow = 0; this.seen = 0; this.ft = 16;
     let first = store.last && SCENARIOS.some(s => s.id === store.last) ? store.last : SCENARIOS[0].id; const hot = window.claude?.hot; try { const d = hot?.data; if (d?.id) first = d.id; hot?.snapshot?.(() => ({ id: this.sc?.id })); } catch { /* not in a live page */ }
     await step('Filling the harbour'); this.build({ id: first, boat: store.boat }); try { r.setRenderTarget(this.post.main); await r.compileAsync(this.scene, this.cams.cam); } catch { /* compiles on first use */ }
@@ -114,7 +116,8 @@ class Game {
     const C = this.cams, cam = C.cam, v = this.ui.viewport?.(); if (v) Object.assign(C.inset, v); C.frame(this.w, this.h, dt); C.update(dt, { model: m, sim, water: W, floor: (x, z) => this.under(x, z), menu: !play, reduced: calm.matches }); if (this.night) this.night.frame(wdt, cam); cam.updateMatrixWorld();
     if (wdt) { const T = this.sky.t; this.spray.group.layers.mask = this.deep.under > 0.5 ? 0 : 2; this.spray.update(wdt, ev, { light: Math.max(0.12, T.sunI * 0.19 * Math.max(AIR.uSunDir.value.y + 0.15, 0.1) + 0.24 - (T.night || 0) * 0.12), px: this.ph / 2 / Math.tan(cam.fov * Math.PI / 360) }); }
     this.deep.update(wdt, t, { cam, water: W, sky: this.sky, bottom: (x, z) => bedAt(R.H, x, z), flow: R.env.streamAt(cam.position.x, cam.position.z), px: this.ph, on: this.pov.on && cam.position.y < W.height(cam.position.x, cam.position.z, t) + 1.4 });
-    this.weather.dry = this.deep.under > 0.5; this.weather.update(wdt, t, { cam, water: W, sound: this.sound, height: this.ph });
+    this.deep.update(wdt, t, { cam, water: W, sky: this.sky, bottom: (x, z) => bedAt(R.H, x, z), flow: R.env.streamAt(cam.position.x, cam.position.z), px: this.ph, on: this.pov.on && cam.position.y < W.height(cam.position.x, cam.position.z, t) + 1.4 });
+    this.weather.dry = this.deep.under > 0.5; this.weather.dry = this.deep.under > 0.5; this.weather.update(wdt, t, { cam, water: W, sound: this.sound, height: this.ph });
     this.senses.bare = !!this.swimmer.phase; this.senses.update(wdt, { ev, on: play && (this.pov.on || C.mode === 'helm'), cam, sky: this.sky, env: R.env, sim, spray: this.spray, weather: this.weather, party: this.party, pov: this.pov, deep: this.deep, sound: this.sound, reduced: calm.matches }); this.stage.frame(dt);
     if (run) for (const e of ev) if (e.t === 'takeoff' && !(this.flown > t - 30 && this.flown <= t)) { this.flown = t; this.ui.toast('She is flying!'); }
     const up = R.env.rise; if (run && up) { const n = t > up.t0 + 1 ? 2 : t > up.t0 - 16 ? 1 : 0; if (n > (up.said || 0)) { up.said = n; this.ui.toast(n === 2 ? 'Burja! Sails down, hold on' : 'White line on the water to the north-east. Here it comes'); } }
@@ -124,6 +127,7 @@ class Game {
     this.sound.frame(dt, sim, { paused: this.paused || !play, helm: C.mode === 'helm' || C.mode === 'eyes', open: openness(s.x, s.z), sea: W.sea, rain: this.sky.t.rain || 0, mower: this.life.mower(), where: this.stage.where, surf: this.stage.near, night: !!this.sky.t.night });
     this.sound.sink(dt, this.pov.on ? this.deep.under : 0, this.swimmer.wet ? this.swimmer.vel.length() : 0, this.swimmer.breath, this.paused || !play);
     if (play) this.ui.frame(dt, { round: R, party: this.party, input: this.input, cam: C.mode, heading: ((s.h * 57.29578 + R.H.frame.rot) % 360 + 360) % 360, project: (x, y, z) => this.project(x, y, z), ghost: this.ghost, pilot: this.pilot, fps: 1000 / this.ft });
+    this.touch.frame(dt);
     const r = this.r; r.info.reset(); { const f = this.night?.focus; f ? this.sky.follow(f.x, f.z, 26) : this.sky.follow(s.x, s.z, C.mode === 'above' ? 60 : C.mode === 'eyes' ? 26 : 45); } if (wdt) W.step(sim, dt, R.env); W.frame(t, R.env); this.scene.updateMatrixWorld(); this.halve(cam); r.setRenderTarget(this.post.main); r.clear(); r.render(this.scene, cam); this.post.finish(this.sky.t.exp, 1, this.senses.on ? this.senses : null); this.cpu = performance.now() - now;
   }
   // what the camera must stay above: the ground, and the decks of the boats next door

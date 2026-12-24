@@ -123,7 +123,7 @@ export const SCENARIOS = [
     id: 'lads', venue: 'moon', title: 'Only dudes', place: 'Strunjan, on a buoy in Moon Bay', diff: 1, time: 'golden', wind: wind(158, 4, 6), par: 200, crew: 'lads', social: true,
     goal: 'Five men, one boat, no girls. Cheer them up until the whole boat shouts Hell yeah.',
     brief: 'Miha was in charge of the invitations. The speakers are huge, the vodka is cold, the evening is perfect and nobody came.',
-    how: ['They put on a sad song. Press M for something happier.', 'Press N for a toast. It helps a little every time.', 'Press K and push somebody overboard, in a friendly way. B brings them back.', 'Once spirits are up they dance. Keep going until the bar is full.'],
+    how: ['They put on a sad song. Music (M) puts on something happier.', 'Raise a toast (N). It helps a little every time.', 'Push somebody overboard (K), in a friendly way, and call them back (B).', 'Once spirits are up they dance. Keep going until the bar is full.'],
     titles: ['', 'Better than nothing', 'Not bad for five men', 'Who needs girls?'],
     setup(H, b, { wind: w }) {
       H.moorings([[30, 6], [78, 14], [22, 40], [66, -8], [46, 50], [84, 40]], [0], w - 5); const bu = H.buoys[0], h = w * Math.PI / 180, d = b.loa / 2 + 1.2;

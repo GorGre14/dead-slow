@@ -9,6 +9,7 @@
 //   board()           up the ladder, when you are close enough
 import * as THREE from 'three';
 import { bedAt } from './deep.js';
+import { DEV } from './device.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = (dt, k) => 1 - Math.exp(-dt * k), S = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, rnd = (a, b) => a + Math.random() * (b - a);
 const FLOAT = 0.13, HOLD = 48, SPEED = 1.05, FAST = 1.75, KEYS = { leap: 'You jump', dive: 'You dive', bomb: 'Bomb!', back: 'Backflip!' };
@@ -71,7 +72,7 @@ export class Swimmer {
   }
   plunge(me) {
     const v = this.vel, st = this.style, k = { dive: 0.6, bomb: 1.5, back: 1.1, leap: 0.95 }[st] || 1, G = this.G; this.party.hit(me.pos.x, me.pos.z, k, [v.x, v.y, v.z]); this.party.lift(0.12); this.phase = 'sea'; this.t = 0; this.into = st; if (st === 'dive') this.pov.pitch = clamp(this.pov.pitch + this.flip * 0.42, -1.3, 0.2); else if (st === 'bomb') v.y *= 0.62; this.flip = 0; me.spin = st === 'dive' ? -1.2 : 0; this.lie = st === 'dive' ? 1 : 0; this.eyeOf(me, this.hang).sub(me.pos);
-    v.x *= 0.7; v.z *= 0.7; this.claim(true); this.burst = 0.7; this.big = 0.8 + k * 0.7; G.deep.fizz = clamp(0.45 + 0.55 * k, 0, 1.15); G.sound.plunge?.(k); if (this.fast) this.say(LINES.gone); else if (Math.random() < 0.8) setTimeout(() => { if (this.wet) this.say(LINES.cheer); }, 2600); this.hinted ||= (setTimeout(() => { if (this.wet) G.ui.toast?.('W to swim, look down to dive, Space up, X down. The ladder is at the stern'); }, 2200), true);
+    v.x *= 0.7; v.z *= 0.7; this.claim(true); this.burst = 0.7; this.big = 0.8 + k * 0.7; G.deep.fizz = clamp(0.45 + 0.55 * k, 0, 1.15); G.sound.plunge?.(k); if (this.fast) this.say(LINES.gone); else if (Math.random() < 0.8) setTimeout(() => { if (this.wet) this.say(LINES.cheer); }, 2600); this.hinted ||= (setTimeout(() => { if (this.wet) G.ui.toast?.(DEV.phone ? 'Left thumb swims, look down to dive. The ladder is at the stern' : 'W to swim, look down to dive, Space up, X down. The ladder is at the stern'); }, 2200), true);
   }
 
   swim(dt, me) {

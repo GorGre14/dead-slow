@@ -5,7 +5,7 @@
 //   mouse towards you              pull, one arm's length after another. Away from you: reach for the next grip
 //   right button                   let it slip through the hands
 //   X                              let it go altogether
-//   on a touch screen: tap to take hold and to let go, drag down to pull, and two buttons for the rest
+//   on a touch screen: tap to take hold and to let go, drag down to pull, and the buttons of touch.js for the rest
 //
 //   needs 0 | 1 | 2, side 'L' | 'R'   hands in use, for whoever wants to put a beer in the other one (party thread)
 //   load 0 .. 1.5                     how hard it pulls, against what you can hold
@@ -14,6 +14,7 @@ import { Ropework, boomHit, ARM } from './ropework.js';
 import { Rope } from './fx.js';
 import { std, Builder } from './kit.js';
 import { gripOf } from './grips.js';
+import { DEV } from './device.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = v => v * v * (3 - 2 * v), pick = L => L[Math.floor(Math.random() * L.length)];
 const ROPE = { userData: { grip: { how: 'round', r: 0.009, y: 0 } } }, BAR = { userData: { grip: { how: 'round', r: 0.02, y: 0 } } }; // what the fingers close around: a rope, a handle
@@ -33,14 +34,13 @@ export class Hands {
   constructor(game) {
     this.game = game; this.needs = 0; this.side = 'R'; this.load = 0; this.g = null; this.phase = 0; this.rmb = false; this.told = {}; this.cool = {}; this.flow = 0;
     this.group = new THREE.Group(); this.tail = new Rope(this.group, '#d9c23a', 0.008); this.cast = new Rope(this.group, '#f3f1e8', 0.011); this.coil = this.makeCoil(); this.hook = this.makeAnchor(); this.fists = [];
-    const el = this.el = document.createElement('div'); el.id = 'grip'; el.hidden = true; el.innerHTML = '<b></b><i><i></i></i><span></span><div><button type="button">Slip</button><button type="button">Let it fly</button></div>'; document.getElementById('app').append(el);
-    this.touch = matchMedia('(pointer: coarse)').matches; const [sl, fly] = el.querySelectorAll('button'); this.keys = el.lastChild; sl.addEventListener('pointerdown', () => this.slip(true)); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) sl.addEventListener(k, () => { if (this.rmb) this.slip(false); }); fly.addEventListener('click', () => this.fling());
-    for (const k of ['mousedown', 'mouseup']) this.keys.addEventListener(k, e => e.stopPropagation());
+    const el = this.el = document.createElement('div'); el.id = 'grip'; el.hidden = true; el.innerHTML = '<b></b><i><i></i></i><span></span>'; document.getElementById('app').append(el);
+    this.touch = DEV.phone;
     addEventListener('keyup', e => { if (e.code === 'KeyE' || e.code === 'Enter') this.up(); }); addEventListener('mouseup', e => { if (e.button === 0) this.up(); if (e.button === 2) this.slip(false); }); addEventListener('mousedown', e => { if (e.button === 2 && this.on) this.slip(true); });
     addEventListener('contextmenu', e => { if (this.on) e.preventDefault(); }); addEventListener('blur', () => this.release()); addEventListener('wheel', e => { if (this.g?.rope) { if (e.deltaY > 0) this.pull(0.16); } }, { passive: true });
     addEventListener('keyup', e => { if (e.code === this.spent) this.spent = null; }, true);
     addEventListener('keydown', e => { if (e.code === this.spent) return void e.stopImmediatePropagation(); /* the X that let go does not also make you crouch */ if (e.repeat || !this.g) return; if (e.code === 'KeyX') { e.preventDefault(); e.stopImmediatePropagation(); this.spent = 'KeyX'; this.fling(); } else if ((e.code === 'KeyE' || e.code === 'Enter') && this.g.stuck) { e.preventDefault(); e.stopImmediatePropagation(); this.again(); } }, true);
-    addEventListener('mousedown', e => { if (e.button === 0 && this.g?.stuck && !this.keys.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); this.again(); } }, true);
+    addEventListener('mousedown', e => { if (e.button === 0 && this.g?.stuck) { e.preventDefault(); e.stopImmediatePropagation(); this.again(); } }, true);
   }
   get pov() { return this.game.pov; }
   get on() { return !!(this.pov?.on && this.game.mode === 'play' && !this.game.paused && !this.game.pilot && this.pov.place !== 'away'); }
@@ -90,6 +90,8 @@ export class Hands {
   up() { const g = this.g; if (!g || g.stuck) return; if (g.t < 0.22) { g.stuck = true; return; } g.down = false; this.again(); }
   // the end of a hold: throw what is in the hand, or just open it
   again() { const g = this.g; if (!g) return; if (g.kind === 'throw') this.launch(); else if (g.kind === 'anchor') this.heave(); else this.release(); }
+  // a tap on the glass has no key that comes up again: it takes hold, and the next one lets go, throws or drops
+  tapped(had) { const g = this.g; if (!g) return; if (had) this.again(); else { g.down = false; g.stuck = true; } }
   release() { const g = this.g; if (!g) return; this.g = null; this.needs = 0; if (g.rope) { this.W.drop(g.id); this.W.held = null; } this.game.input.handSwing = 0; this.pov.release?.('hands'); this.tail.hide(); this.coil.visible = this.hook.visible = false; this.el.hidden = true; }
   slip(on) { this.rmb = on; const g = this.g; if (!g && this.pov) { if (on && this.pov.place === 'helm' && !this.pov.owner) this.pov.claim('tiller', { look: dx => this.steer(dx) }); else if (!on) this.pov.release('tiller'); } if (g?.rope) this.W.slip(g.id, on); }
   fling() { const g = this.g; if (!g) return; if (g.rope) { const v = g.id === 'mainUp' && this.R.sim.s.main > 0.5; this.W.fling(g.id); const run = this.W.run[g.id]; this.g = { ...g, rope: false }; this.release(); this.W.run[g.id] = run; this.W.held = null; if (v) this.say('heap', 40); } else if (g.kind === 'motor') { this.W.kill(); this.release(); } else this.release(); }
@@ -198,6 +200,6 @@ export class Hands {
   // one line at the bottom while you hold something: what it is, how hard it pulls, and the first few times how to let go
   panel(g) {
     const e = this.el, k = clamp(this.load, 0, 1), n = this.told[g.kind] || 0; if (!g.told) { g.told = true; this.told[g.kind] = n + 1; } e.hidden = false; const put = (q, v) => { if (q.textContent !== v) q.textContent = v; }; put(e.children[0], g.label); e.children[1].firstChild.style.transform = `scaleX(${k.toFixed(2)})`; e.classList.toggle('hot', this.load > 1);
-    this.keys.hidden = !this.touch || !g.rope; const tip = this.touch ? (g.rope ? 'Drag down to pull. Tap to let go' : { throw: 'Look at the cleat and tap to throw', anchor: 'Tap to drop it', motor: 'Drag: throttle and steering. Tap to let go', cord: 'Drag down, fast' }[g.kind]) : g.rope ? this.load > 1.25 ? 'Too much for two hands. Let it slip, or turn her into the wind' : 'Mouse towards you pulls. Right button lets it slip. X lets go' : { throw: 'Look at the cleat. Let go to throw', anchor: 'Let go to drop it', motor: 'Mouse forward and back: throttle. Sideways: steer. X stops it', cord: 'Rip it towards you, fast' }[g.kind]; put(e.children[2], this.told[g.kind] < 4 || this.load > 1.25 ? tip : '');
+    const tip = this.touch ? (g.rope ? this.load > 1.25 ? 'Too much for two hands. Let it slip, or turn her into the wind' : 'Drag down to pull. Tap to let go' : { throw: 'Look at the cleat and tap to throw', anchor: 'Tap to drop it', motor: 'Drag: throttle and steering. Tap to let go', cord: 'Drag down, fast' }[g.kind]) : g.rope ? this.load > 1.25 ? 'Too much for two hands. Let it slip, or turn her into the wind' : 'Mouse towards you pulls. Right button lets it slip. X lets go' : { throw: 'Look at the cleat. Let go to throw', anchor: 'Let go to drop it', motor: 'Mouse forward and back: throttle. Sideways: steer. X stops it', cord: 'Rip it towards you, fast' }[g.kind]; put(e.children[2], this.told[g.kind] < 4 || this.load > 1.25 ? tip : '');
   }
 }
