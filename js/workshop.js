@@ -16,7 +16,7 @@ export const SAILS = {
   storm: { name: 'Storm sails', note: 'Tiny and tough, for when the burja comes.', main: 7.4, jib: 5.2, holds: 48, rise: 0.56, boom: 2.6, roach: 0.02, jibE: 2.1, jibK: 0.56, high: 0.62, storm: true },
   kite: { name: 'Big gennaker', note: 'A huge balloon on a bowsprit. Hopeless upwind, mad fun downwind.', main: 16.5, jib: 44, holds: 17, jibE: 5.6, kite: true, jibMin: 34, weight: 25 },
 };
-export const CLOTHS = { white: 'White', balls: 'Blue balls', hell: 'Hell yeah', sunset: 'Sunset', pirate: 'Pirate' };
+export const CLOTHS = { white: 'The real ones', balls: 'Blue balls', hell: 'Hell yeah', sunset: 'Sunset', pirate: 'Pirate' };
 // k: length, kg: weight against the usual one, moment: what it takes to break it
 export const MASTS = {
   short: { name: 'Short and stout', note: 'Stiff boat, small sails, hard to break.', k: 0.78, kg: -25, gm: 0.12, moment: 40000 },
