@@ -1,10 +1,8 @@
 // Wind, gusts and tidal stream. The gust noise is one tileable table that the physics and the water shader both read,
 // so the dark cat's-paws on the water are the gusts that will hit the boat.
 import { KN } from './boats.js';
-import { growth } from './sea.js';
 import { openness } from './geo.js';
 
-const growthOf = U => growth(U, 20000).hs;
 export function rng(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -51,9 +49,9 @@ export class Env {
     this.adv[0] += -Math.sin(d) * s * dt; this.adv[1] += Math.cos(d) * s * dt;
   }
   // The wind this round was given is still on its way: light air first, then after some seconds it comes in, and the sea gets up behind it.
-  arrive({ wind = 5, after = 40, over = 30 } = {}) { this.rise = { t0: this.t + after, over, a: Math.min(this.mean, wind * KN), b: this.mean, amp: this.amp, k: 0, h: growthOf(this.mean) }; this.blow(0); if (this.sea) this.sea.level = this.rise.target; }
+  arrive({ wind = 5, after = 40, over = 30 } = {}) { this.rise = { t0: this.t + after, over, a: Math.min(this.mean, wind * KN), b: this.mean, amp: this.amp, k: 0 }; this.blow(0); if (this.sea) this.sea.level = this.rise.target; }
   blow(dt) {
-    const r = this.rise, u = Math.min(1, Math.max(0, (this.t - r.t0) / r.over)); r.k = u * u * (3 - 2 * u); this.mean = r.a + (r.b - r.a) * r.k; this.amp = r.amp * (0.4 + 0.6 * Math.min(1, r.k * 3)); this.gustMs = this.mean * (1 + this.amp); r.target = Math.min(1, growthOf(this.mean) / r.h);
+    const r = this.rise, u = Math.min(1, Math.max(0, (this.t - r.t0) / r.over)); r.k = u * u * (3 - 2 * u); this.mean = r.a + (r.b - r.a) * r.k; this.amp = r.amp * (0.4 + 0.6 * Math.min(1, r.k * 3)); this.gustMs = this.mean * (1 + this.amp); r.target = this.sea ? this.sea.share(this.mean) : 1;
     if (this.sea) this.sea.level += (r.target - this.sea.level) * Math.min(1, dt / 22);
   }
   gustAt(x, z) { return sampleGust((x - this.adv[0]) / GUST_TILE, (z - this.adv[1]) / GUST_TILE); }
