@@ -9,12 +9,17 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **The coast from Koper to Piran**, built from open map data: harbours, piers, houses, cliffs, church towers, port cranes and moored boats.
 - **20 exercises**: Izola, Piran, Strunjan and Koper, a trip from Izola to Piran, free sailing along the whole coast, a summer storm off Piran, and a burja that arrives while you sail.
 - **Sea and sky**: waves that grow with wind, fetch and shelter, breaking crests, surf, rain, lightning and nine kinds of sky. `js/sea.js` holds the wave model that both the picture and the physics read.
+- **The real Port of Koper**: berths, gantry cranes, container stacks, car fields, ore heaps and the cruise quay where the harbour guide puts them, with big ships alongside and at anchor. They are solid.
+- **Traffic**: a trip boat, a fishing boat with its gulls, the Venice ferry, the pilot, a tug, a container ship and a pirate party ship. They sound the horn when you are in the way.
+- **Life ashore**: people stroll, cycle, sunbathe, dance, fish, drink coffee and jump off the quay. Men mow the lawns with a beer and a cigarette, and the one at Izola lighthouse keeps ending up in the sea.
 - **Four boats**: Blue Balls, a light 8 m sport boat, and three larger yachts of 28, 38 and 46 feet.
 - **Boat handling**: wind and gusts, leeway, prop walk, mooring lines, fenders, sails, and damage with a repair bill.
 - **A boat that rides the waves**: she pitches, slams, planes, surfs and gets knocked flat, the crew hikes out to hold her up, and a careless gybe brings the boom over with a bang.
 - **Current, lee and sea bed**: water that sets along the coast, wind shadows under the cliffs, and an anchor that digs into mud and sand but drags through weed.
 - **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
+
+![The container quay and the cruise quay in Koper](docs/koper.jpg)
 
 ![The start menu, a sea chart of the coast](docs/menu.jpg)
 
@@ -54,7 +59,7 @@ On a phone, drag the lever and the helm and use the buttons. A gamepad works too
 npm test
 ```
 
-An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`. `node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor.
+`node test/land.mjs` checks the coast and `node test/ships.mjs` the big ships. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`. `node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor.
 
 ## Good to know
 
@@ -64,6 +69,7 @@ An automatic skipper sails every exercise with several gust patterns, without a 
 ## Credits
 
 - Map data © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/)
+- Berths, cranes and anchorages in Koper after the [Port Information Guide 2026](https://www.gov.si/assets/organi-v-sestavi/URSP/Dokumenti/Port-Information-Guide/Port-Information-Guide-2026.pdf)
 - Terrain: Mapzen terrain tiles on AWS
 - People built with [MakeHuman](http://www.makehumancommunity.org/) (CC0)
 - [three.js](https://threejs.org/) (MIT)
