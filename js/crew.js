@@ -132,6 +132,7 @@ export class Goal {
       if (g.sail && sim.s.gear !== 0) { this.motor = (this.motor || 0) + dt; }
     } else if (g.type === 'cheer') { // a matter of morale; party.js keeps the score
       const P = this.party, n = P?.tally || {}; add('Something happier on the speakers', n.tune); add('A toast', n.toast); add('Two of them in the water', n.jumps > 1); add(n.hell ? 'Hell yeah' : `Spirits at ${Math.round((P?.mood || 0) * 100)} percent`, n.hell);
+    } else if (g.type === 'rescue' || g.type === 'survive') { if (this.sos) for (const q of this.sos.items(g.type)) add(...q); else ok = false; // sos.js counts heads
     } else ok = false;
     this.items = it; this.held = ok ? this.held + dt : 0; return this.held > (g.hold ?? 2.5);
   }

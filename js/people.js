@@ -13,6 +13,7 @@
 //   say, laugh                       seconds of talking and laughing left;  still = true keeps the hands quiet while talking
 //   blue, tipsy                      sighs now and then;  0 .. 1, how unsteady the drinks have made them. smile may be negative
 //   free, spin                       off the deck (jumping, swimming): pos is then the hips, and spin tips the whole body over backwards
+//   drive = { step, v, face, duck } | null   somebody else moves pos (pov.js): metres walked this frame, speed, facing, 0 .. 1 bent down
 //   gripTo = { L, R }                fingers around something held, or null for what the pose wants
 //   update(dt, t)                    once per frame, and after it
 //   reach('L' | 'R', Vector3, w)     puts a hand on a point in the boat's coordinates
@@ -64,13 +65,16 @@ const P = {
   throwA: { g: 0.85, legs: [0.95, 0.15, 0.2, -0.24, 0, -0.1], z: 0.08, spine: [0.04, -0.3, 0], chest: [0.04, -0.3, 0], shR: [-0.75, 0, 0.45], elR: [0.45, 0, 0], shL: [0.9, 0, -0.1], elL: [0.4, 0, 0], haR: [0, 0.8, 0] },
   throwB: { g: 0, legs: [0.94, 0.15, 0.3, -0.26, 0, -0.5], z: -0.08, spine: [-0.12, 0.2, 0], chest: [-0.12, 0.2, 0], shR: [1.8, 0, 0.1], elR: [0.18, 0, 0], shL: [-0.2, 0, -0.3], elL: [0.5, 0, 0], haR: [0.2, 1.2, 0.2] },
   brace: { g: 0.95, legs: [0.86, 0.26, 0.06, -0.06], spine: [-0.18, 0, 0], chest: [-0.16, 0, 0], head: [0.25, 0, 0], shL: [0.75, 0, -0.5], shR: [0.75, 0, 0.5], elL: [0.7, 0, 0], elR: [0.7, 0, 0], haL: [0, -1, 0], haR: [0, 1, 0] },
+  stoop: { g: 0.4, legs: [0.84, 0.15, 0.12, -0.1], spine: [-0.3, 0, 0], chest: [-0.2, 0, 0], neck: [0.15, 0, 0], head: [0.25, 0, 0], shL: [0.45, 0, -0.2], shR: [0.45, 0, 0.2], elL: [0.7, 0, 0], elR: [0.7, 0, 0], haL: [0, -0.5, 0.1], haR: [0, 0.5, -0.1] },
   cling: { g: 1, legs: [0.4, 0.2, 0.12, -0.3, -0.1, -0.85], spine: [-0.5, 0, 0], chest: [-0.3, 0, 0], neck: [0.25, 0, 0], head: [0.4, 0, 0], shL: [1.7, 0, -0.15], shR: [1.7, 0, 0.15], elL: [0.35, 0, 0], elR: [0.35, 0, 0] },
   point: { g: 0.2, legs: [0.985, 0.12, 0.08, -0.05], chest: [0, 0.12, 0], shR: [1.45, 0, 0.12], elR: [0.1, 0, 0], haR: [0, 1.2, 0], shL: [0.02, 0, -0.14], elL: [0.35, 0, 0], haL: [0, -0.35, 0.08] },
   mast: { g: 0.6, legs: [0.985, 0.1, 0.0, 0.14, 0, -0.1], spine: [0.0, 0, 0.03], shR: [0.75, 0, 0.85], elR: [0.7, 0, 0], haR: [0, 0.3, 0], shL: [0.02, 0, -0.1], elL: [0.3, 0, 0], haL: [0, -0.35, 0.08] },
   prone: { l: 1, y: 0.105, g: 0.12, hips: [-1.5, 0, 0], spine: [0.12, 0, 0], chest: [0.34, 0, 0], neck: [0.2, 0, 0], head: [0.35, 0, 0], shL: [1.62, 0, -0.18], shR: [1.62, 0, 0.18], elL: [1.45, 0, 0], elR: [1.45, 0, 0], haL: [0, -1.4, 0.1], haR: [0, 1.4, -0.1], hpL: [-0.08, 0, -0.08], hpR: [-0.08, 0, 0.08], knL: [-0.05, 0, 0], knR: [-0.9, 0, 0], ftL: [-1.05, 0, 0], ftR: [-0.8, 0, 0] },
   flat: { l: 1, y: 0.105, g: 0.12, hips: [-1.55, 0, 0], spine: [0.02, 0, 0], neck: [0.05, 0.5, 0], head: [0.05, 0.75, 0], shL: [1.62, -0.5, -1.57], shR: [1.62, 0.5, 1.57], elL: [2.15, 0, 0], elR: [2.15, 0, 0], haL: [0, -0.2, 0], haR: [0, 0.2, 0], hpL: [-0.02, 0, -0.09], hpR: [-0.02, 0, 0.09], knL: [-0.04, 0, 0], knR: [-0.04, 0, 0], ftL: [-1.1, 0.2, 0], ftR: [-1.1, -0.2, 0] },
   supine: { l: 1, y: 0.115, g: 0.12, hips: [1.55, 0, 0], neck: [-0.1, 0, 0], head: [-0.15, 0, 0], shL: [2.6, 0, -0.55], elL: [1.9, 0, 0], shR: [0.02, 0, 0.35], elR: [0.25, 0, 0], haR: [0, 1.2, 0], hpL: [0.98, 0, -0.06], hpR: [0.02, 0, 0.1], knL: [-1.72, 0, 0], knR: [-0.05, 0, 0], ftL: [-0.75, 0, 0], ftR: [-0.65, 0, 0] },
+  // on the back against a cushion, ankles crossed, elbows on the deck and something good in each hand; `bask` is the same with empty hands
   recline: { ...PROPPED, g: 0.45, shL: [-0.25, 0, -0.6], shR: [-0.25, 0, 0.6], elL: [1.75, 0, 0], elR: [1.75, 0, 0], haL: [0, -0.4, 0], haR: [0, 0.4, 0] },
+  bask: { ...PROPPED, g: 0.12, shL: [-0.1, 0, -0.42], shR: [-0.3, 0, 0.55], elL: [1.0, 0, 0.55], elR: [0.3, 0, 0], haL: [0, 0.5, 0], haR: [0, 1.2, 0] },
 };
 Object.assign(P, POSED_MOVES);
 export const POSES = Object.keys(P);
@@ -80,9 +84,9 @@ const ZERO = [0, 0, 0], A1 = V3(), A2 = V3(), A3 = V3(), M1 = new THREE.Matrix4(
 
 export class Person {
   constructor(look, Body = null) {
-    this.o = look; const b = this.body = Body ? new Body(look.id, look.cool, look.hot) : new Standin(look); this.j = b.j; this.dim = b.dim; this.grip = b.grip; this.K = b.dim.height / 1.78; this.g = new THREE.Group(); this.g.add(b.group); this.cur = {}; for (const n of POSED) this.cur[n] = [0, 0, 0];
+    this.o = look; const b = this.body = Body ? new Body(look.id, look.cool, look.hot, look.bare) : new Standin(look); this.j = b.j; this.dim = b.dim; this.grip = b.grip; this.K = b.dim.height / 1.78; this.g = new THREE.Group(); this.g.add(b.group); this.cur = {}; for (const n of POSED) this.cur[n] = [0, 0, 0];
     this.pose = 'stand'; this.pos = V3(); this.t = Math.random() * 9; this.path = []; this.face = this.wantFace = this.cyc = this.pace = this.duck = this.lean = this.pitch = this.yaw = this.nod = this.via = this.gait = this.say = this.smile = this.act = 0; this.gaze = null; this.hurry = false; this.work = 1; this.hipY = b.dim.hipY; this.hx = [0, 0, 0]; this.off = 0; this.ik = 1; this.feet = [0, 1].map(i => ({ x: (i ? 1 : -1) * 0.1, f: 0, p: 0, y: 0, o: 0.12 })); this.fk = [0, 1].map(() => [QN(), QN(), QN()]);
-    this.beat = this.laugh = this.spin = this.tw = 0; this.tipsy = 0; this.blue = this.free = this.still = false; this.gripTo = { L: null, R: null }; this.mw = {}; this.mo = Object.fromEntries([...POSED, ...LEGS].map(n => [n, [0, 0, 0]])); this.mh = [0, 0, 0, 0, 0]; this.mf = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    this.beat = this.laugh = this.spin = this.tw = 0; this.tipsy = 0; this.blue = this.free = this.still = false; this.drive = null; this.gripTo = { L: null, R: null }; this.mw = {}; this.mo = Object.fromEntries([...POSED, ...LEGS].map(n => [n, [0, 0, 0]])); this.mh = [0, 0, 0, 0, 0]; this.mf = [[0, 0, 0, 0], [0, 0, 0, 0]];
     this.wear(look);
   }
   // things to wear or hold hang on the joints, so they fit either body
@@ -138,11 +142,11 @@ export class Person {
     if (this.body.holds) this.body.holds.L = this.body.holds.R = null; this.t += dt; const j = this.j, D = this.dim, K = this.K, want = this.path.length ? 'stand' : P[this.pose] ? this.pose : 'stand', q = this.t, snap = this.snap; this.snap = false;
     if (this.was !== want) { const a = P[this.was] || P.stand, b = P[want]; if (!snap && !this.free && ((a.l || 0) !== (b.l || 0) || (a.s && !b.s))) this.via = b.l || a.l ? 0.8 : 0.35; this.was = want; } if (this.via > 0) this.via -= dt; // lying down and getting up go through a crouch
     // walking: speed eases in and out, the feet turn over with the distance covered
-    const T = this.path[0]; let step = 0; if (T && this.via <= 0) {
-      const dx = T[0] - this.pos.x, dz = T[2] - this.pos.z, d = Math.hypot(dx, dz), top = (this.hurry ? 1.75 : 1.05) * (1 - 0.35 * this.duck), v = this.path.length === 1 ? Math.min(top, 0.3 + d * 2.2) : top; this.pace += (v - this.pace) * Math.min(1, dt * 5); if (d > 0.05) this.wantFace = Math.atan2(-dx, -dz); step = Math.min(d, this.pace * dt * (Math.abs(wrap(this.wantFace - this.face)) > 1.1 ? 0.25 : 1)); if (!this.leg) this.leg = [Math.max(d, 1e-3), this.pos.y];
+    const T = this.path[0], go = T ? null : this.drive; let step = 0; if (go) { this.pace = go.v; this.wantFace = go.face; step = go.step; } else if (T && this.via <= 0) {
+      const dx = T[0] - this.pos.x, dz = T[2] - this.pos.z, d = Math.hypot(dx, dz), top = (this.hurry ? this.fast || 1.75 : 1.05) * (1 - 0.35 * this.duck), v = this.path.length === 1 ? Math.min(top, 0.3 + d * 2.2) : top; this.pace += (v - this.pace) * Math.min(1, dt * 5); if (d > 0.05) this.wantFace = Math.atan2(-dx, -dz); step = Math.min(d, this.pace * dt * (Math.abs(wrap(this.wantFace - this.face)) > 1.1 ? 0.25 : 1)); if (!this.leg) this.leg = [Math.max(d, 1e-3), this.pos.y];
       if (d > 1e-4) { this.pos.x += dx / d * step; this.pos.z += dz / d * step; } const u = 1 - (d - step) / Math.max(this.leg[0], d, 1e-3); this.pos.y = this.leg[1] + (T[1] - this.leg[1]) * S(0.15, 0.85, u); if (d - step < 0.02) { this.pos.set(T[0], T[1], T[2]); this.path.shift(); this.leg = null; }
     } else { this.pace *= Math.max(0, 1 - dt * 6); if (!T && this.spot) this.wantFace = -this.spot[3]; }
-    const stride = (0.75 + 0.5 * Math.min(this.pace, 1.6)) * K * (1 - 0.25 * this.duck); this.cyc = (this.cyc + step / stride) % 1; this.duck += ((T && (T[3] === true || this.stoop) ? 1 : 0) - this.duck) * Math.min(1, dt * 5); this.gait += ((T && this.via <= 0 ? clamp(this.pace / 0.6, 0, 1) : 0) - this.gait) * Math.min(1, dt * 9); this.face += wrap(this.wantFace - this.face) * (snap ? 1 : Math.min(1, dt * (T ? 9 : 5)));
+    const stride = (0.75 + 0.5 * Math.min(this.pace, 1.6)) * K * (1 - 0.25 * this.duck); this.cyc = (this.cyc + step / stride + 1) % 1; this.duck += ((T && (T[3] === true || this.stoop) ? 1 : go ? go.duck : 0) - this.duck) * Math.min(1, dt * 5); this.gait += (((T || go) && this.via <= 0 ? clamp(this.pace / 0.6, 0, 1) : 0) - this.gait) * Math.min(1, dt * 9); this.face += wrap(this.wantFace - this.face) * (snap ? 1 : Math.min(1, dt * (T || go && go.v > 0.2 ? 9 : 5)));
     const name = this.via > 0 ? 'crouch' : want, B = P[name], low = !!(B.s || B.l), W = this.gait, k = this.duck, r = snap ? 1 : 1 - Math.exp(-dt * (this.free ? 10 : low || this.via > 0 ? 5.5 : 8.5)), flat = B.l && !B.up, drop = B.s && this.spot ? this.spot[5] ?? (B.legs && !T ? 0 : null) : 0;
     // the eyes: neck first, then the chest, then the waist
     let yaw = 0, nod = 0; if (this.gaze) { const dx = this.gaze[0] - this.pos.x, dy = this.gaze[1] - this.pos.y - this.hipY - D.eye[1], dz = this.gaze[2] - this.pos.z; yaw = wrap(Math.atan2(-dx, -dz) - this.face); if (Math.abs(yaw) > 2.5) yaw = this.yaw < 0 ? -2.2 : 2.2; yaw = flat ? 0 : clamp(yaw, -2, 2); nod = flat ? 0 : clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.35); } else if (!T && name !== 'flat' && !(this.free && flat)) yaw = Math.sin(q * 0.37 + K * 90) * 0.35 + Math.sin(q * 0.13 + K * 40) * 0.3; const lr = snap ? 1 : 1 - Math.exp(-dt * 3.4); this.yaw += (yaw - this.yaw) * lr; this.nod += (nod - this.nod) * lr; const rest = lim => Math.sign(this.yaw) * Math.max(0, Math.abs(this.yaw) - lim);
@@ -229,4 +233,4 @@ class Standin {
   }
 }
 
-export { CREW, CASTS, GANG, castFor, dressed } from './cast.js';
+export { CREW, CASTS, GANG, castFor, dressed, usual } from './cast.js';

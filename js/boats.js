@@ -11,9 +11,9 @@ const base = {
 export const BOATS = {
   // Proportions of PI-702 estimated by eye. Length, weight and sail area are estimates read off the pictures.
   pi702: {
-    ...base, id: 'pi702', name: 'Blue Balls', type: 'PI-702. Light sport boat, bulb keel, outboard on the port quarter',
+    ...base, id: 'pi702', name: 'Blue Balls', type: 'Elan Express, PI-702. Light sport boat, fin keel, outboard on the port quarter',
     blurb: 'Light and quick. She stops and starts easily, but skids sideways the moment she loses way, and the outboard pushes from the port quarter so she never backs straight.',
-    loa: 8.0, beam: 2.7, draft: 1.95, mass: 2150, gm: 0.95,
+    loa: 8.0, beam: 2.5, draft: 1.45, mass: 2150, gm: 0.95, // Elan Express: 7.77 x 2.50 m, draws 1.45, 1800 kg and a crew of five
     freeStern: 0.82, freeBow: 1.02, sternW: 0.82, maxAt: 0.4, bowPow: 2.0, rudOver: 0.32,
     wheelRate: 60 * Math.PI / 180, rudderMax: 40 * Math.PI / 180,
     addX: 0.06, addY: 0.75, addR: 0.5, gyr: 0.26,
@@ -24,7 +24,7 @@ export const BOATS = {
     thruster: 0, thrX: 0,
     ceShift: -0.95,
     cx: 2.8, cy: 10, ceX: 0.2, ceK: 0.13, ceH: 2.4,
-    mastX: 0.7, mainA: 16.5, jibA: 13, hull: '#0b7fcb', stripe: '#f7f9fa', boot: '#131d33', teak: false, wheel: false, outboard: true,
+    plane: 0.105, mastX: 0.7, mainA: 16.5, jibA: 13, hull: '#0b7fcb', stripe: '#f7f9fa', boot: '#131d33', teak: false, wheel: false, outboard: true,
   },
   galeb: {
     ...base, id: 'galeb', name: 'Galeb 28', type: 'Long-keeled classic, 1974',

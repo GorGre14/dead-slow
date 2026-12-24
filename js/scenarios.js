@@ -123,7 +123,7 @@ export const SCENARIOS = [
     id: 'lads', venue: 'moon', title: 'Only dudes', place: 'Strunjan, on a buoy in Moon Bay', diff: 1, time: 'golden', wind: wind(158, 4, 6), par: 200, crew: 'lads', social: true,
     goal: 'Five men, one boat, no girls. Cheer them up until the whole boat shouts Hell yeah.',
     brief: 'Somebody was in charge of the invitations. The speakers are huge, the vodka is cold, the evening is perfect and nobody came.',
-    how: ['They put on a sad song. Press M for something happier.', 'Press N for a toast. It helps a little every time.', 'Press K and push somebody overboard, in a friendly way. B brings them back.', 'Once spirits are up they dance. Keep going until the bar is full.'],
+    how: ['They put on a sad song. Music (M) puts on something happier.', 'Raise a toast (N). It helps a little every time.', 'Push somebody overboard (K), in a friendly way, and call them back (B).', 'Once spirits are up they dance. Keep going until the bar is full.'],
     titles: ['', 'Better than nothing', 'Not bad for five men', 'Who needs girls?'],
     setup(H, b, { wind: w }) {
       H.moorings([[30, 6], [78, 14], [22, 40], [66, -8], [46, 50], [84, 40]], [0], w - 5); const bu = H.buoys[0], h = w * Math.PI / 180, d = b.loa / 2 + 1.2;
@@ -187,6 +187,18 @@ export const SCENARIOS = [
     },
   },
   {
+    id: 'alaya', venue: 'portoroz', title: 'Nine o\'clock, everybody drunk', place: 'Marina Portorož, after sunset', diff: 2, time: 'dusk', wind: wind(300, 5, 7), par: 330, night: true,
+    goal: 'Bring her into Marina Portorož after sunset and tie up. Then the night goes on ashore, at Alaya.',
+    brief: 'The sun is gone, the wine is gone, and somebody has just said Alaya. Nobody aboard is fit to park a boat, so it is you.',
+    how: ['The entrance is dead ahead, 25 metres wide. Under four knots, there are 700 boats in there.', 'Inside, turn south past the pier head into the wide part of the basin.', 'The guest pontoon sticks out from the far shore. Lay her along its south side, port side to.', 'Two lines on, engine in neutral. The car is right behind the pontoon.'],
+    setup(H, b) {
+      const g = H.L(-4284, 3283), g2 = H.L(-4288, 3309), x = H.guest.x, z = H.guest.z + 0.18 + b.beam / 2, st = H.L(-4385, 3270); H.populate([]);
+      return { rig: 'alongside', clear: [[x, z, b.loa * 1.2], [...H.L(-4280, 3296), 14], [...H.L(-4262, 3304), 10]], start: { x: st[0], z: st[1], h: 98, kn: 2.4 }, goal: { type: 'course', x, z, hold: 0, steps: [
+        { kind: 'gate', x: g[0], z: g[1], to: g2, label: 'In through the entrance' },
+        { kind: 'moored', x, z, r: 13, lines: 2, label: 'Alongside the guest pontoon, two lines ashore' }] } };
+    },
+  },
+  {
     id: 'bora', venue: 'marina', title: 'Bora at dusk', place: 'Marina Izola, last free berth on pier B', diff: 5, time: 'dusk', wind: wind(53, 20, 30, { shift: 10 }), par: 130,
     goal: 'Get into the last free berth before dark, in a burja gusting 30 knots.',
     brief: 'Cold wind off the Karst, short gusts, dark patches racing over the water. Commit or go round.',
@@ -195,6 +207,36 @@ export const SCENARIOS = [
       const s = H.slots.AS1W; H.populate([s.id], 0.95);
       return { rig: 'alongside', start: { x: -24, z: H.fairZ, h: 272, kn: 2 }, goal: { type: 'berth', x: s.x, z: s.z, h: 0, tolLon: 1.7, tolLat: 0.75, lines: [['bow', 'bspring', 'mid'], ['stern', 'sspring', 'mid']] } };
     },
+  },
+  {
+    id: 'burja', venue: 'moon', title: 'The burja is coming', place: 'Off the Strunjan cliffs', diff: 0, time: 'burja', wind: wind(50, 44, 68, { shift: 9, rise: { wind: 6, after: 45, over: 28 } }), free: true, far: true, trim: true,
+    goal: 'No task and no clock. Get the sails down in time and keep her off the cliffs.',
+    brief: 'Blue sky, light air, everybody half asleep. But there is a wall of cloud sitting on the Karst, and in under a minute it all comes down the hill at once.',
+    how: ['You have about 45 seconds of lovely sailing. Drop the main before the white line on the water reaches you.', 'The burja blows straight onto the cliffs. Engine on, bow into it, and claw out to sea.', 'With sea room you can turn and run west with it, round Punta and into the lee behind Piran.', 'Gusts come in lumps. Dark, smoking water is the next one.'],
+    setup(H, b) { const s = H.L(-2950, -960); return { rig: 'alongside', start: { x: s[0], z: s[1], h: 320 - H.frame.rot, kn: 3, main: 1, jib: 1, sheet: 0.6 }, goal: { type: 'free' } }; },
+  },
+  {
+    id: 'neverin', venue: 'race', title: 'Neverin', place: 'Off Piran, in a summer storm', diff: 0, time: 'storm', wind: wind(245, 38, 52, { shift: 12 }), free: true, far: true, trim: true,
+    goal: 'No task and no clock. Ride it out, or run for Piran.',
+    brief: 'Ten minutes ago people were swimming. Now the sky over Savudrija is black, the sea is up and the beer is still cold.',
+    how: ['Keep the bow or the stern to the big ones. Beam on is how people end up swimming.', 'Bare poles and the engine are plenty. A scrap of jib if you want to surf.', 'The rocks under Punta are to leeward. Piran harbour is behind them, and it is calm in there.'],
+    setup(H) { H.mark('Red mark', ...CUPS.leeward, '#d5302a'); return { rig: 'alongside', start: { x: -40, z: 60, h: 245 - H.frame.rot, kn: 2 }, goal: { type: 'free' } }; },
+  },
+  {
+    id: 'mayday', venue: 'race', title: 'Five girls, one rescue', place: 'Off Piran, wind getting up', diff: 3, time: 'storm', wind: wind(245, 19, 27, { shift: 10 }), par: 420, far: true, trim: true, crew: 'lads',
+    goal: 'A boat has turned over off Punta and five girls are in the water. Fetch them, all five.',
+    brief: 'Five men, one boat, no girls. And then the radio says: five girls in the water off Punta, who is closest? You are closest.',
+    how: ['Go to the arrow. The hull is red and upside down, they are sitting on it.', 'Stop within fifteen metres, a little upwind, and let her drift down to them. They jump by themselves.', 'Engine in neutral when somebody is close. The crew throws the ring and pulls them to the ladder.', 'Do not hit the wreck, and do not lose your own people.'],
+    titles: ['', 'Everybody on board, somehow', 'Heroes, slightly dented', 'Best day of their lives'],
+    setup(H) { return { rig: 'alongside', start: { x: -60, z: 80, h: 40 - H.frame.rot, kn: 2 }, cast: { x: 95, z: -95, h: 0.8, ids: ['lana', 'neza', 'zala', 'g1', 'g2'], who: { lana: 'lana', neza: 'neza', zala: 'zala', g1: 'iris', g2: 'vida' } }, goal: { type: 'rescue', hold: 2 } }; },
+  },
+  {
+    id: 'rocks', venue: 'moon', title: 'On the rocks', place: 'Under the Strunjan cliffs, engine dead', diff: 4, time: 'burja', wind: wind(20, 31, 44, { shift: 8 }), par: 300, noEngine: true, far: true, trim: true,
+    goal: 'The engine is dead and the wind blows onto the cliffs. Get everybody home, with the boat or without her.',
+    brief: 'There is a bottle of sea water in the diesel, or the other way round. The cliffs are two minutes away and they are not moving.',
+    how: ['Shift and H calls for help. The boat from Koper needs a good minute, so call early.', 'The anchor may hold her off long enough. Lots of chain.', 'Or get a sail up and try to claw out. It is blowing hard and sails tear.', 'If she goes, she goes. Everybody off, stay together, and wave at the blue light.'],
+    titles: ['', 'All safe, boat gone', 'Towed home, a bit shorter', 'Saved, boat and all'],
+    setup(H) { const s = H.L(-2950, -700); return { rig: 'anchor', start: { x: s[0], z: s[1], h: 110 - H.frame.rot, kn: 1 }, goal: { type: 'survive', hold: 3 } }; },
   },
   {
     id: 'open', venue: 'marina', title: 'The whole coast', place: 'Koper to Piran', diff: 0, time: 'golden', wind: wind(312, 7, 10), free: true,
@@ -215,6 +257,6 @@ export const SCENARIOS = [
   },
 ];
 // Where each exercise is on the coast (world metres) and the wind in its own frame
-const SPOT = { first: [-36, 46], finger: [-54, -12], backout: [-66, -12], blownoff: [46, -66], gap: [45, -66], sternto: [-48, -62], anchor: [-30, -62], raft: [45, -62], ferry: [124, -8], pinned: [45, -66], lunch: [20, -40], buoy: [30, 6], dead: [-33, -18], daysail: [-100, -400], cans: [0, 330], coasthop: [-3000, -900], bora: [-57, -12], open: [0, -300] };
-SPOT.lads = [2, 22];
+const SPOT = { first: [-36, 46], finger: [-54, -12], backout: [-66, -12], blownoff: [46, -66], gap: [45, -66], sternto: [-48, -62], anchor: [-30, -62], raft: [45, -62], ferry: [124, -8], pinned: [45, -66], lunch: [20, -40], buoy: [30, 6], dead: [-33, -18], daysail: [-100, -400], cans: [0, 330], coasthop: [-3000, -900], bora: [-57, -12], open: [0, -300], neverin: [-60, 60], burja: [-60, 420], alaya: [-60, -150] };
+SPOT.lads = [2, 22]; SPOT.mayday = [90, -90]; SPOT.rocks = [-20, 220];
 for (const s of SCENARIOS) { const F = VENUES[s.venue].frame; s.wind.from = ((s.wind.true - F.rot) % 360 + 360) % 360; s.at = F.world(...SPOT[s.id]); s.harbour = VENUES[s.venue].name; }

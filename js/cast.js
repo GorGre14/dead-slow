@@ -19,6 +19,9 @@ export const CREW = {
   buzz: guy('buzz', 1.77, '#d3a07c', '#4a3828', '#5d7a4a', '#d9781f', { shades: 'eyes', lens: '#1c3550' }),
   short: guy('short', 1.8, '#dbab8a', '#221a15', '#6b4a30', '#c9bfa2', { shades: 'eyes' }),
 };
+// friends of friends, for a crowded boat (FRIENDS in js/human.js)
+const MORE = ['m1', 'f1', 'm2', 'f2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10'], TALL = [1.83, 1.66, 1.79, 1.67, 1.77, 1.88, 1.87, 1.75, 1.82, 1.84, 1.81, 1.89];
+MORE.forEach((id, i) => { CREW[id] = { ...CREW[id[0] === 'f' ? 'lana' : 'miha'], id, h: TALL[i] }; });
 // Who is on board: { post on the boat: id in CREW }. company.js explains the posts; company.cast is the key of the cast in use
 export const CASTS = {
   party: { name: 'The whole party', people: Object.fromEntries(['tony', 'iris', 'vida', 'fair', 'dark', 'lana', 'neza', 'rok', 'miha'].map(id => [id, id === 'fair' ? 'red' : id])), cool: { tony: 'tony', iris: 'bun', vida: 'red', fair: 'fair', dark: 'dark', lana: 'iris', neza: 'lana', rok: 'rok', miha: 'miha' } }, // cool: who comes when it blows cold
@@ -26,7 +29,10 @@ export const CASTS = {
 };
 // everybody, in the order they come along when there is room for more
 export const GANG = ['tony', 'iris', 'vida', 'fair', 'dark', 'lana', 'neza', 'rok', 'miha', 'bun', 'red', 'zala', 'sun', 'big', 'buzz', 'short'];
-// { post: id } for a cast. cool: an evening or a cold wind (Company.cool)
-export const castFor = (kind, cool = false) => { const c = CASTS[kind] || CASTS.party; return cool && c.cool || c.people; };
+// { post: id } for a cast. cool: an evening or a cold wind (Company.cool). n: how many, five to twenty, 0 is the usual number. The first five have posts, so they always come along
+export function castFor(kind, cool = false, n = 0) {
+  const c = CASTS[kind] || CASTS.party, L = Object.entries(cool && c.cool || c.people); if (n) { const on = new Set(L.map(q => q[1])), more = [...GANG, ...MORE].filter(id => !on.has(id) && !(c === CASTS.lads && CREW[id].fem)); for (const id of more) if (L.length < n) L.push([L.some(q => q[0] === id) ? id + '2' : id, id]); L.length = Math.min(L.length, n); } return Object.fromEntries(L);
+}
+export const usual = kind => Object.keys((CASTS[kind] || CASTS.party).people).length;
 // how somebody is dressed today; Person takes the result
 export const dressed = (id, cool = false, time = '') => { const dark = time === 'night', o = { ...CREW[id], cool, hot: time === 'midday' }; if (dark && !o.up) o.shades = null; return o; };

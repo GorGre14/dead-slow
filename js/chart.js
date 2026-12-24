@@ -10,7 +10,7 @@ export const isDark = () => { const t = document.documentElement.dataset.theme; 
 const UI_FONT = 'Archivo, Arial, sans-serif', SEA_FONT = '"Libre Caslon Text", Georgia, serif';
 const KX = 111320 * Math.cos(45.535 * Math.PI / 180), KY = 111132, D = Math.PI / 180;
 // Lights and buoys as charted
-const LIGHTS = [[293.9, -163.1, 'g'], [175.8, -228.3, 'g'], [323.2, -268.1, 'r'], [401.2, -476.3, 'r'], [471.2, -732.2, 'w'], [-6767.7, 531, 'w'], [-6522.8, 978.3, 'r'], [-6484.5, 985.3, 'g'], [5754.1, -1464.7, 'g'], [5627.8, -1488, 'r'], [5953.9, -1717.3, 'g'], [5899.6, -1725.3, 'r']];
+const LIGHTS = [[293.9, -163.1, 'g'], [175.8, -228.3, 'r'], [401.2, -476.3, 'r'], [471.2, -732.2, 'w'], [-6767.7, 531, 'w'], [-6522.8, 978.3, 'r'], [-6484.5, 985.3, 'g'], [5754.1, -1464.7, 'g'], [5627.8, -1488, 'r'], [5953.9, -1717.3, 'g'], [5899.6, -1725.3, 'r']];
 const BUOYS = [[129.3, -241.6, 'r'], [140.3, -198.3, 'r'], [282.6, -228.6, 'r'], [224.3, -179.5, 'g'], [126.9, -159.6, 'g'], [-6719, 759.4, 'y']];
 const LAMP = { r: '#d5302a', g: '#0b8a4d', w: '#e9b61c', y: '#e9b61c' };
 // [name, second name, x, z, from this scale (px per metre), to, align]
@@ -18,7 +18,7 @@ const TOWNS = [['Koper', 'Capodistria', 7500, -900, 0, 9, 'right'], ['Izola', 'I
 const SEAS = [['Koprski zaliv', 2900, -3250, 14]];
 export const HARBOURS = {
   izola: { name: 'Izola', x: 300, z: -210, r: 560 }, piran: { name: 'Piran', x: -6560, z: 1010, r: 620 }, strunjan: { name: 'Strunjan', x: -3150, z: -520, r: 1000 },
-  koper: { name: 'Koper', x: 5830, z: -1540, r: 330 }, bay: { name: 'The whole coast', x: -300, z: -900, r: 0 },
+  koper: { name: 'Koper', x: 5830, z: -1540, r: 330 }, portoroz: { name: 'Portorož', x: -4205, z: 3200, r: 330 }, bay: { name: 'The whole coast', x: -300, z: -900, r: 0 },
 };
 
 const trace = (p, pts, close) => { pts.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); if (close) p.closePath(); };

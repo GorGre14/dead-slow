@@ -2,6 +2,10 @@
 // World axes: x east, z south. Heading h is a compass bearing in radians, clockwise from north (-z).
 // Body axes: x forward, y starboard. Yaw rate r is positive when turning to starboard.
 import { RHO, RHOA, G, KN, hullOutline, fenderPoints, cleats } from './boats.js';
+import { Seakeeping } from './seakeeping.js';
+import { dropAnchor, stepAnchor } from './anchor.js';
+import { USUAL } from './workshop.js';
+import { Wreck } from './wreck.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const sgn = v => v < 0 ? -1 : 1;
@@ -48,18 +52,17 @@ export class Sim {
     this.b = boat; this.world = world; this.env = env;
     this.outline = hullOutline(boat); this.fenders = fenderPoints(boat); this.cl = cleats(boat);
     this.R = boat.loa / 2 + 1;
-    const m = boat.mass;
-    this.mx = m * (1 + boat.addX); this.my = m * (1 + boat.addY);
-    const Iz = m * (boat.gyr * boat.loa) ** 2; this.Iz = Iz * (1 + boat.addR);
-    this.Krol = m * G * boat.gm; this.Ix = this.Krol / 4.2; this.Drol = 0.22 * 2 * Math.sqrt(this.Krol * this.Ix);
+    if (boat.dry) this.b = { ...boat }; // a boat from the workshop: her weight changes with who is on board, so every sim has its own record
+    this.people = 5; this.water = 0; this.weigh();
     this.wet = boat.loa * boat.beam * 0.72;
     this.vHull = 1.25 * Math.sqrt(boat.loa * 0.92);
     this.s = {
       x: start.x, z: start.z, h: start.h * Math.PI / 180, u: (start.kn || 0) * KN, v: 0, r: 0, roll: 0, p: 0,
       rpm: boat.idle, gear: 0, gearT: 0, rudder: 0, thr: 0, main: start.main || 0, jib: start.jib || 0, boom: 0, clew: 0, side: 1, awa: 0, aws: 0, mainAoa: 0, jibAoa: 0, stw: 0, leeway: 0, ob: 0,
+      heave: 0, vHeave: 0, pitch: 0, vPitch: 0, surf: 0, crewY: 0, wings: 0, fly: 0, wet: 1, up: 0,
     };
     { const w = env.windAt(start.x, start.z), S = Math.sin(this.s.h), C = Math.cos(this.s.h), s = this.s; s.awa = Math.atan2(-(w[0] * C + w[1] * S), -((w[0] * S - w[1] * C) - s.u)); s.side = sgn(s.awa); s.boom = s.clew = Math.min(40, Math.abs(s.awa) * 28) * s.side; }
-    this.ctl = { lever: start.lever || 0, wheel: 0, thruster: 0, mainUp: !!start.main, jibOut: !!start.jib, sheet: start.sheet ?? 0.6 };
+    this.ctl = { lever: start.lever || 0, wheel: 0, thruster: 0, mainUp: !!start.main, jibOut: !!start.jib, sheet: start.sheet ?? 0.6, jibSheet: null, mainAt: null, jibAt: null, run: true }; // jibSheet: the jib's own sheet, null when it follows the main. mainAt, jibAt: how far up a sail is held by hand, null when the crew hoists. run: the motor is running
     this.engineOk = true; this.time = 0;
     this.lines = []; this.anchor = null;
     this.F = {}; this.events = []; this.contacts = new Map();
@@ -67,10 +70,18 @@ export class Sim {
     this.hv = this.outline.map(() => [0, 0]); this.hv.moving = true; this.near = []; this.nearT = 0;
     this.q = { d: 0, nx: 0, nz: 0, cx: 0, cz: 0 }; this.depth = 99; this.shoal = null; this.agT = -9;
     this.X = this.Y = this.N = this.K = 0;
-    this.light = false;
+    this.light = false; this.sea = null; this.ride = new Seakeeping(this.b); this.flat = false; this.swing = null; this.wreck = new Wreck(this);
     const c = [0, 0]; env.streamAt(start.x, start.z, c); // start speed is through the water
     const fx = Math.sin(this.s.h), fz = -Math.cos(this.s.h);
     this.s.u += c[0] * fx + c[1] * fz; this.s.v += c[0] * -fz + c[1] * fx;
+  }
+
+  // What she weighs now. The usual crew is in the boat record; more people, and water in the bilge (sim.water, kg), make her heavier and tippier.
+  weigh() {
+    const b = this.b, crowd = Math.max(0, this.people - USUAL) * 75, W = crowd + this.water; if (W === this._W) return; this._W = W;
+    if (b.dry) { b.mass = b.dry + W; b.gm = Math.max(0.16, (b.gm0 * b.dry - crowd * 0.95 - this.water * 0.35) / b.mass); }
+    const m = b.mass; this.mx = m * (1 + b.addX); this.my = m * (1 + b.addY); this.Iz = m * (b.gyr * b.loa) ** 2 * (1 + b.addR);
+    this.Krol = m * G * b.gm; this.Ix = m * G * Math.max(b.gm, b.gm0 ?? b.gm) / 4.2; this.Drol = 0.22 * 2 * Math.sqrt(this.Krol * this.Ix);
   }
 
   toWorld(xb, yb) { const { x, z, h } = this.s, S = Math.sin(h), C = Math.cos(h); return [x + S * xb + C * yb, z - C * xb + S * yb]; }
@@ -86,7 +97,8 @@ export class Sim {
 
   step(dt) {
     const b = this.b, s = this.s, c = this.ctl, F = this.F;
-    this.time += dt;
+    this.time += dt; if (this.b.dry) this.weigh();
+    const wet = b.foil ? s.wet : 1; // share of her weight still carried by the hull
     this.X = this.Y = this.N = this.K = 0;
 
     // Wheel: the rudder follows the wheel, stiffer under load
@@ -94,31 +106,32 @@ export class Sim {
     s.rudder += clamp(want - s.rudder, -b.wheelRate * dt, b.wheelRate * dt);
 
     // Engine and gearbox. The lever passes through neutral, and the clutch takes a moment.
-    const lv = this.engineOk ? c.lever : 0, wantGear = Math.abs(lv) < 0.07 ? 0 : sgn(lv);
+    const on = this.engineOk && c.run, lv = on ? c.lever : 0, wantGear = Math.abs(lv) < 0.07 ? 0 : sgn(lv);
     if (wantGear !== s.gear) {
       if (s.gear !== 0) { s.gear = 0; s.gearT = 0.55; this.events.push({ t: 'gear', g: 0 }); }
       else if (s.gearT > 0) s.gearT -= dt;
       else if (s.rpm < b.idle * 1.35) { s.gear = wantGear; s.gearT = 0.4; if (wantGear) this.events.push({ t: 'gear', g: wantGear }); }
     } else if (s.gearT > 0) s.gearT -= dt;
     const lvA = clamp((Math.abs(lv) - 0.1) / 0.9, 0, 1), top = lv < 0 ? 0.85 : 1;
-    const rpmWant = !this.engineOk ? 0 : s.gear === wantGear ? b.idle + lvA * (b.maxRpm * top - b.idle) : b.idle;
+    const rpmWant = !on ? 0 : s.gear === wantGear ? b.idle + lvA * (b.maxRpm * top - b.idle) : b.idle;
     s.rpm += (rpmWant - s.rpm) * Math.min(1, dt / (rpmWant > s.rpm ? 0.75 : 0.45));
 
     // Velocity through the water
-    const S = Math.sin(s.h), C = Math.cos(s.h), st = this.env.streamAt(s.x, s.z, this._st || (this._st = [0, 0]));
+    const S = Math.sin(s.h), C = Math.cos(s.h), st = this.env.streamAt(s.x, s.z, this._st || (this._st = [0, 0])), wv = this.sea || this.env.sea;
+    if (!this.light && wv?.flow) { const q = wv.flow(s.x, s.z, this.env.t, this._fl || (this._fl = [0, 0])); this.still(q); st[0] += q[0] * 0.7; st[1] += q[1] * 0.7; } // water in a crest runs with the wave, in a trough against it
     const uc = st[0] * S - st[1] * C, vc = st[0] * C + st[1] * S;
     const u = s.u - uc, v = s.v - vc, r = s.r;
 
     // Hull resistance ahead: friction, prop drag, wave-making near hull speed
-    const wave = Math.pow(Math.abs(u) / this.vHull, 6) * b.mass * 0.16;
+    const wall = Math.pow(Math.abs(u) / this.vHull, 6) * b.mass * 0.16, skim = Math.max(0, Math.abs(u) / this.vHull - 1.6), wave = b.plane ? wall / (1 + wall / (b.mass * G * b.plane * (1 + 0.5 * skim * skim))) : wall; // a light hull climbs over her own bow wave and planes
     const Ap = Math.PI * b.propD * b.propD / 4;
-    let X = -0.5 * RHO * 0.0062 * this.wet * (u < 0 ? 1.5 : 1) * u * Math.abs(u) - 14 * u - sgn(u) * wave;
+    let X = -0.5 * RHO * 0.0062 * this.wet * (0.03 + 0.97 * wet) * (u < 0 ? 1.5 : 1) * u * Math.abs(u) - 14 * u - sgn(u) * wave * wet * wet;
     if (s.gear === 0) X -= 0.5 * RHO * b.propDrag * Ap * u * Math.abs(u);
     // Side resistance, integrated along the hull so that yaw and sway damp each other properly
     let Y = 0, N = 0; const NS = 10, dx = b.loa * 0.92 / NS;
     for (let i = 0; i < NS; i++) {
       const x = (i + 0.5 - NS / 2) * dx, vy = v + r * x, d = b.canoe * (1 - Math.pow(Math.abs(x) / (b.loa * 0.52), 3) * 0.5);
-      const q = -0.5 * RHO * b.cdCross * d * dx * vy * Math.abs(vy) - 9 * dx * vy;
+      const q = (-0.5 * RHO * b.cdCross * d * dx * vy * Math.abs(vy) - 9 * dx * vy) * (0.12 + 0.88 * wet);
       Y += q; N += q * x;
     }
     // Keel. No way on means no lift, so she slides sideways until she moves.
@@ -127,7 +140,7 @@ export class Sim {
       foil(u, v + r * k.x, 0, b.keelCLa); const q = 0.5 * RHO * k.a;
       X += f[0] * q; Y += f[1] * q; N += f[1] * q * k.x; ky += f[1] * q;
     }
-    F.keel = ky;
+    F.keel = ky; if (b.foil) X -= this.wings(dt, u);
 
     // Propeller
     let T = 0, race = 0; const n = s.rpm / 60 / b.gearRatio;
@@ -145,8 +158,12 @@ export class Sim {
     if (T < 0) W = T * b.walk / (1 + (u / 1.3) ** 2); else if (T > 0) W = T * b.walk * 0.22 / (1 + (u / 1.0) ** 2);
     Y += W; N += W * b.propX * 1.35; F.walk = W;
 
+    // Waves push, twist and lift her. The forecast runs without them.
+    const sea = this.light ? null : this.ride.step(this, dt), heel = Math.abs(s.roll); if (sea) { const q = this._wf || (this._wf = [0, 0]); q[0] = S * sea.X + C * sea.Y; q[1] = S * sea.Y - C * sea.X; const k = this.still(q); X += F.wave = S * q[0] - C * q[1]; Y += C * q[0] + S * q[1]; N += sea.N * k; }
+    const bite = this.parts.rudder * (sea ? Math.max(sea.stern, 0.9 * s.fly) : 1) * clamp(1 - (heel - 0.5) / 0.7, 0.2, 1); // laid over or lifted out by a wave, the rudder loses its grip
+
     // Rudder: part of it sits in the propeller race when going ahead
-    const vr = v + r * b.rudX, d = s.rudder, eff = u < 0 ? b.rudAstern : 1;
+    const vr = v + r * b.rudX, d = s.rudder, eff = (u < 0 ? b.rudAstern : 1) * bite;
     let ry = 0, rx = 0;
     foil(u * 0.93, vr, d, b.rudCLa); let q = 0.5 * RHO * b.rudA * (T > 0 ? 1 - b.wash : 1) * eff; rx += f[0] * q; ry += f[1] * q;
     if (T > 0) {
@@ -154,6 +171,7 @@ export class Sim {
       // a deflected jet cannot push harder than a share of the thrust that made it
       const m = Math.hypot(f[0], f[1]) * q, cap = T * b.jet; if (m > cap) q *= cap / m; rx += f[0] * q; ry += f[1] * q;
     }
+    if (c.backJib && u < 0.3) { ry *= 0.15; rx *= 0.15; } // stuck and drifting astern, the helmsman lets the tiller go with her instead of fighting the jib
     X += rx; Y += ry; N += ry * b.rudX; F.rudder = ry; F.race = race;
 
     // Bow thruster loses bite as she gathers way
@@ -169,41 +187,55 @@ export class Sim {
     X += wfx; Y += wfy; N += wfy * ce; this.K += wfy * b.ceH; F.wind = wfy; F.windX = wfx; F.ce = ce;
 
     // Sails
-    s.main += clamp((c.mainUp ? 1 : 0) - s.main, -dt / 4, dt / 7); s.jib += clamp((c.jibOut ? 1 : 0) - s.jib, -dt / 4, dt / 4);
+    s.main += c.mainAt != null ? clamp(c.mainAt - s.main, -dt / 1.1, dt / 1.4) : clamp((c.mainUp ? 1 : 0) - s.main, -dt / 4, dt / 7); s.jib += c.jibAt != null ? clamp(c.jibAt - s.jib, -dt / 0.9, dt / 1.2) : clamp((c.jibOut ? 1 : 0) - s.jib, -dt / 4, dt / 4);
     const A = Math.abs(s.awa) * 57.2958, side = sgn(s.awa); F.sail = 0; F.sailX = 0;
-    if (Math.abs(s.awa) > 0.05 && Math.abs(s.awa) < 3.05) s.side = side;
-    const mLim = 5 + (1 - c.sheet) * 77, jLim = 11 + (1 - c.sheet) * 62;
-    s.boom += (Math.min(mLim, Math.min(A, 82)) * s.side - s.boom) * Math.min(1, dt * 2.6);
-    s.clew += (Math.min(jLim, Math.min(A, 80)) * s.side - s.clew) * Math.min(1, dt * 3.2);
+    if (Math.abs(s.awa) > 0.05 && (side === s.side || Math.abs(s.awa) < 2.92)) { if (side !== s.side && !this.light && s.main > 0.5) this.swing = { from: s.boom, down: A > 90, V, t: 0 }; s.side = side; } // by the lee she holds on for a while, then the boom comes over all at once
+    const mLim = 5 + (1 - c.sheet) * 77, jLim = 11 + (1 - (c.jibSheet ?? c.sheet)) * 62;
+    s.boom += (Math.min(mLim, Math.min(A, 82)) * s.side - s.boom) * Math.min(1, dt * (this.swing?.down ? 1.6 + V * 0.45 : 2.6)); if (this.swing) this.boomOver(dt, V);
+    s.clew += (Math.min(Math.max(jLim, b.jibMin || 11), Math.min(A, 80)) * s.side - s.clew) * Math.min(1, dt * 3.2);
     s.mainAoa = Math.max(0, A - Math.abs(s.boom)); s.jibAoa = Math.max(0, A - Math.abs(s.clew));
+    const swingK = A > 145 ? 0.8 - (A - 145) / 35 * 1.7 : 0.8; // reaching, the sails damp the rolling; dead downwind they feed it
+    const lay = Math.cos(s.roll) ** 2; // laid over, she shows less sail to the wind
     const sail = (area, aoa, xce, zce) => {
       if (area < 0.3 || V < 0.05) return;
-      const q = 0.5 * RHOA * V * V * area, L = lut(SA, SL, aoa) * q, D = lut(SA, SD, aoa) * q, a = Math.abs(s.awa);
+      let a = Math.abs(s.awa), V2 = V * V; if (!this.light) { const y = wy - s.p * zce * swingK, q = Math.atan2(-y, -wx) * side; V2 = wx * wx + y * y; if (q > 0) { aoa = Math.max(0, aoa + (q - a) * 57.2958); a = q; } } // the rig swings through the air as she rolls
+      const q = 0.5 * RHOA * V2 * area * lay, L = lut(SA, SL, aoa) * q, D = lut(SA, SD, aoa) * q;
       const fx = L * Math.sin(a) - D * Math.cos(a), fy = -side * (L * Math.cos(a) + D * Math.sin(a));
       X += fx; Y += fy; N += fy * xce; this.K += fy * zce; F.sail += fy; F.sailX += fx;
     };
     // The jib is blanketed by the main dead downwind
-    sail(b.mainA * s.main * s.main, s.mainAoa, b.mastX - b.loa * 0.126 + (b.ceShift || 0), b.loa * 0.52);
-    sail(b.jibA * s.jib * (A > 150 ? 1 - (A - 150) / 30 * 0.7 : 1), s.jibAoa, b.mastX + b.loa * 0.152 + (b.ceShift || 0), b.loa * 0.45);
+    sail(b.mainA * this.parts.main * s.main * s.main, s.mainAoa, b.mastX - b.loa * 0.126 + (b.ceShift || 0), b.zMain || b.loa * 0.52);
+    sail(b.jibA * this.parts.jib * s.jib * (A > 150 ? 1 - (A - 150) / 30 * 0.7 : 1), s.jibAoa, b.mastX + b.loa * 0.152 + (b.ceShift || 0), b.zJib || b.loa * 0.45);
 
-    // caught head to wind: the crew holds the jib out to windward and it pushes the bow off
-    if (c.backJib && s.jib > 0.5) { const fy = -side * 0.5 * RHOA * V * V * b.jibA * 0.8; Y += fy; N += fy * b.loa * 0.34; X -= Math.abs(fy) * 0.25; s.clew += (-side * 24 - s.clew) * Math.min(1, dt * 5); }
+    // caught head to wind: the crew holds the jib out and it pushes the bow round, to starboard for +1
+    if (c.backJib && s.jib > 0.5) { const fy = c.backJib * 0.5 * RHOA * V * V * b.jibA * 1.1; Y += fy; N += fy * b.loa * 0.34; X -= Math.abs(fy) * 0.25; s.clew += (c.backJib * 24 - s.clew) * Math.min(1, dt * 5); }
     N -= F.sailX * b.loa * 0.42 * Math.sin(s.roll); // heeled over, the drive acts out to leeward and rounds her up
 
     this.X += X; this.Y += Y; this.N += N;
-    if (!this.light) { this.doLines(dt); this.doAnchor(dt); this.doContacts(dt); } else if (this.touch) this.touch(dt); // the skipper's own forecast knows about fenders
+    if (!this.light) { this.doLines(dt); stepAnchor(this, dt); this.doContacts(dt); this.wreck.step(dt); } else if (this.touch) this.touch(dt); // the skipper's own forecast knows about fenders
 
     // Rigid body with added mass. The Munk term tries to turn her broadside to her own motion.
     const du = (this.X + this.my * v * r) / this.mx, dv = (this.Y - this.mx * u * r) / this.my;
     const dr = (this.N - 0.35 * (this.my - this.mx) * u * v) / this.Iz;
     s.u += (du + r * vc) * dt; s.v += (dv - r * uc) * dt; s.r += dr * dt;
     // Roll: positive is heeled to starboard. Side force below the water rolls her the other way from windage.
-    s.p += (this.K * 1.0 + ky * -0.45 * b.draft * -1 - this.mx * u * r * 0.25 * -1 - this.Krol * s.roll - this.Drol * s.p) / this.Ix * dt;
-    s.roll += s.p * dt;
+    // The crew climbs to the high side as she heels, and their weight holds her up.
+    const lee = -s.roll * s.side, hike = s.main + s.jib > 0.5 && lee > 0.05 ? clamp((lee - 0.05) / 0.25, 0, 1) * b.beam * 0.42 * s.side : 0; s.crewY += clamp(hike - s.crewY, -0.7 * dt, 0.7 * dt);
+    this.K += Math.min(this.people, USUAL) * 75 * G * s.crewY * Math.cos(s.roll);
+    if (this.people > USUAL) this.K += (this.people - USUAL) * 75 * G * 0.17 * clamp(s.roll / 0.4, -1, 1); // no room on the rail for the rest: they slide down to the low side
+    s.p += (this.K * 1.0 + ky * -0.45 * b.draft * -1 - this.mx * u * r * 0.25 * -1 - this.Krol * this.wreck.right(s.roll - (sea ? sea.roll : 0)) * (b.foil ? wet : 1) - (b.foil ? s.fly * b.mass * G * b.foil.arm * Math.sin(s.roll) : 0) - this.Drol * (1 + Math.abs(u) * 0.12) * s.p) / this.Ix * dt;
+    { const lim = this.wreck.limit; s.roll = clamp(s.roll + s.p * dt, -lim, lim); }
+    if (!this.light) { if (!this.flat && heel > 0.87) { this.flat = true; this.events.push({ t: 'knockdown', v: Math.min(1, heel) }); } else if (this.flat && heel < 0.5) this.flat = false; }
     s.h += s.r * dt;
     const S2 = Math.sin(s.h), C2 = Math.cos(s.h);
     s.x += (s.u * S2 + s.v * C2) * dt; s.z += (-s.u * C2 + s.v * S2) * dt;
     s.stw = u; s.leeway = v;
+  }
+
+  // The wings come down when she sails and fold up in harbour, at anchor and over shoals. Returns their drag; seakeeping.js does the lifting.
+  wings(dt, u) {
+    const b = this.b, w = b.foil, s = this.s; if (!this.light) { const down = this.parts.foils > 0 && s.main + s.jib > 0.5 && !this.lines.length && !this.anchor && (this.depth > b.draft + 0.8 || s.fly > 0.3) && s.gear === 0; s.wings += clamp((down ? 1 : 0) - s.wings, -dt / 2.5, dt / 2.5); }
+    if (s.wings < 0.02) return 0; const q = 0.5 * RHO * u * u, L = s.fly * b.mass * G; return sgn(u) * s.wings * (q * (w.S * w.cd + 0.004) + (q > 200 ? Math.min(L * 0.16, L * L / (q * Math.PI * (2 * w.span) ** 2 * 0.8)) : 0));
   }
 
   // ---- Mooring lines: tension only, nylon stretch, hauled by hand and then by winch
@@ -226,34 +258,25 @@ export class Sim {
     }
   }
 
-  // ---- Anchor and chain: catenary in the slack range, hard spring when bar-taut, drags when overloaded
-  dropAnchor() {
-    const p = this.toWorld(this.cl.stem[0] + 0.1, 0);
-    this.anchor = { x: p[0], z: p[1], out: 0, y: 0, mode: 'free', depth: this.world.depth ? Math.max(2, this.world.depth(p[0], p[1])) : 6, set: false, tension: 0, drag: 0, haul: 0 }; this.events.push({ t: 'anchor' });
-  }
-  doAnchor(dt) {
-    const a = this.anchor; if (!a) return;
-    const bx = this.cl.stem[0] + 0.1, p = this.toWorld(bx, 0), H = a.depth + 1.3, w = 13;
-    if (!a.set) { a.y -= 1.6 * dt; a.out = -a.y + 1.3; a.x = p[0]; a.z = p[1]; if (a.y <= -a.depth) { a.set = true; this.events.push({ t: 'anchorset' }); } return; }
-    const dx = a.x - p[0], dz = a.z - p[1], D = Math.hypot(dx, dz) || 1e-6;
-    if (a.haul > 0 && a.tension < 5500) a.out = Math.max(H, a.out - 0.4 * dt);
-    if (a.mode === 'free') a.out = Math.max(a.out, Math.min(60, Math.hypot(D, H) * 1.05 + 0.5));
-    // horizontal tension for this span
-    const span = T => { const sLen = Math.sqrt(H * H + 2 * H * T / w); return sLen >= a.out ? Math.sqrt(Math.max(0, a.out * a.out - H * H)) * (1 - 0.02 * Math.min(1, 900 / T)) + T / 60000 * a.out : a.out - sLen + T / w * Math.asinh(sLen * w / T); };
-    let T = 0; const slack = a.out - H;
-    if (D > slack) { let lo = 1, hi = 60000; for (let i = 0; i < 22; i++) { const m = Math.sqrt(lo * hi); if (span(m) < D) lo = m; else hi = m; } T = Math.sqrt(lo * hi); }
-    if (a.mode === 'free') T = Math.min(T, 160);
-    const vel = this.velAt(bx, 0), rate = -(vel[0] * dx + vel[1] * dz) / D; if (T > 50 && a.mode !== 'free') T = Math.max(0, T + rate * 2200);
-    a.tension = T; a.scope = a.out / H; const hold = 900 + 8200 * clamp((a.scope - 1.5) / 3, 0, 1);
-    if (T > hold) { const k = (T - hold) / 9000; a.x -= dx / D * k * dt * 2; a.z -= dz / D * k * dt * 2; a.drag += k * dt * 2; T = hold; }
-    if (T > 0) this.push(T * dx / D, T * dz / D, bx, 0, 0.3);
-    if (a.out <= H + 0.05 && a.haul > 0) { this.anchor = null; this.events.push({ t: 'anchorup' }); }
+  dropAnchor() { dropAnchor(this); }
+
+  // The boom on its way across. Going downwind it arrives with a bang, and the harder it blows the harder it lands.
+  boomOver(dt, V) {
+    const s = this.s, w = this.swing; w.t += dt; if (Math.sign(s.boom) !== s.side || Math.abs(s.boom) < Math.min(20, Math.abs(w.from) * 0.5)) { if (w.t > 6) this.swing = null; return; }
+    const v = clamp((Math.abs(w.from) + Math.abs(s.boom)) / 130 * V / 11, 0, 1); this.swing = null; if (w.down) { s.p -= s.side * v * 0.45; this.events.push({ t: 'gybe', v, side: s.side }); } else this.events.push({ t: 'tack', side: s.side });
   }
 
   // ---- Contact with pontoons, quays, piles, rocks and other boats
+  // Close to a quay the wave and its echo cancel: the water there goes up and down but not in and out. Takes that part out of v.
+  still(v) { const w = this.wall; if (!w || w.k >= 1) return 1; const a = (v[0] * w.nx + v[1] * w.nz) * (1 - w.k); v[0] -= a * w.nx; v[1] -= a * w.nz; return w.k; }
+  findWall() {
+    const s = this.s, q = this._wq || (this._wq = {}), w = this.wall || (this.wall = { k: 1, nx: 0, nz: 0 }); let d = 7;
+    for (const o of this.near) if (o.kind === 'quay' && o.pts) { pointPoly(s.x, s.z, o.pts, q); if (q.d < d) { d = q.d; w.nx = q.nx; w.nz = q.nz; } }
+    const x = Math.max(0, d / 7); w.k = x * x * (3 - 2 * x);
+  }
   doContacts(dt) {
     this.nearT -= dt; const s = this.s;
-    if (this.nearT <= 0) { this.nearT = 0.25; const r = this.R + 2; this.near = this.world.near ? this.world.near(s.x, s.z, r) : this.world.obstacles.filter(o => (o.cx - s.x) ** 2 + (o.cz - s.z) ** 2 < (o.R + r) ** 2); this.sound(); }
+    if (this.nearT <= 0) { this.nearT = 0.25; const r = this.R + 2; this.near = this.world.near ? this.world.near(s.x, s.z, r) : this.world.obstacles.filter(o => (o.cx - s.x) ** 2 + (o.cz - s.z) ** 2 < (o.R + r) ** 2); this.findWall(); this.sound(); }
     if (this.shoal) this.ground(dt);
     if (!this.near.length) return;
     const S = Math.sin(s.h), C = Math.cos(s.h);
@@ -262,9 +285,12 @@ export class Sim {
     ax -= FENDER; az -= FENDER; bx += FENDER; bz += FENDER;
     for (const o of this.near) {
       const q0 = o.box || (o.box = o.pts ? [Math.min(...o.pts.map(p => p[0])), Math.max(...o.pts.map(p => p[0])), Math.min(...o.pts.map(p => p[1])), Math.max(...o.pts.map(p => p[1]))] : [o.x - o.r, o.x + o.r, o.z - o.r, o.z + o.r]); if (q0[0] > bx || q0[1] < ax || q0[2] > bz || q0[3] < az) continue;
+      if (o.soft) { // a float that is caught under the hull or behind the rudder dips under after a moment instead of holding the boat
+        const k = this.contacts.get(o); if (k && this.time - Math.max(k.f, k.h) < 0.2) { k.since ??= this.time; if (this.time - k.since > 4) { k.dip = this.time + 5; k.since = null; } } else if (k) k.since = null; if (k && k.dip > this.time) continue;
+      }
       let hit = 0, imp = 0, fend = 0, fimp = 0, at = null;
       const contact = (px, pz, nx, nz, pen, k, dk, mu) => {
-        const bp = this.toBody(px, pz), vel = this.velAt(bp[0], bp[1]), vn = vel[0] * nx + vel[1] * nz, tx = -nz, tz = nx, vt = vel[0] * tx + vel[1] * tz;
+        const bp = this.toBody(px, pz), vel = this.velAt(bp[0], bp[1]); if (o.vel) { vel[0] -= o.vel[0]; vel[1] -= o.vel[1]; } const vn = vel[0] * nx + vel[1] * nz, tx = -nz, tz = nx, vt = vel[0] * tx + vel[1] * tz;
         const fn = Math.max(0, k * pen - dk * vn), ft = -mu * fn * clamp(vt / 0.04, -1, 1);
         this.push(fn * nx + ft * tx, fn * nz + ft * tz, bp[0], bp[1], o.h ? o.h * 0.7 : 0.4);
         return [-vn, Math.abs(ft * vt), Math.abs(vt)];
@@ -298,7 +324,7 @@ export class Sim {
         if (this.time - c.h > 0.8 && !o.soft) {
           const v = Math.max(0, imp), kf2 = o.kind === 'boat' ? 1.7 : o.kind === 'rock' ? 3 : o.kind === 'quay' ? 1.3 : 1;
           const cost = v < 0.05 ? 0 : Math.round(140 * Math.pow(v / 0.1, 1.55) * kf2 / 10) * 10; this.damage += cost; this.maxImpact = Math.max(this.maxImpact, v);
-          this.events.push({ t: 'hull', v, kind: o.kind, cost, at: [...at] }); this.hits.push({ time: this.time, v, kind: o.kind, hull: true, cost, x: at[0], z: at[1] });
+          this.events.push({ t: 'hull', v, kind: o.kind, cost, at: [...at] }); this.hits.push({ time: this.time, v, kind: o.kind, hull: true, cost, x: at[0], z: at[1] }); this.wreck.hit(v, o.kind, at);
         }
         c.h = this.time;
       }
@@ -308,7 +334,7 @@ export class Sim {
   // Depth sounder, and what happens when the keel finds the bottom
   sound() {
     const w = this.world, s = this.s; if (!w.depth) return; const d = this.depth = w.depth(s.x, s.z), k = this.b.draft - d; if (k <= 0) { this.shoal = null; return; }
-    const gx = w.depth(s.x + 2, s.z) - w.depth(s.x - 2, s.z), gz = w.depth(s.x, s.z + 2) - w.depth(s.x, s.z - 2), l = Math.hypot(gx, gz) || 1; if (!this.shoal && this.time - this.agT > 3) { const v = this.sog, cost = v < 0.3 ? 0 : Math.round(180 * Math.pow(v, 1.5) / 10) * 10; this.damage += cost; this.maxImpact = Math.max(this.maxImpact, v * 0.5); this.events.push({ t: 'aground', v, cost, kind: 'bottom', at: [s.x, s.z] }); this.hits.push({ time: this.time, v: v * 0.5, kind: 'bottom', hull: v > 0.3, cost, x: s.x, z: s.z }); }
+    const gx = w.depth(s.x + 2, s.z) - w.depth(s.x - 2, s.z), gz = w.depth(s.x, s.z + 2) - w.depth(s.x, s.z - 2), l = Math.hypot(gx, gz) || 1; if (!this.shoal && this.time - this.agT > 3) { const v = this.sog, cost = v < 0.3 ? 0 : Math.round(180 * Math.pow(v, 1.5) / 10) * 10; this.damage += cost; this.maxImpact = Math.max(this.maxImpact, v * 0.5); this.events.push({ t: 'aground', v, cost, kind: 'bottom', at: [s.x, s.z] }); this.hits.push({ time: this.time, v: v * 0.5, kind: 'bottom', hull: v > 0.3, cost, x: s.x, z: s.z }); this.wreck.touch(v); }
     this.agT = this.time; this.shoal = { k: Math.min(1, k * 1.6), x: -gx / l, z: -gz / l }; // direction in which it gets shallower
   }
   ground() { const q = this.shoal, v = this.velAt(0, 0), V = Math.hypot(v[0], v[1]) || 1e-6, up = (v[0] * q.x + v[1] * q.z) / V, F = this.b.mass * 2.6 * q.k * (up > 0 ? 1 : 0.12) * Math.min(1, V / 0.05); this.push(-v[0] / V * F, -v[1] / V * F, 0, 0, -0.8); this.N -= this.s.r * this.Iz * q.k * 1.5; }

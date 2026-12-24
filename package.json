@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "start": "node test/serve.mjs",
-    "test": "sh test/all.sh"
+    "test": "node test/drunk.mjs && node test/ropework.mjs && sh test/all.sh"
   }
 }

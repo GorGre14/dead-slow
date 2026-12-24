@@ -57,7 +57,7 @@ export class Coach {
   // What somebody who stayed ashore would say comes from whoever has their post; a guest's line is left out. called() adds by, the post of whoever opens their mouth
   post(n) { const P = this.ids; if (n === T) return 'tony'; return P ? Object.keys(P).find(k => P[k] === n) || (P[n] && POSTS.includes(n) ? n : null) : CREW[n] ? n : null; }
   called(l) { if (l && !l.by) { l.by = this.post(l.who); if (CREW[l.who]) l.who = ''; } return l; }
-  aboard(l) { return !CREW[l[0]] || !!this.post(l[0]); }
+  aboard(l) { return !CREW[l[0]] || this.mixed || !!this.post(l[0]); }
   pool(k) { return this.lads && BLUE[k].some(c => !said.has(c[0][1])) ? BLUE[k] : LINES[k].filter(c => c.every(l => this.aboard(l))); }
   intro() { const l = LINES.intro[this.R.sc.id] || LINES.intro.any; this.wait = 7; return { who: T, text: l, tone: 'calm' }; }
   end(score) { const E = LINES.end, L = this.R.sc.social ? BLUE.end : score.stars >= 3 ? E.three : score.stars === 0 || score.bill > 700 ? E.bad : score.bill > 60 ? E.bill : E.two, l = pick(L) || L[0]; said.add(l[1]); this.queue = []; return { who: l[0], text: l[1], tone: score.stars === 0 ? 'bad' : 'calm', keep: true }; }
