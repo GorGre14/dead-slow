@@ -164,6 +164,8 @@ export class Human {
     for (const s of 'LR') { const h = this.holds[s]; if (h && h.fingers && h.w > 0) for (const f in h.fingers) { j[f + 'a' + s].quaternion.slerp(h.fingers[f][0], h.w); j[f + 'b' + s].quaternion.slerp(h.fingers[f][1], h.w); } }
     this.t += dt; if (this.t > this.nextBlink) { const u = (this.t - this.nextBlink) / 0.2; this.face.blink = u < 1 ? Math.sin(u * Math.PI) : 0; if (u >= 1) this.nextBlink = this.t + 1.5 + Math.random() * 4.5; } if (this.near.visible) this.features();
   }
+  // the face moves, so its mesh is this person's own; everything else is shared by everybody with the same body
+  dispose() { this.body.geometry.dispose(); this.skel.dispose(); }
   features() { const f = this.face, k = `${f.blink.toFixed(1)},${f.smile.toFixed(1)},${f.open.toFixed(1)}`; if (k === this._f) return; this._f = k; const a = this.body.geometry.attributes.position, P = a.array, B = this.q.base, M = this.q.morph; for (const n in M) for (const i of M[n].I) { P[i * 3] = B[i * 3]; P[i * 3 + 1] = B[i * 3 + 1]; P[i * 3 + 2] = B[i * 3 + 2]; } for (const n in M) { const w = f[n]; if (Math.abs(w) < 0.03) continue; const { I, D } = M[n]; for (let i = 0; i < I.length; i++) { const v = I[i] * 3; P[v] += D[i * 3] * w; P[v + 1] += D[i * 3 + 1] * w; P[v + 2] += D[i * 3 + 2] * w; } } a.needsUpdate = true; }
 }
 const _v = new THREE.Vector3();

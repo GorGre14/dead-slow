@@ -188,5 +188,5 @@ export class Company {
     }
   }
   busy() { this.quiet = 0; this.relaxT = 0; }
-  dispose() { this.party.dispose(); for (const k in this.people) this.people[k].dispose(); this.people = {}; this.extra.removeFromParent(); for (const q of this.towels) q.geometry.dispose(); }
+  dispose() { this.party.dispose(); const free = o => { if (o.isMesh && !o.isSkinnedMesh) o.geometry.dispose(); }; for (const k in this.people) { this.people[k].g.traverse(free); this.people[k].dispose(); } this.people = {}; this.extra.traverse(free); this.extra.removeFromParent(); for (const q of this.towels) q.geometry.dispose(); }
 }
