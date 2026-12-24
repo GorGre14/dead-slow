@@ -17,6 +17,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **A boat that rides the waves**: she pitches, slams, planes, surfs and gets knocked flat, the crew hikes out to hold her up, and a careless gybe brings the boom over with a bang.
 - **Current, lee and sea bed**: water that sets along the coast, wind shadows under the cliffs, and an anchor that digs into mud and sand but drags through weed.
 - **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder.
+- **Eyes and ears**: in first person your eyes adjust to the light, the sun dazzles and leaves a mark, spray lands on your face, and every sound comes from where it is made.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
 
 ![The container quay and the cruise quay in Koper](docs/koper.jpg)

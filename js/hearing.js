@@ -32,7 +32,7 @@ export class Hearing {
   // ax, az: the wind over the deck as it moves past the head, in the world. cover: 0 in the open, 1 behind something solid
   ears(dt, ax, ay, az, cover = 0) {
     const T = this.c.currentTime, w = Math.hypot(ax, az), k = clamp((w - 1.2) / 13) ** 1.45; P.set(-ax, -ay, -az); if (w > 0.01) P.normalize(); P.transformDirection(this.view); this.t = (this.t || 0) + dt;
-    this.ear.forEach((e, i) => { const s = i ? 1 : -1, face = P.x * s * 0.85 - P.z * 0.5, open = 0.22 + 0.78 * clamp(face * 0.75 + 0.35), t = this.t * (1.3 + w * 0.16) + e.a, flut = 0.62 + 0.38 * Math.sin(t * 2.1) * Math.sin(t * 5.3 + 1) + 0.25 * Math.sin(t * 13.7) * Math.sin(t * 3.1), v = this.on ? open * (1 - 0.8 * cover) : 0; e.rush.g.gain.setTargetAtTime(0.17 * k * v * (0.8 + 0.2 * flut), T, 0.06); e.rush.F.frequency.setTargetAtTime(260 + w * 34 + 160 * face, T, 0.1); e.buffet.g.gain.setTargetAtTime(0.75 * k * v * v * clamp(flut, 0, 1.3), T, 0.03); });
+    this.ear.forEach((e, i) => { const s = i ? 1 : -1, face = P.x * s * 0.85 - P.z * 0.5, open = 0.22 + 0.78 * clamp(face * 0.75 + 0.35), t = this.t * (1.3 + w * 0.16) + e.a, flut = 0.62 + 0.38 * Math.sin(t * 2.1) * Math.sin(t * 5.3 + 1) + 0.25 * Math.sin(t * 13.7) * Math.sin(t * 3.1), v = this.on ? open * (1 - 0.8 * cover) : 0; e.rush.g.gain.setTargetAtTime(0.3 * k * v * (0.8 + 0.2 * flut), T, 0.06); e.rush.F.frequency.setTargetAtTime(260 + w * 34 + 160 * face, T, 0.1); e.buffet.g.gain.setTargetAtTime(1.2 * k * v * v * clamp(flut, 0, 1.3), T, 0.03); });
   }
 }
 
@@ -73,7 +73,7 @@ export class Stage {
   event(e) { const S = this.g.sound; if (!this.on) return S.event(e); const k = e.t || e.type, far = k === 'horn' || k === 'splash'; if (far) return S.from(e.x != null ? this.world(e.x, e.z, k === 'horn' ? 12 : 0.3) : null, () => S.event(e), 0, 6); S.from(this.find(k), () => S.event(e), k === 'slam' || k === 'gybe' ? 3.5 : 2.5, 4); }
   // the noises people make
   voice(e, play) { if (!this.on) return play(); const at = e.at || (e.id ? this.person(e.id) || this.mouth() : HUSH.has(e.t) && e.t !== 'laugh' && e.t !== 'woo' ? this.mouth() : null); this.g.sound.from(at, play, e.t === 'splash' ? 3.5 : 2, 4); }
-  say(line) { if (!this.on || !line?.text) return; const id = this.named(line.who), p = id && this.g.company.people[id]; if (!p) return; this.g.sound.speak(line.text, this.person(id) || this.mouth(), { fem: !!p.o.fem, v: this.person(id) ? 0.12 : 0.07, f0: { iris: 215, vida: 190, tony: 98, fair: 118, dark: 108 }[id] }); }
+  say(line) { if (!this.on || !line?.text) return; const id = this.named(line.who), p = id && this.g.company.people[id]; if (!p) return; this.g.sound.speak(line.text, this.person(id) || this.mouth(), { fem: !!p.o.fem, v: this.person(id) ? 0.4 : 0.2, f0: { iris: 215, vida: 190, tony: 98, fair: 118, dark: 108 }[id] }); }
   frame(dt) {
     const g = this.g, H = g.sound.hear; if (!H) return; const cam = g.cams.cam; H.look(this.on, cam.matrixWorldInverse); if (!this.on) return; const S = g.round.sim, s = S.s, b = S.b, m = g.model, e = cam.position, put = (n, p) => H.place(n, p[0], p[1], p[2]), at = (n, x, y, h) => put(n, this.aboard(x, y, h));
     const q = m.body.worldToLocal(LEVEL.copy(e)), x = clamp(-q.z, -b.loa * 0.42, b.loa * 0.42), mx = b.mastX || 0, sail = (n, len, fx, a, h) => at(n, fx - Math.cos(a) * len, Math.sin(a) * len, h);
