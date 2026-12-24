@@ -1,6 +1,6 @@
 // Surfaces and small harbour things shared by the coast and the town: textures that tile in metres, and the Basin that is rebuilt for every round.
 import * as THREE from 'three';
-import { Builder, mats, std, canvasTex } from './kit.js';
+import { Builder, mats, std, canvasTex, slim } from './kit.js';
 import { Neighbours } from './yachts.js';
 
 export const S = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, lerp = (a, b, t) => a + (b - a) * t;
@@ -34,7 +34,7 @@ export const PLASTER = ['#efe2c4', '#e9c9a0', '#e6b98c', '#d99a78', '#f1ead8', '
 // ---- What changes from round to round: pontoons sized to the boat, neighbours, lines, buoys, marks
 export class Basin {
   constructor(H) {
-    this.H = H; const g = this.group = new THREE.Group(), B = new Builder(); this.pontoons(B, H); this.cleats(B, H); this.warps(B, H); g.add(B.mesh()); this.nb = new Neighbours(H.boats); g.add(this.nb.group); this.float = []; for (const b of H.buoys) this.buoy(b); for (const m of H.marks) this.mark(m);
+    this.H = H; const g = this.group = new THREE.Group(), B = new Builder(); this.pontoons(B, H); this.cleats(B, H); this.warps(B, H); g.add(slim(B.mesh())); this.nb = new Neighbours(H.boats); g.add(this.nb.group); this.float = []; for (const b of H.buoys) this.buoy(b); for (const m of H.marks) this.mark(m);
   }
   pontoons(B, H) {
     const D = '#cdbfa6', deck = (x0, z0, x1, z1, y) => { const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; B.box('plank', D, cx, y - 0.05, cz, w, 0.1, d); B.box('metal', '#8f979b', cx, y - 0.16, cz, w + 0.04, 0.13, d + 0.04); B.box('matte', '#23282b', cx, y - 0.16, cz, w + 0.1, 0.07, d + 0.1); };
