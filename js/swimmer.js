@@ -14,11 +14,11 @@ import { DEV } from './device.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = (dt, k) => 1 - Math.exp(-dt * k), S = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, rnd = (a, b) => a + Math.random() * (b - a);
 const FLOAT = 0.13, HOLD = 48, SPEED = 1.05, FAST = 1.75, KEYS = { leap: 'You jump', dive: 'You dive', bomb: 'Bomb!', back: 'Backflip!' };
 const LINES = {
-  cheer: [['Nace', 'That is a ten from me!'], ['Vida', 'How is it? Is it cold?'], ['Bine', 'Leave some sea for the rest of us!'], ['Iris', 'My drink is full of salt water now.']],
-  gone: [['Vida', 'Man overboard! Keep pointing, turn her round!'], ['Bine', 'We lost one! Engine on, go back!'], ['Nace', 'Hold on, we are coming! Do not go anywhere!']],
-  here: [['Iris', 'Engine is off. The ladder is at the stern!'], ['Nace', 'Taxi! Up the ladder at the back.']],
-  back: [['Vida', 'You missed a round. Drink up.'], ['Bine', 'Look what the sea spat out.'], ['Iris', 'You are dripping on my towel.']],
-  jelly: [['Nace', 'That was a jellyfish. They only want a hug.']],
+  cheer: [['fair', 'That is a ten from me!'], ['vida', 'How is it? Is it cold?'], ['dark', 'Leave some sea for the rest of us!'], ['iris', 'My drink is full of salt water now.']],
+  gone: [['vida', 'Man overboard! Keep pointing, turn her round!'], ['dark', 'We lost one! Engine on, go back!'], ['fair', 'Hold on, we are coming! Do not go anywhere!']],
+  here: [['iris', 'Engine is off. The ladder is at the stern!'], ['fair', 'Taxi! Up the ladder at the back.']],
+  back: [['vida', 'You missed a round. Drink up.'], ['dark', 'Look what the sea spat out.'], ['iris', 'You are dripping on my towel.']],
+  jelly: [['fair', 'That was a jellyfish. They only want a hug.']],
 };
 
 export class Swimmer {
@@ -28,7 +28,7 @@ export class Swimmer {
   get wet() { return this.phase === 'sea'; }
   get sim() { return this.G.round.sim; }
   get party() { return this.G.party; }
-  say(L) { this.party.say(L.filter(l => { const p = Object.entries(this.G.company.people).find(([, q]) => q.o.name === l[0]); return p && p[0] !== this.pov.id && !this.party.sw[p[0]]; })); }
+  say(L) { this.party.say(L.filter(l => { const p = this.G.coach.post(l[0]); return p && p !== this.pov.id && !this.party.sw[p]; })); }
   level(x, z) { return this.party.level(x, z); }
   ladderAt(y = 0) { const s = this.party.step, p = this.sim.toWorld(-this.G.company.D.H - 0.15, s.y); return V(p[0], this.level(p[0], p[1]) + y, p[1]); }
 

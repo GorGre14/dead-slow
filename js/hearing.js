@@ -56,7 +56,6 @@ export class Stage {
   world(X, Z, h = 1) { const p = this.g.round.H.frame.local(X, Z); return [p[0], h, p[1]]; }
   person(id) { const g = this.g, p = g.company?.people[id]; if (!p) return null; if (g.pov?.on && g.pov.id === id || g.pov?.me === p) return null; const h = p.j?.head; if (!h) return null; h.getWorldPosition(LEVEL); return [LEVEL.x, LEVEL.y, LEVEL.z]; }
   mouth() { const e = this.g.cams.cam.matrixWorld.elements; return [e[12] - e[4] * 0.12 - e[8] * 0.12, e[13] - e[5] * 0.12 - e[9] * 0.12, e[14] - e[6] * 0.12 - e[10] * 0.12]; }
-  named(who) { const P = this.g.company?.people || {}; for (const id in P) if (P[id].o.name.includes(who)) return id; return null; }
   find(k) {
     const g = this.g, e = g.cams.cam.position, b = g.round.b, S = g.round.sim, a = Math.random() * 6.283, side = Math.random() < 0.5 ? -1 : 1;
     if (k === 'gull') return [e.x + Math.cos(a) * 30, e.y + 8 + Math.random() * 14, e.z + Math.sin(a) * 30];
@@ -73,7 +72,7 @@ export class Stage {
   event(e) { const S = this.g.sound; if (!this.on) return S.event(e); const k = e.t || e.type, far = k === 'horn' || k === 'splash'; if (far) return S.from(e.x != null ? this.world(e.x, e.z, k === 'horn' ? 12 : 0.3) : null, () => S.event(e), 0, 6); S.from(this.find(k), () => S.event(e), k === 'slam' || k === 'gybe' ? 3.5 : 2.5, 4); }
   // the noises people make
   voice(e, play) { if (!this.on) return play(); const at = e.at || (e.id ? this.person(e.id) || this.mouth() : HUSH.has(e.t) && e.t !== 'laugh' && e.t !== 'woo' ? this.mouth() : null); this.g.sound.from(at, play, e.t === 'splash' ? 3.5 : 2, 4); }
-  say(line) { if (!this.on || !line?.text) return; const id = this.named(line.who), p = id && this.g.company.people[id]; if (!p) return; this.g.sound.speak(line.text, this.person(id) || this.mouth(), { fem: !!p.o.fem, v: this.person(id) ? 0.4 : 0.2, f0: { iris: 215, vida: 190, tony: 98, fair: 118, dark: 108 }[id] }); }
+  say(line) { if (!this.on || !line?.text) return; const id = line.by, p = id && this.g.company.people[id]; if (!p) return; this.g.sound.speak(line.text, this.person(id) || this.mouth(), { fem: !!p.o.fem, v: this.person(id) ? 0.4 : 0.2, f0: { iris: 215, vida: 190, tony: 98, fair: 118, dark: 108 }[id] }); }
   frame(dt) {
     const g = this.g, H = g.sound.hear; if (!H) return; const cam = g.cams.cam; H.look(this.on, cam.matrixWorldInverse); if (!this.on) return; const S = g.round.sim, s = S.s, b = S.b, m = g.model, e = cam.position, put = (n, p) => H.place(n, p[0], p[1], p[2]), at = (n, x, y, h) => put(n, this.aboard(x, y, h));
     const q = m.body.worldToLocal(LEVEL.copy(e)), x = clamp(-q.z, -b.loa * 0.42, b.loa * 0.42), mx = b.mastX || 0, sail = (n, len, fx, a, h) => at(n, fx - Math.cos(a) * len, Math.sin(a) * len, h);

@@ -7,7 +7,7 @@
 //   foil      { S, span, cd, d, y, h, arm }  wing area, span, drag, depth, distance from the centreline, height she flies at, righting lever
 //   dry, gm0  weight and stability with the usual people on board; physics.js weigh() works out the rest
 //   strength  { mast: heeling moment in Nm, sails: apparent wind in m/s, foils: hit in m/s, hull: factor on the speed of a hit }, read by the wreck
-export const USUAL = 8, MOST = 20, LEAST = 5; // people: how many the boat record already carries, and the limits
+export const USUAL = 9, MOST = 20, LEAST = 5; // people: how many the boat record already carries, and the limits
 
 // main, jib: m2. power: how well the cloth is cut. holds: apparent wind it survives, m/s
 export const SAILS = {

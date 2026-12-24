@@ -19,7 +19,7 @@ import { DEV } from './device.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = v => v * v * (3 - 2 * v), pick = L => L[Math.floor(Math.random() * L.length)];
 const ROPE = { userData: { grip: { how: 'round', r: 0.009, y: 0 } } }, BAR = { userData: { grip: { how: 'round', r: 0.02, y: 0 } } }; // what the fingers close around: a rope, a handle
 const STROKE = 0.4, PULL = 0.0024, TWO = new Set(['mainUp', 'jibUp', 'chain', 'line', 'throw']);
-const T = 'Tony', I = 'Iris', VI = 'Vida', N = 'Nace', B = 'Bine';
+const T = 'Toni', I = 'iris', VI = 'vida', N = 'fair', B = 'dark'; // whoever is not the captain has no name, only an id: coach.js
 const SAY = {
   cough: [[B, 'It coughed. That is a good sign. For a smoker.'], [N, 'Harder! Like you mean it!'], [VI, 'My hairdryer starts on the first pull.'], [T, 'She is only warming up. So are you.']],
   started: [[T, 'There she goes. I never doubted the motor. You, a little.'], [N, 'It lives!']],
@@ -111,7 +111,7 @@ export class Hands {
     const g = this.g, crew = this.R.crew, d = this.pov.dir, r = this.W.throwLine(g.id, d.x, d.z, clamp(g.power, 0.12, 1)); this.release(); if (r === 'ok') return; if (r === 'fast-moving' || r === 'busy') return this.game.input.tell('line', { id: g.id, result: r }); const q = this.W.shore; if (!q) return;
     this.shot = { t: 0, from: this.cleat(crew.def(g.id)).add(V(0, 0.9, 0)), to: q.land }; this.W.shore = null; this.splash = { t: 0.95, x: q.land[0], z: q.land[1], r: 0.5 };
   }
-  say(k, cool = 25) { const t = this.game.round.time; if ((this.cool[k] ?? -99) + cool > t && this.cool[k] <= t) return; this.cool[k] = t; const L = SAY[k].filter(l => !this.pov.me?.o.name.includes(l[0])); this.game.coach.cue(L.length ? L : SAY[k]); }
+  say(k, cool = 25) { const t = this.game.round.time; if ((this.cool[k] ?? -99) + cool > t && this.cool[k] <= t) return; this.cool[k] = t; const L = SAY[k].filter(l => this.game.coach.post(l[0]) !== this.pov.id); this.game.coach.cue(L.length ? L : SAY[k]); }
   // for the thrown line in fx.js
   hand(id) { return this.pov?.on && this.R?.crew.job?.own && this.pov.me ? this.pov.me.hand('R', V()) : null; }
 
