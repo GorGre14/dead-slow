@@ -1,6 +1,6 @@
 // The boat in wind, waves, current and at anchor: node test/seakeeping.mjs [part]. Uses the game's sea when there is one, else three plain waves.
 import { SCENARIOS } from '../js/scenarios.js'; import { Round, DT } from '../js/game.js'; import { BOATS, KN } from '../js/boats.js'; import { BEDS } from '../js/anchor.js'; import { righting } from '../js/seakeeping.js';
-const only = process.argv[2], sc = SCENARIOS.find(s => s.free && s.id !== 'neverin'), D = 180 / Math.PI; let bad = 0; const ok = (n, v, note) => { if (!v) bad++; console.log((v ? 'ok    ' : 'FAIL  ') + n + '   ' + note); };
+const only = process.argv[2], sc = SCENARIOS.find(s => s.id === 'open'), D = 180 / Math.PI; let bad = 0; const ok = (n, v, note) => { if (!v) bad++; console.log((v ? 'ok    ' : 'FAIL  ') + n + '   ' + note); };
 const plain = kn => ({ height: (x, z, t) => [[34, 0.45, 0.2], [19, 0.3, 0.9], [11, 0.15, -0.5]].reduce((s, [l, a, o]) => { const k = 6.2832 / l; return s + a * (kn / 30) ** 1.5 * Math.sin(k * (x * Math.sin(o) + z * Math.cos(o)) - Math.sqrt(9.81 * k) * t); }, 0) });
 // out in the bay, or off the cliffs, with nothing to hit
 const make = (boat, kn, at, o = {}) => { const r = new Round(sc, { boat, from: 'bay', wind: { true: 225, wind: kn, gust: kn * 1.3 }, ...o }), s = r.sim.s, p = r.H.L(...at); s.x = p[0]; s.z = p[1]; r.sim.world = { ...r.H, near: () => [] }; if (!r.env.sea) r.sim.sea = plain(kn); return r; };
