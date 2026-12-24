@@ -129,10 +129,14 @@ export class Water {
   }
   setBoat(b, body = null) { this.body = body; this.su.uHull.value.set(b.loa, b.beam / 2, 0.055 * Math.sqrt(b.canoe / 0.3)); this.u.uHullD.value.set(b.loa, b.beam / 2); this.su.uShape.value = this.u.uShape.value = Array.from({ length: 9 }, (_, i) => halfBreadth(b, i / 8)); }
   setWind(env) { // after setFrame(): takes over the round's waves
-    const S = this.waves = env.sea, u = this.u, m = S.lee, f = S.fr; this.sea = Math.min(1.2, S.hs * 0.55); const d = env.from * Math.PI / 180; u.uWdir.value.set(-Math.sin(d), Math.cos(d)); u.uWind.value = env.mean; u.uAmp.value = env.amp; u.uHs.value = S.hs; u.uSeaQ.value = S.q; u.uSig.value = Math.max(S.slope, 1e-4);
+    const S = this.waves = env.sea, u = this.u, m = S.lee, f = S.fr; const d = env.from * Math.PI / 180; u.uWdir.value.set(-Math.sin(d), Math.cos(d)); u.uHs.value = S.hs; u.uSeaQ.value = S.q; u.uSig.value = Math.max(S.slope, 1e-4);
     S.waves.forEach((w, i) => { u.uWv.value[i].set(w[0], w[1], 0, w[3]); u.uWv2.value[i].set(w[5], w[6], w[2], 0); }); u.uFr.value.set(f.x, f.z, f.c, f.s); if (this.lee !== m) { this.lee = m; u.uLee.value.dispose(); u.uLee.value = m ? this.tex8(m.d, m.nx, m.nz) : this.tex8(new Uint8Array([255]), 1, 1); u.uLeeM.value.set(m?.x0 || 0, m?.z0 || 0, m?.st || 1, m ? 1 : 0); u.uLeeN.value.set(m?.nx || 1, m?.nz || 1); }
+    this.blow(env); this.sh.x = 1e9; this.lev = 0;
+  }
+  blow(env) { // the part that changes while the wind gets up
+    const u = this.u, S = this.waves; this.mean = env.mean; this.sea = Math.min(1.2, S.hs * S.level * 0.55); u.uWind.value = env.mean; u.uAmp.value = env.amp;
     // how much of the sea is white at this wind (Monahan), and how steep a wave has to be to belong to that share
-    const c = Math.min(0.3, 3.84e-6 * Math.pow(env.mean * (1 + env.amp * 0.4), 3.41)), q = Math.sqrt(-2 * Math.log(Math.max(c, 1e-5))); u.uBreak.value = q - (2.30753 + 0.27061 * q) / (1 + 0.99229 * q + 0.04481 * q * q) - 0.1; this.sh.x = 1e9; this.lev = 0;
+    const c = Math.min(0.3, 3.84e-6 * Math.pow(env.mean * (1 + env.amp * 0.4), 3.41)), q = Math.sqrt(-2 * Math.log(Math.max(c, 1e-5))); u.uBreak.value = q - (2.30753 + 0.27061 * q) / (1 + 0.99229 * q + 0.04481 * q * q) - 0.1;
   }
   clear() { for (const t of [this.a, this.b]) { this.r.setRenderTarget(t); this.r.clear(); } this.r.setRenderTarget(null); this.spl.length = 0; this.o.set(1e9, 0); this.h = this.vh = this.pt = this.vp = this.rl = this.vr = 0; }
   height(x, z, t) { return this.waves ? this.waves.height(x, z, t) : 0; }
@@ -159,7 +163,7 @@ export class Water {
     const q = this.r, old = q.getRenderTarget(); for (let i = 0; i < 1; i++) { U.uP.value = this.a.texture; q.setRenderTarget(this.b); q.render(this.ss, this.oc);[this.a, this.b] = [this.b, this.a]; U.uShift.value.set(0, 0); } q.setRenderTarget(old); this.u.uSim.value = this.a.texture; this.u.uSimO.value.copy(this.o);
   }
   frame(t, env) {
-    const u = this.u; u.uT.value = t % 3600; u.uAdv.value.set(env.adv[0], env.adv[1]); if (this.waves) { u.uSeaLv.value = this.waves.level; this.waves.waves.forEach((w, i) => { u.uWv.value[i].z = (w[4] - w[2] * t) % 6.283185307; }); }
+    const u = this.u; u.uT.value = t % 3600; u.uAdv.value.set(env.adv[0], env.adv[1]); if (this.waves) { if (env.rise) this.blow(env); u.uSeaLv.value = this.waves.level; this.waves.waves.forEach((w, i) => { u.uWv.value[i].z = (w[4] - w[2] * t) % 6.283185307; }); }
     this.lev += (this.h - this.lev) * 0.2; u.uLev.value = this.lev; const e = this.waves ? this.waves.hsAt(this.o.x, this.o.y) : 0; u.uMirK.value = e > 1e-9 ? 1 - 0.8 * Math.min(1, Math.max(0, (e - 0.5) / 1.3)) : 1; AIR.uWl.value.set(this.o.x, this.o.y, this.h); if (this.body) u.uBoatI.value.copy(this.body.matrixWorld).invert();
   }
   // Mirror pass: the scene seen from below the surface, clipped at the waterline
