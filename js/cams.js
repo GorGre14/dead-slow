@@ -11,7 +11,7 @@ export class Cams {
     el.addEventListener('pointerdown', e => { if (e.target !== el) return; this.ptr.set(e.pointerId, [e.clientX, e.clientY]); try { el.setPointerCapture(e.pointerId); } catch { /* gone already */ } });
     el.addEventListener('pointermove', e => {
       const p = this.ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1];
-      if (this.ptr.size === 2) { const o = [...this.ptr].find(([k]) => k !== e.pointerId)[1], a = Math.hypot(p[0] - o[0], p[1] - o[1]), b = Math.hypot(e.clientX - o[0], e.clientY - o[1]); if (a > 8 && b > 8) this.dolly(a / b); } else this.turn(dx, dy); p[0] = e.clientX; p[1] = e.clientY;
+      if (this.ptr.size === 2 && this.mode !== 'eyes') { const o = [...this.ptr].find(([k]) => k !== e.pointerId)[1], a = Math.hypot(p[0] - o[0], p[1] - o[1]), b = Math.hypot(e.clientX - o[0], e.clientY - o[1]); if (a > 8 && b > 8) this.dolly(a / b); } else this.turn(dx, dy); p[0] = e.clientX; p[1] = e.clientY;
     });
     const up = e => this.ptr.delete(e.pointerId); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     el.addEventListener('wheel', e => { e.preventDefault(); this.dolly(Math.exp(clamp(e.deltaY, -80, 80) * 0.0022)); }, { passive: false });

@@ -14,6 +14,7 @@ export const attr = (el, k, v) => { const q = '_a' + k; if (el && el[q] !== v) {
 export const hide = (el, on) => { on = !!on; if (el && el._h !== on) { el._h = on; el.hidden = on; } };
 const S = (d, o = '') => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${o}>${d}</svg>`;
 export const ICON = {
+  eye: S('<path d="M2 12s3.7-6.5 10-6.5S22 12 22 12s-3.7 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'), gauge: S('<path d="M4 17a8.5 8.5 0 1 1 16 0M12 14l4-5"/><circle cx="12" cy="14" r="1.6"/>'),
   camera: S('<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/>'), sound: S('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'), mute: S('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>'),
   pause: S('<path d="M8 5v14M16 5v14" stroke-width="3"/>'), play: S('<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'), restart: S('<path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4.5h4.5"/>'), fast: S('<path d="M4 6v12l8-6zM12 6v12l8-6z" fill="currentColor"/>'), back: S('<path d="M14.5 5 8 12l6.5 7"/>'),
   plus: S('<path d="M12 5v14M5 12h14"/>'), minus: S('<path d="M5 12h14"/>'), left: S('<path d="M19 12H5M11 5l-7 7 7 7"/>'), right: S('<path d="M5 12h14M13 5l7 7-7 7"/>'), tick: S('<path d="M5 12.5 10 17.5 19.5 7"/>', 'class="tick"'), down: S('<path d="M5 9l7 7 7-7"/>'),

@@ -79,7 +79,7 @@ export class Pov {
     if (/^(Key[WASDXQ]|Space|Arrow\w+)$/.test(k)) { this.keys.add(k); return true; } if (/^Shift/.test(k)) this.keys.add(k); return false;
   }
   axes(dt) {
-    const K = this.keys, h = k => K.has(k) ? 1 : 0, m = this.move; m.f = clamp(h('KeyW') - h('KeyS') - this.pad[1], -1, 1); m.s = clamp(h('KeyD') - h('KeyA') + this.pad[0], -1, 1); m.up = h('Space') - h('KeyX'); m.run = K.has('ShiftLeft') || K.has('ShiftRight'); const l = Math.hypot(m.f, m.s); if (l > 1) { m.f /= l; m.s /= l; }
+    const K = this.keys, h = k => K.has(k) ? 1 : 0, m = this.move; m.f = clamp(h('KeyW') - h('KeyS') - this.pad[1], -1, 1); m.s = clamp(h('KeyD') - h('KeyA') + this.pad[0], -1, 1); m.up = h('Space') - h('KeyX'); m.run = K.has('ShiftLeft') || K.has('ShiftRight') || !!this.padRun; const l = Math.hypot(m.f, m.s); if (l > 1) { m.f /= l; m.s /= l; }
     const y = h('ArrowLeft') - h('ArrowRight'), p = h('ArrowUp') - h('ArrowDown'); if (y || p) { this.turnTo = null; this.yaw = wrap(this.yaw + y * dt * 1.9); this.tip(p * dt * 1.2); }
   }
   tip(v) { const lim = this.place === 'away' ? 1.535 : 1.4; this.pitch = clamp(this.pitch + v, -lim, lim); }
@@ -91,7 +91,7 @@ export class Pov {
     el.addEventListener('pointerdown', e => { if (!this.on || this.game.paused) return; if (e.pointerType === 'mouse') { if (e.button) return; if (locked()) this.use(); else try { el.requestPointerLock()?.catch?.(() => {}); } catch { /* then by dragging */ } } else tap = [e.clientX, e.clientY, performance.now()]; });
     // Escape frees the mouse before the page hears of it, so take that as the wish to pause
     document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = locked(); if (was && !this.locked && !this.freed && this.on && !this.game.paused) this.game.pause(true); this.freed = false; });
-    el.addEventListener('pointerup', e => { if (tap && this.on && performance.now() - tap[2] < 260 && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 12) this.use(); tap = null; });
+    el.addEventListener('pointerup', e => { if (tap && this.on && performance.now() - tap[2] < 260 && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 12 && !this.game.hands?.g) { this.use(); this.game.hands?.tapped(); } tap = null; });
   }
 
   // ---- the deck underfoot, x forward and y starboard
@@ -191,7 +191,7 @@ export class Pov {
     const me = this.me, rig = this.rig, B = this.model.body, d = me.dim, cp = Math.cos(this.pitch); me.g.updateWorldMatrix(true, true); if (!this.owner?.eye) { // in the parent's coordinates, so that the filter does not lag behind the boat
       const P = me.g.parent, h = P.worldToLocal(me.j.head.localToWorld(V(0, d.eye[1] - d.head[1], d.eye[2] - d.head[2]))); h.x -= Math.sin(this.yaw) * 0.045 * cp; h.z -= Math.cos(this.yaw) * 0.045 * cp; if (this.cut) this.local.copy(h); else { const far = h.distanceTo(this.local) > 0.6 ? 30 : 13; this.local.x += (h.x - this.local.x) * ease(dt, far); this.local.z += (h.z - this.local.z) * ease(dt, far); this.local.y += (h.y - this.local.y) * ease(dt, far * 0.85); } this.eye.copy(this.local); if (!this.world && !reduced) { this.eye.x += this.off.x * 0.45; this.eye.z += this.off.z * 0.45; } P.localToWorld(this.eye);
     }
-    rig.pos.set(0, 0, 0); rig.yaw = rig.pitch = rig.roll = 0; rig.fov = cam.aspect < 1 ? 82 : 68; const Q = this._vq ||= new THREE.Quaternion(), T = this._tq ||= new THREE.Quaternion();
+    rig.pos.set(0, 0, 0); rig.yaw = rig.pitch = rig.roll = 0; rig.fov = cam.aspect < 1 ? 82 + 8 * clamp((0.8 - cam.aspect) / 0.3, 0, 1) : 68 - 6 * clamp((cam.aspect - 1.8) / 0.3, 0, 1); /* a phone upright sees a narrow slice, one on its side a very wide one */ const Q = this._vq ||= new THREE.Quaternion(), T = this._tq ||= new THREE.Quaternion();
     if (!this.world) { B.getWorldQuaternion(this.q); T.copy(this._lag ||= this.q.clone()); if (this.cut) T.copy(this.q); else T.slerp(this.q, ease(dt, 9)); this._lag.copy(T); const h = this._bq.setFromAxisAngle(UP, -this.R.sim.s.h), t = h.clone().invert().multiply(T), keep = reduced ? 0 : this.place === 'sit' || this.place === 'helm' ? 0.42 : 0.3; Q.copy(h).multiply(new THREE.Quaternion().slerp(t, keep)); // the horizon stays nearly level, the boat tilts around you
       if (!reduced) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw), ox = this.off.x, oz = this.off.z, g = me.gait * Math.min(1, this.speed); rig.roll += -(ox * c - oz * s) * 0.3 + 0.006 * g * Math.sin(me.cyc * 2 * Math.PI); rig.pitch += (ox * s + oz * c) * 0.2 - 0.004 * g * Math.cos(me.cyc * 4 * Math.PI); if (this.shock > 0.02) { const t2 = this.R.sim.time; rig.pitch += Math.sin(t2 * 47) * 0.012 * this.shock; rig.roll += Math.sin(t2 * 39) * 0.012 * this.shock; } } } else Q.identity();
     for (const f of this.mods) f(rig, dt, this); const e = this._e ||= new THREE.Euler(0, 0, 0, 'YXZ'); e.set(this.pitch + rig.pitch, this.yaw + rig.yaw, rig.roll); cam.quaternion.copy(Q).multiply(T.setFromEuler(e)); if (rig.pos.lengthSq()) this.eye.add(rig.pos.applyQuaternion(Q.multiply(T.setFromAxisAngle(UP, this.yaw)))); cam.position.copy(this.eye); this.dir.set(0, 0, -1).applyQuaternion(cam.quaternion); this.cut = false;
@@ -201,7 +201,7 @@ export class Pov {
   // ---- what is written on the glass: a dot, and what your hand could do
   hud(root) {
     const u = this.ui = document.createElement('div'); u.id = 'pov'; u.hidden = true; u.innerHTML = '<i id="pov-dot"></i><p id="pov-tip" role="status" hidden><kbd></kbd><span></span></p><div id="pov-pad" aria-hidden="true"><i></i></div>'; root.append(u); this.dot = u.children[0]; this.tipEl = u.children[1]; const pad = u.children[2], nub = pad.firstChild; let id = null;
-    const set = e => { const r = pad.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.pad = [x, y]; nub.style.transform = `translate(${x * 34}px,${y * 34}px)`; }, end = e => { if (e.pointerId !== id) return; id = null; this.pad = [0, 0]; nub.style.transform = ''; };
+    const set = e => { const r = pad.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.padRun = l > 1.45; /* pushed past the rim */ pad.classList.toggle('run', this.padRun); this.pad = [x, y]; nub.style.transform = `translate(${x * 34}px,${y * 34}px)`; }, end = e => { if (e.pointerId !== id) return; id = null; this.pad = [0, 0]; this.padRun = false; pad.classList.remove('run'); nub.style.transform = ''; };
     pad.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; try { pad.setPointerCapture(id); } catch { /* gone already */ } set(e); }); pad.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(t, end);
   }
   prompt(dt) {

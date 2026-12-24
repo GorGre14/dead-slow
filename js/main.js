@@ -31,6 +31,7 @@ import { Tunes } from './tunes.js';
 import { UI } from './ui.js';
 import { Hands } from './hands.js';
 import { Input } from './input.js';
+import { Touch } from './touch.js';
 import { preload } from './human.js';
 
 const $ = id => document.getElementById(id), wait = () => new Promise(r => { let n = 0; const go = () => n++ ? 0 : r(); requestAnimationFrame(go); setTimeout(go, 60); });
@@ -52,12 +53,16 @@ class Game {
     ui.on = { select: (id, o) => this.preview(id, o), start: o => this.start(o), restart: () => this.start(this.opts), menu: () => this.menu(), next: () => this.next(), pause: v => this.pause(v), camera: n => { n ? this.cams.set(n) : this.cams.next(); }, option: (k, v) => this.option(k, v), takeOver: () => this.takeOver(), crew: n => this.act(n) };
     addEventListener('resize', () => this.size()); new ResizeObserver(() => this.size()).observe(canvas.parentElement || canvas);
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play' && !this.paused) this.pause(true); this.sound.hush(document.hidden || this.paused); });
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; ui.toast('The graphics driver dropped out. Reload the page to carry on.'); });
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; ui.lost(true); }); canvas.addEventListener('webglcontextrestored', () => this.revive());
+    this.touch = new Touch(this); for (const t of ['touchend', 'click', 'keydown']) addEventListener(t, () => { if (store.settings.sound && this.mode === 'play' && !this.paused) this.sound.wake(); }, { capture: true, passive: true });
     this.tier = store.settings.quality === 'auto' ? (Math.min(innerWidth, innerHeight) < 620 ? 2 : 1) : store.settings.quality; this.quality(); this.mode = 'menu'; this.acc = 0; this.last = performance.now(); this.slow = 0; this.seen = 0; this.ft = 16;
     let first = store.last && SCENARIOS.some(s => s.id === store.last) ? store.last : SCENARIOS[0].id; const hot = window.claude?.hot; try { const d = hot?.data; if (d?.id) first = d.id; hot?.snapshot?.(() => ({ id: this.sc?.id })); } catch { /* not in a live page */ }
     await step('Filling the harbour'); this.build({ id: first, boat: store.boat }); try { r.setRenderTarget(this.post.main); await r.compileAsync(this.scene, this.cams.cam); } catch { /* compiles on first use */ }
     ui.show('menu', first); this.tick(performance.now()); r.setAnimationLoop(t => this.tick(t)); const l = $('loading'); if (l) { l.classList.add('gone'); setTimeout(() => l.remove(), 700); }
   }
+
+  // iOS takes the graphics away from a page that was in the background, and may give them back. The pictures made at the start are gone then, so make those again
+  revive() { try { this.sky.name = null; this.sky.set(this.opts?.time || this.sc.time, this.round.H.frame.rot); this.quality(); this.fresh = 30; this.lost = false; this.last = performance.now(); this.ui.lost(false); if (this.mode === 'play') this.pause(true); } catch (e) { console.error(e); } }
 
   // ---- rounds
   fit(boat, b) { const m = boat === 'pi702' ? new PI702(b) : new Yacht(b); m.group.traverse(o => { if (o.isMesh && o.layers.mask === 1) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius < 0.3) o.layers.set(1); if (g.boundingSphere.radius < 0.12) o.castShadow = false; } }); /* small fittings are not worth a place in the mirror */ this.water.lid(b, m.body); m.lights = this.navLights(b); m.body.add(m.lights); return m; }
@@ -105,7 +110,7 @@ class Game {
     { const sea = (x, z) => W.height(x, z, t), me = play ? s : null; for (const o of this.ships.update(t, wdt, cam, me, sea)) this.stage.event({ t: 'horn', v: o.L, d: o.dist, x: o.x, z: o.z }); for (const e of this.life.update(t, wdt, cam, me, sea)) this.stage.event({ ...e, d: this.life.far(e) }); }
     this.land.update(t, wdt, R.env, cam); this.town.update(t, wdt, cam); this.basin.update(t, W, cam); this.aids.update(wdt, t, { vectors: set.vectors && play, ghost: play ? this.ghost : null, hands: id => this.hands.hand(id) || this.company.hand?.(id), wind: s.aws || 0, far: !!this.sc.far, clean: !play || set.clean || this.pov.on, cam });
     this.sound.frame(dt, sim, { paused: this.paused || !play, helm: C.mode === 'helm' || C.mode === 'eyes', open: openness(s.x, s.z), sea: W.sea, rain: this.sky.t.rain || 0, mower: this.life.mower(), where: this.stage.where, surf: this.stage.near, night: !!this.sky.t.night });
-    if (play) this.ui.frame(dt, { round: R, party: this.party, input: this.input, cam: C.mode, heading: ((s.h * 57.29578 + R.H.frame.rot) % 360 + 360) % 360, project: (x, y, z) => this.project(x, y, z), ghost: this.ghost, pilot: this.pilot, fps: 1000 / this.ft });
+    if (play) this.ui.frame(dt, { round: R, party: this.party, input: this.input, cam: C.mode, heading: ((s.h * 57.29578 + R.H.frame.rot) % 360 + 360) % 360, project: (x, y, z) => this.project(x, y, z), ghost: this.ghost, pilot: this.pilot, fps: 1000 / this.ft }); this.touch.frame(dt);
     const r = this.r; r.info.reset(); this.sky.follow(s.x, s.z, C.mode === 'above' ? 60 : C.mode === 'eyes' ? 26 : 45); if (wdt) W.step(sim, dt, R.env); W.frame(t, R.env); this.scene.updateMatrixWorld(); this.halve(cam); r.setRenderTarget(this.post.main); r.clear(); r.render(this.scene, cam); this.post.finish(this.sky.t.exp, 1, this.senses.on ? this.senses : null); this.cpu = performance.now() - now;
   }
   // what the camera must stay above: the ground, and the decks of the boats next door

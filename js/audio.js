@@ -5,7 +5,7 @@ export class Sound {
   constructor() { this.on = false; this.vol = 0.8; this.next = { clank: 2, gull: 3, creak: 1, bell: 30, slap: 1 }; }
   start() { // only from a click or key press
     if (this.c) { this.c.resume?.().catch(() => {}); this.on = true; this.master.gain.setTargetAtTime(this.vol, this.c.currentTime, 0.1); return; }
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; let c; try { c = this.c = new AC(); } catch { return; } c.resume?.().catch(() => {}); this.on = true;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* then the mute switch wins */ } let c; try { c = this.c = new AC(); } catch { return; } c.resume?.().catch(() => {}); this.on = true;
     const M = this.master = c.createGain(); M.gain.value = this.vol; const cp = c.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 5; M.connect(cp).connect(c.destination);
     const n = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = n;
     const H = this.hear = new Hearing(c, M, n), loop = (type, f, q, at) => { const s = c.createBufferSource(); s.buffer = n; s.loop = true; const F = c.createBiquadFilter(); F.type = type; F.frequency.value = f; F.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(F).connect(g).connect(at ? H.bus(at) : M); s.start(0, Math.random() * 2); return { F, g }; };
@@ -13,6 +13,10 @@ export class Sound {
     { const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.value = 57; f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.8; g.gain.value = 0; o.connect(f).connect(g).connect(H.bus('mower')); o.start(); this.mower = { o, g }; } // somebody is always mowing
     // engine: a pulse train per cylinder through a muffler, with a little roughness
     const E = this.eng = { o: c.createOscillator(), o2: c.createOscillator(), f: c.createBiquadFilter(), g: c.createGain(), r: c.createBufferSource(), rg: c.createGain(), am: c.createGain(), lfo: c.createOscillator(), lg: c.createGain() }; E.o.type = 'sawtooth'; E.o2.type = 'square'; E.f.type = 'lowpass'; E.f.frequency.value = 300; E.f.Q.value = 2.2; E.g.gain.value = 0; E.am.gain.value = 0.75; E.lfo.frequency.value = 14; E.lg.gain.value = 0.22; const m2 = c.createGain(); m2.gain.value = 0.35; E.r.buffer = n; E.r.loop = true; E.rg.gain.value = 0.18; E.o.connect(E.f); E.o2.connect(m2).connect(E.f); E.r.connect(E.rg).connect(E.f); E.f.connect(E.am).connect(E.g).connect(H.bus('engine')); E.lfo.connect(E.lg).connect(E.am.gain); for (const k of ['o', 'o2', 'r', 'lfo']) E[k].start();
+  }
+  // iOS stops the sound for a call, a lock or a look at another app, and lets only a finger start it again. Sometimes it claims to run while its clock stands still
+  wake() {
+    const c = this.c; if (!c || !this.on) return; const now = performance.now(); if (c.state !== 'running') { c.resume?.().catch(() => {}); this.seen = null; return; } const was = this.seen; if (was && now - was[0] < 1200) return; this.seen = [now, c.currentTime]; if (was && now - was[0] < 60000 && c.currentTime - was[1] < 0.02) c.suspend().then(() => c.resume()).catch(() => {});
   }
   stop() { this.on = false; if (this.c) this.master.gain.setTargetAtTime(0, this.c.currentTime, 0.08); }
   toggle() { this.on ? this.stop() : this.start(); return this.on; }

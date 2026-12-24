@@ -13,6 +13,7 @@ import { Ropework, boomHit, ARM } from './ropework.js';
 import { Rope } from './fx.js';
 import { std, Builder } from './kit.js';
 import { gripOf } from './grips.js';
+import { DEV } from './device.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = v => v * v * (3 - 2 * v), pick = L => L[Math.floor(Math.random() * L.length)];
 const ROPE = { userData: { grip: { how: 'round', r: 0.009, y: 0 } } }, BAR = { userData: { grip: { how: 'round', r: 0.02, y: 0 } } }; // what the fingers close around: a rope, a handle
@@ -85,6 +86,8 @@ export class Hands {
   handFor(g) { const st = this.tillerHand; if (st) return st === 'L' ? 'R' : 'L'; const h = this.game.revel?.holding, at = this.where(g), me = this.pov.me; if (h && !!h.L !== !!h.R) return h.L ? 'R' : 'L'; if (!at || !me) return 'R'; const p = me.g.worldToLocal(this.m.body.localToWorld(at.clone())); return p.x < 0 ? 'L' : 'R'; }
   where(g) { const P = this.P; return g.kind === 'main' ? P.main : g.kind === 'jib' ? P.jib[this.lee] : g.kind === 'motor' ? P.throttle() : g.kind === 'cord' ? P.motor : null; }
   up() { const g = this.g; if (!g || g.stuck) return; g.down = false; if (g.kind === 'throw') return this.launch(); if (g.kind === 'anchor') return this.heave(); if (g.t < 0.22 && g.kind !== 'cord') { g.stuck = true; return; } this.release(); }
+  // taken with a tap on the glass, so there is no key that will come up: keep a rope or the motor in hand. A throw waits for the button
+  tapped() { const g = this.g; if (g && (g.rope || g.kind === 'motor')) { g.down = false; g.stuck = true; } }
   release() { const g = this.g; if (!g) return; this.g = null; this.needs = 0; if (g.rope) { this.W.drop(g.id); this.W.held = null; } this.game.input.handSwing = 0; this.pov.release?.('hands'); this.tail.hide(); this.coil.visible = this.hook.visible = false; this.el.hidden = true; }
   slip(on) { this.rmb = on; const g = this.g; if (!g && this.pov) { if (on && this.pov.place === 'helm' && !this.pov.owner) this.pov.claim('tiller', { look: dx => this.steer(dx) }); else if (!on) this.pov.release('tiller'); } if (g?.rope) this.W.slip(g.id, on); }
   fling() { const g = this.g; if (!g) return; if (g.rope) { const v = g.id === 'mainUp' && this.R.sim.s.main > 0.5; this.W.fling(g.id); const run = this.W.run[g.id]; this.g = { ...g, rope: false }; this.release(); this.W.run[g.id] = run; this.W.held = null; if (v) this.say('heap', 40); } else if (g.kind === 'motor') { this.W.kill(); this.release(); } else this.release(); }
@@ -193,6 +196,6 @@ export class Hands {
   // one line at the bottom while you hold something: what it is, how hard it pulls, and the first few times how to let go
   panel(g) {
     const e = this.el, k = clamp(this.load, 0, 1), n = this.told[g.kind] || 0; if (!g.told) { g.told = true; this.told[g.kind] = n + 1; } e.hidden = false; const put = (q, v) => { if (q.textContent !== v) q.textContent = v; }; put(e.children[0], g.label); e.children[1].firstChild.style.transform = `scaleX(${k.toFixed(2)})`; e.classList.toggle('hot', this.load > 1);
-    const tip = g.rope ? this.load > 1.25 ? 'Too much for two hands. Let it slip, or turn her into the wind' : 'Mouse towards you pulls. Right button lets it slip. X lets go' : { throw: 'Look at the cleat. Let go to throw', anchor: 'Let go to drop it', motor: 'Mouse forward and back: throttle. Sideways: steer. X stops it', cord: 'Rip it towards you, fast' }[g.kind]; put(e.children[2], this.told[g.kind] < 4 || this.load > 1.25 ? tip : '');
+    const tip = DEV.phone ? g.rope ? this.load > 1.25 ? 'Too much for two hands. Let it slip, or turn her into the wind' : 'Drag down to pull, again and again' : { throw: 'Look at the cleat. The longer you hold, the further it flies', anchor: '', motor: 'Drag up and down: throttle. Sideways: steer', cord: 'Hold the button and rip down, fast' }[g.kind] : g.rope ? this.load > 1.25 ? 'Too much for two hands. Let it slip, or turn her into the wind' : 'Mouse towards you pulls. Right button lets it slip. X lets go' : { throw: 'Look at the cleat. Let go to throw', anchor: 'Let go to drop it', motor: 'Mouse forward and back: throttle. Sideways: steer. X stops it', cord: 'Rip it towards you, fast' }[g.kind]; put(e.children[2], this.told[g.kind] < 4 || this.load > 1.25 ? tip : '');
   }
 }
