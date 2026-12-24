@@ -6,6 +6,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 
 ## What is in it
 
+- **Just sail**: free mode for when you do not want to fuss. You steer and set the speed, the crew does the sails, the motor and the anchor, nothing breaks, and one button takes you to another place or another weather. `js/mate.js` is the crew, `js/free.js` the buttons; `game.goFree()` starts it.
 - **The coast from Koper to Piran**, built from open map data: harbours, piers, houses, cliffs, church towers, port cranes and moored boats.
 - **24 exercises**: Izola, Piran, Strunjan and Koper, a trip from Izola to Piran, free sailing along the whole coast, a summer storm off Piran, and a burja that arrives while you sail.
 - **Sea and sky**: waves that grow with wind, fetch and shelter, breaking crests, surf, rain, lightning and ten kinds of sky. `js/sea.js` holds the wave model that both the picture and the physics read.
@@ -88,7 +89,7 @@ On a phone every key is a button: drag the lever and the helm, tap the eye to lo
 npm test
 ```
 
-`node test/land.mjs` checks the coast `node test/ships.mjs` the big ships and `node test/wreck.mjs` what breaks and what sinks. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`. `node test/workshop.mjs` checks that every choice in the workshop really changes how she sails. `node test/ropework.mjs` checks the work by hand, `node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor.
+`node test/land.mjs` checks the coast `node test/ships.mjs` the big ships and `node test/wreck.mjs` what breaks and what sinks. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`. `node test/free.mjs` sails free mode in every place and weather. `node test/workshop.mjs` checks that every choice in the workshop really changes how she sails. `node test/ropework.mjs` checks the work by hand, `node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor.
 
 ## Phones
 

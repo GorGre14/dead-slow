@@ -6,6 +6,7 @@ import { Sea } from './sea.js';
 import { Sim } from './physics.js';
 import { buildHarbour } from './harbour.js';
 import { Crew, Goal } from './crew.js';
+import { Mate } from './mate.js';
 
 export const DT = 1 / 120;
 const norm = a => (a % 360 + 360) % 360;
@@ -23,12 +24,13 @@ export class Round {
     if (sc.noEngine) { this.sim.engineOk = false; this.sim.s.rpm = 0; }
     this.crew = new Crew(this.sim, this.H, o.rig, { lazyX: o.lazyX }); if (o.lines) this.crew.setup(o.lines);
     this.goal = new Goal(g); this.time = 0; this.done = false; this.track = []; this.trackT = 0; this.maxSog = 0; this.moves = 0; this._g = 0; this._c = 0; this.autoTrim = !!sc.trim; // true, or 'main' or 'jib' when the crew has only that sheet
+    if (sc.easy) { this.mate = new Mate(this); this.sim.wreck.safe = true; } // free mode: somebody does the work, and nothing breaks
     this.hands = null; // js/ropework.js, while somebody works the boat by hand
   }
   get heading() { return norm(this.sim.s.h * 57.29578 + this.rot); } // true
   get windFrom() { return norm(this.env.dirNow() + this.rot); }
   step(dt = DT) {
-    if (this.autoTrim) this.trim(dt); this.hands?.step(dt);
+    if (this.autoTrim) this.trim(dt); this.hands?.step(dt); this.mate?.step(dt);
     this.env.step(dt); this.sim.step(dt); this.crew.step(dt); this.time += dt; this.maxSog = Math.max(this.maxSog, this.sim.sog);
     if (this.sim.s.gear !== this._g) { if (this.sim.s.gear) this.moves++; this._g = this.sim.s.gear; }
     this.trackT -= dt; if (this.trackT <= 0) { this.trackT = this.sc.far ? 1 : 0.5; const s = this.sim.s; this.track.push([this.time, s.x, s.z, s.h, this.sim.sog]); }
