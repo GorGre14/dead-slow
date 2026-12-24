@@ -48,6 +48,7 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | M, N | music and dancing, cheers |
 | K, B | somebody jumps in, everybody back aboard |
 | C, P, V | camera, predicted track, force arrows |
+| O | sunglasses on or off, in first person |
 | F | fast forward in open water |
 | R, Esc | start again, pause |
 

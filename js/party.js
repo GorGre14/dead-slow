@@ -28,10 +28,10 @@ export class Party {
     this.step = model.q ? { y: b.beam * 0.2, low: D.dk(-D.H + 0.3) } : { y: 0.56, low: 0.53 }; this.lad = ladder(this.step.low); this.lad.position.set(this.step.y, 0, D.H); this.lad.visible = false; company.extra.add(this.box, this.wine, this.lad);
   }
   get people() { return this.C.people; }
-  get mates() { return Object.keys(this.people).filter(id => id !== 'tony'); }
+  get mates() { return Object.keys(this.people).filter(id => id !== 'tony' && id !== this.C.player?.id); } // whoever is played in first person does as they please
   get swimmers() { return Object.keys(this.sw).filter(id => !['walk', 'wind'].includes(this.sw[id].ph)); }
   get aboard() { return this.mates.filter(id => !this.sw[id]); }
-  away(id) { return !!this.sw[id]; }
+  away(id) { const p = this.C.player; return !!this.sw[id] || !!p && p.free && p.id === id; }
   // idle enough to have a drink in the hand
   get mellow() { const C = this.C, s = this.R.sim.s; return this.on || C.relaxT > 0 || C.cruise > 9 || Math.max(s.main, s.jib) > 0.5 && s.gear === 0 && Math.abs(s.roll) < 0.2; }
   // room and peace enough to dance: nothing hard near unless she is tied up, nobody on a line
@@ -67,7 +67,7 @@ export class Party {
   events(ev) { // what the sea and the boat do to the mood
     const L = this.lines; for (const e of ev) { const k = e.t || e.type; if (k === 'hull' && e.v > 0.3) this.lift(-0.25); else if (k === 'surf' && e.on !== false) { this.lift(0.12); this.shout(2); this.say(L?.surf); } else if (k === 'slam' && e.v > 0.4) { this.lift(0.03); const p = this.R.sim.toWorld(this.C.D.H * 0.8, 0); this.fx.splash(p[0], this.level(p[0], p[1]), p[1], 0.4 + e.v * 0.6); if (e.v > 0.6) this.laugh(1); } else if (k === 'knockdown' && this.aboard.length > 1) this.overboard(); else if (k === 'step') this.lift(0.08); }
   }
-  laugh(n = 9, not = '') { for (const id of Object.keys(this.people)) if (id !== not && n-- > 0 && !this.sw[id]) { this.people[id].laugh = rnd(1.3, 2.6); if (Math.random() < 0.75) this.sfx.push({ t: 'laugh', id, fem: !!this.people[id].o.fem }); } }
+  laugh(n = 9, not = '') { for (const id of Object.keys(this.people)) if (id !== not && id !== this.C.player?.id && !this.sw[id] && n-- > 0) { this.people[id].laugh = rnd(1.3, 2.6); if (Math.random() < 0.75) this.sfx.push({ t: 'laugh', id, fem: !!this.people[id].o.fem }); } }
   shout(n) { for (const id of this.aboard) if (n-- > 0) { this.people[id].talk(0.8); this.sfx.push({ t: 'woo', id, fem: !!this.people[id].o.fem }); } }
   level(x, z) { return this.height ? this.height(x, z) : 0; }
 
@@ -133,6 +133,7 @@ export class Party {
   // ---- after the people have moved: hands to glasses, glasses to mouths, smoke to the wind
   after(dt, t) {
     const mellow = this.mellow, Q = new THREE.Quaternion(), H = new THREE.Quaternion(); for (const id in this.people) {
+      if (id === this.C.player?.id) { for (const q of this.kit[id]) { q.o.visible = false; q.w = q.g = 0; } continue; } // their hands are the player's
       const p = this.people[id], off = !!this.sw[id], kit = this.kit[id]; if (p.wet > 0) { p.wet -= dt; if ((p.dr = (p.dr || 0) - dt) < 0) { p.dr = 0.06 + (9 - p.wet) * 0.03; this.drip(p); } }
       const pose = p.pose, spare = off || p.moving || p.via > 0 || !mellow && !(this.toast > 0) || p.wet > 5 ? '' : pose === 'mast' ? (p.spot?.[0] > 0 ? 'R' : 'L') : SPARE[pose] || ''; let used = ''; p.gripTo.L = p.gripTo.R = null; p.still = false;
       const busy = kit.find(q => q.g > 0); for (const q of kit) {
