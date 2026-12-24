@@ -22,6 +22,7 @@ import { Coach } from './coach.js';
 import { Aids } from './fx.js';
 import { Cams } from './cams.js';
 import { Spray } from './spray.js';
+import { Deep, bedAt } from './deep.js';
 import { Sound } from './audio.js';
 import { Tunes } from './tunes.js';
 import { UI } from './ui.js';
@@ -38,7 +39,7 @@ class Game {
     const people = preload(), step = async s => { const e = $('loading-step'); if (e) e.textContent = s; await wait(); }, canvas = this.canvas = $('scene');
     await step('Rigging the renderer'); await Promise.race([Promise.all(['600 40px "Barlow Condensed"', '700 40px "Barlow Condensed"', '700 40px Archivo', 'italic 400 20px "Libre Caslon Text"'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.setPixelRatio(1); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = false; r.debug.checkShaderErrors = /[?&]check/.test(location.search); initMats();
-    this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; /* done once a frame in tick */ this.sky = new Sky(r, this.scene, { size: store.settings.quality === 'auto' ? Math.min(innerWidth, innerHeight) < 620 ? 512 : 1024 : store.settings.quality > 2 ? 512 : 1024 }); this.water = new Water(r, this.scene, {}); this.weather = new Weather(this.scene, { still: calm.matches }); this.post = new Post(r); this.cams = new Cams(canvas); this.sound = new Sound(); this.tunes = new Tunes(this.sound);
+    this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; /* done once a frame in tick */ this.sky = new Sky(r, this.scene, { size: store.settings.quality === 'auto' ? Math.min(innerWidth, innerHeight) < 620 ? 512 : 1024 : store.settings.quality > 2 ? 512 : 1024 }); this.water = new Water(r, this.scene, {}); this.weather = new Weather(this.scene, { still: calm.matches }); this.deep = new Deep(this.scene); this.post = new Post(r); this.cams = new Cams(canvas); this.sound = new Sound(); this.tunes = new Tunes(this.sound);
     await step('Surveying the coast from Koper to Piran'); this.land = new Land(); this.scene.add(this.land.group);
     await step('Putting 9,560 roofs on'); this.town = new Town(); this.scene.add(this.town.group);
     await step('Mooring the big ships'); this.ships = new Ships(); this.life = new Life(); this.life.crew(this.ships); this.scene.add(this.ships.group, this.life.group);
@@ -93,6 +94,7 @@ class Game {
     m.group.position.set(s.x, W.h, s.z); m.group.rotation.set(0, -s.h, 0); m.body.rotation.set(W.pt, 0, -(s.roll + W.rl), 'YXZ'); if (wdt) { m.update(sim, dt, t); { const q = this.cams.pos, dn = Math.hypot(q.x - s.x, q.y - 1.5, q.z - s.z), lim = this.tier < 2 ? 19 : 12; this.nearCrew = dn < lim + (this.nearCrew ? 2 : 0); this.company.detail(this.nearCrew); } this.company.update(dt, t, ev); const q = this.cams.pos; this.tunes.frame(dt, this.party, { quiet: !play || this.paused, dist: Math.hypot(q.x - s.x, q.y - 1.5, q.z - s.z) }); if (this.party.hot) { this.party.hot = false; if (play) this.ui.toast('Hell yeah!'); } } for (const e of ev) { this.sound.event(e); if ((e.t || e.type) === 'hull') this.cams.bump(e.v || 0.2); else if (e.t === 'slam' || e.t === 'gybe') this.cams.bump(e.v * 0.6); }
     const C = this.cams, cam = C.cam, v = this.ui.viewport?.(); if (v) Object.assign(C.inset, v); C.frame(this.w, this.h, dt); C.update(dt, { model: m, sim, water: W, floor: (x, z) => this.under(x, z), menu: !play, reduced: calm.matches }); cam.updateMatrixWorld();
     if (wdt) { const T = this.sky.t; this.spray.update(wdt, ev, { light: Math.max(0.12, T.sunI * 0.19 * Math.max(AIR.uSunDir.value.y + 0.15, 0.1) + 0.24 - (T.night || 0) * 0.12), px: this.ph / 2 / Math.tan(cam.fov * Math.PI / 360) }); }
+    this.deep.update(wdt, t, { cam, water: W, sky: this.sky, bottom: (x, z) => bedAt(R.H, x, z), flow: R.env.streamAt(cam.position.x, cam.position.z), px: this.ph, on: this.peek });
     this.weather.update(wdt, t, { cam, water: W, sound: this.sound, height: this.ph });
     const up = R.env.rise; if (run && up) { const n = t > up.t0 + 1 ? 2 : t > up.t0 - 16 ? 1 : 0; if (n > (up.said || 0)) { up.said = n; this.ui.toast(n === 2 ? 'Burja! Sails down, hold on' : 'White line on the water to the north-east. Here it comes'); } }
     if (run) this.judge(dt, ev); const set = store.settings; if (run && set.ghost && !this.pilot && !R.done && Math.abs(s.main + s.jib) < 0.3) { this.ghostT -= dt; if (this.ghostT <= 0) { this.ghostT = 0.2; this.ghost = sim.predict(9, 0.06, 0.75); } } else if (!set.ghost || R.done || this.pilot) this.ghost = null;
