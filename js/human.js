@@ -2,6 +2,7 @@
 // Every joint rests parallel to the figure's axes with arms and legs hanging straight, so one pose table fits every body.
 import * as THREE from 'three';
 import { BODY, PEOPLE } from './bodies.js';
+import { patch } from './kit.js';
 
 const raw = s => { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; }, u16 = s => new Uint16Array(raw(s).buffer), V = (a, b, c) => Array.isArray(a) ? new THREE.Vector3(...a) : new THREE.Vector3(a, b, c), ID = new THREE.Quaternion();
 const FING = ['th', 'in', 'mi', 'ri', 'pi'], PARENT = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', jaw: 'head', clL: 'chest', clR: 'chest', shL: 'clL', shR: 'clR', elL: 'shL', elR: 'shR', twL: 'elL', twR: 'elR', haL: 'elL', haR: 'elR', hpL: 'hips', hpR: 'hips', knL: 'hpL', knR: 'hpR', ftL: 'knL', ftR: 'knR', toL: 'ftL', toR: 'ftR' };
@@ -106,7 +107,9 @@ function fitWatch(q, s = 'L') { // strap and case around the narrowest part of t
   const b = BODY.bones.indexOf('tw' + s), m = q.inv[b], P = q.base, S = topology(), L = -q.off['ha' + s].y / 2, y0 = -L + 0.022, v = new THREE.Vector3(); let x0 = 9, x1 = -9, z0 = 9, z1 = -9; for (let i = 0; i < P.length / 3; i++) { if (S.si[i * 4] !== b && S.si[i * 4] !== BODY.bones.indexOf('ha' + s)) continue; v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(m); if (Math.abs(v.y - y0) > 0.012) continue; x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); }
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, rx = (x1 - x0) / 2 + 0.002, rz = (z1 - z0) / 2 + 0.002, G = new THREE.Group(), strap = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.02, 28, 1, true), new THREE.MeshStandardMaterial({ color: '#15181c', roughness: 0.7, side: THREE.DoubleSide })); strap.scale.set(rx, 1, rz); const k = s === 'L' ? -1 : 1, body = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.0215, 0.01, 26), [new THREE.MeshStandardMaterial({ color: '#c3c8cc', metalness: 0.9, roughness: 0.25 }), new THREE.MeshStandardMaterial({ color: '#0d1a2c', roughness: 0.15 }), new THREE.MeshStandardMaterial({ color: '#888' })]); body.rotation.z = -k * Math.PI / 2; body.position.set(k * (rx + 0.003), 0, 0); G.add(strap, body); G.position.set(cx, y0, cz); return G;
 }
-const matCache = new Map(), mat = (k, f) => matCache.get(k) || matCache.set(k, f()).get(k);
+// haze over the water, and the green of the sea over whatever is under it, on top of what the material does itself
+const dip = m => { const own = m.onBeforeCompile, key = m.customProgramCacheKey(), f = s => own.call(m, s); f.key = key.length > 40 ? 'plain' : key; return patch(m, f); };
+const matCache = new Map(), mat = (k, f) => matCache.get(k) || matCache.set(k, dip(f())).get(k);
 
 export class Human {
   constructor(id) {
