@@ -72,7 +72,9 @@ const P = {
   prone: { l: 1, y: 0.105, g: 0.12, hips: [-1.5, 0, 0], spine: [0.12, 0, 0], chest: [0.34, 0, 0], neck: [0.2, 0, 0], head: [0.35, 0, 0], shL: [1.62, 0, -0.18], shR: [1.62, 0, 0.18], elL: [1.45, 0, 0], elR: [1.45, 0, 0], haL: [0, -1.4, 0.1], haR: [0, 1.4, -0.1], hpL: [-0.08, 0, -0.08], hpR: [-0.08, 0, 0.08], knL: [-0.05, 0, 0], knR: [-0.9, 0, 0], ftL: [-1.05, 0, 0], ftR: [-0.8, 0, 0] },
   flat: { l: 1, y: 0.105, g: 0.12, hips: [-1.55, 0, 0], spine: [0.02, 0, 0], neck: [0.05, 0.5, 0], head: [0.05, 0.75, 0], shL: [1.62, -0.5, -1.57], shR: [1.62, 0.5, 1.57], elL: [2.15, 0, 0], elR: [2.15, 0, 0], haL: [0, -0.2, 0], haR: [0, 0.2, 0], hpL: [-0.02, 0, -0.09], hpR: [-0.02, 0, 0.09], knL: [-0.04, 0, 0], knR: [-0.04, 0, 0], ftL: [-1.1, 0.2, 0], ftR: [-1.1, -0.2, 0] },
   supine: { l: 1, y: 0.115, g: 0.12, hips: [1.55, 0, 0], neck: [-0.1, 0, 0], head: [-0.15, 0, 0], shL: [2.6, 0, -0.55], elL: [1.9, 0, 0], shR: [0.02, 0, 0.35], elR: [0.25, 0, 0], haR: [0, 1.2, 0], hpL: [0.98, 0, -0.06], hpR: [0.02, 0, 0.1], knL: [-1.72, 0, 0], knR: [-0.05, 0, 0], ftL: [-0.75, 0, 0], ftR: [-0.65, 0, 0] },
+  // on the back against a cushion, ankles crossed, elbows on the deck and something good in each hand; `bask` is the same with empty hands
   recline: { ...PROPPED, g: 0.45, shL: [-0.25, 0, -0.6], shR: [-0.25, 0, 0.6], elL: [1.75, 0, 0], elR: [1.75, 0, 0], haL: [0, -0.4, 0], haR: [0, 0.4, 0] },
+  bask: { ...PROPPED, g: 0.12, shL: [-0.1, 0, -0.42], shR: [-0.3, 0, 0.55], elL: [1.0, 0, 0.55], elR: [0.3, 0, 0], haL: [0, 0.5, 0], haR: [0, 1.2, 0] },
 };
 Object.assign(P, POSED_MOVES);
 export const POSES = Object.keys(P);

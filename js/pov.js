@@ -52,7 +52,7 @@ export class Pov {
   sync(play) {
     const done = !!this.R?.done; if (done && !this.done) this.unlock(); this.done = done; // the result has buttons
     const v = play && this.cams.mode === 'eyes' && !!this.C; if (v === this.on) return; if (!v) return this.leave();
-    this.on = true; const id = this.id = this.C.people[this.want] ? this.want : 'tony', me = this.me = this.C.people[id]; this.place = me.free ? 'away' : this.C.helmsman === id ? 'helm' : 'stand'; this.world = me.free; this.C.player = { id, free: this.place !== 'helm', step: dt => this.step(dt) }; if (this.place === 'stand') this.up();
+    this.on = true; const id = this.id = this.C.people[this.want] ? this.want : 'tony', me = this.me = this.C.people[id]; this.place = me.free ? 'away' : this.C.helmsman === id ? 'helm' : 'stand'; this.world = me.free; this.C.player = { id, free: this.place !== 'helm', step: dt => this.step(dt) }; const lies = me.pose === 'recline'; if (this.place === 'stand') this.up(); if (lies) { this.C.player.free = true; this.sit([...this.C.bed.slice(0, 4), 'bask', 0]); } /* the captain was having a rest */
     this.yaw = this.place === 'helm' ? 0 : me.face; this.pitch = -0.08; this.cut = true; this.behead(me, true); this.ui.hidden = false; document.documentElement.classList.add('eyes'); this.emit('enter');
   }
   leave() {
@@ -62,14 +62,14 @@ export class Pov {
   unlock() { if (document.pointerLockElement === this.canvas) { this.freed = true; document.exitPointerLock(); } }
   // Your own head must not be in the way, but it still casts a shadow and shows in the water: only the picture for your eyes leaves it out
   behead(p, v) {
-    const b = p.body; if (!b.near) return; const hide = [...b.near.children.filter(o => o !== b.body), ...p.j.head.children.filter(o => o.isObject3D && !p.j[o.name])]; const keep = b.near.children[1]; // the swimwear stays
+    const b = p.body; if (!b.near) return; const hide = [...b.near.children.filter(o => o !== b.body), ...p.j.head.children.filter(o => o.isObject3D && !p.j[o.name])]; const worn = b.near.children.filter(o => o !== b.body && o.geometry?.attributes.edge); // swimwear and whatever else is cut from the body stays
     // seen from so near, the limbs need a finer skin than the others get
-    if (v) { const c = b.near.children[1]; b.rough ||= [b.body.geometry, c.geometry]; if (!b.fine) { b.fine = [refine(b.body.geometry), refine(c.geometry)]; b.split = 0; } b.body.geometry = b.fine[0]; c.geometry = b.fine[1]; b._f = ''; } else if (b.rough) { [b.body.geometry, b.near.children[1].geometry] = b.rough; b._f = ''; }
+    const skins = [b.body, ...worn]; if (v) { b.rough ||= skins.map(o => o.geometry); if (!b.fine) { b.fine = b.rough.map(refine); b.split = 0; } skins.forEach((o, i) => { o.geometry = b.fine[i]; }); b._f = ''; } else if (b.rough) { skins.forEach((o, i) => { o.geometry = b.rough[i]; }); b._f = ''; }
     if (v && !b.split) { // head and jaw to the end of the index, so the rest can be drawn without them
       const g = b.body.geometry, ix = g.index.array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, H = new Set(['head', 'jaw'].map(n => BODY.bones.indexOf(n))), on = i => { let w = 0, t = 0; for (let k = 0; k < 4; k++) { t += sw[i * 4 + k]; if (H.has(si[i * 4 + k])) w += sw[i * 4 + k]; } return w > t * 0.3; }, a = [], c = []; for (let i = 0; i < ix.length; i += 3) (on(ix[i]) || on(ix[i + 1]) || on(ix[i + 2]) ? c : a).push(ix[i], ix[i + 1], ix[i + 2]); ix.set(a); ix.set(c, a.length); g.index.needsUpdate = true; b.split = a.length;
     }
     const cut = (o, n) => { o.onBeforeRender = v ? (r, s, cam) => { if (cam === this.cams.cam) o.geometry.setDrawRange(0, n); } : () => {}; o.onAfterRender = v ? () => o.geometry.setDrawRange(0, Infinity) : () => {}; o.geometry.setDrawRange(0, Infinity); };
-    cut(b.body, b.split); for (const h of hide) if (h !== keep) h.traverse(o => { if (o.isMesh) cut(o, 0); });
+    cut(b.body, b.split); for (const h of hide) if (!worn.includes(h)) h.traverse(o => { if (o.isMesh) cut(o, 0); });
   }
 
   // ---- what the player does
@@ -96,7 +96,7 @@ export class Pov {
 
   // ---- the deck underfoot, x forward and y starboard
   ground(x, y) {
-    const D = this.D, a = Math.abs(y), pi = !this.model.q; if (pi && x < -3.55 && a < D.CW) return 0.52; if (x > D.c0 && x < D.c1 && a < D.CW) { if (pi ? a > D.CW - 0.3 && x > -2.7 : a > D.benchIn) return pi ? D.bench : this.model.spot.sideS[1]; return D.sole; } return D.surf(x, y);
+    const D = this.D, a = Math.abs(y), pi = !this.model.q; if (pi && x < -3.55 && a < D.CW) return 0.52; if (x > D.c0 && x < D.c1 && a < D.CW) { if (pi ? a > D.CW - 0.3 && x > -2.7 : a > D.benchIn) return pi ? D.bench + 0.01 : this.model.spot.sideS[1]; return D.sole; } return D.surf(x, y);
   }
   // where a body has no room: over the side, in the mast, in the wheel
   solid(x, y) { const D = this.D, H = D.H; if (x > H - 0.45 || x < -H + 0.2 || Math.abs(y) > Math.max(0.12, D.edge(x) - 0.17)) return true; if (Math.hypot(x - this.R.b.mastX, y) < 0.2) return true; for (const w of this.model.wheels || []) if (Math.abs(x + w.z) < 0.2 && Math.abs(y - w.px) < w.R * 0.75) return true; return false; }
@@ -121,9 +121,14 @@ export class Pov {
     const x = -p.z, y = p.x, s = sg(y), e = D.edge(clamp(x, -D.H + 0.05, D.H - 0.05)); if (Math.abs(y) > e + 0.05 || x > D.H * 0.78) return null;
     if (x > D.c0 + 0.2 && x < D.c1 - 0.1) { if (Math.abs(y) < D.benchIn) return null; const q = this.model.spot.sideS; return [s * Math.abs(q[0]), q[1], -clamp(x, D.c0 + 0.55, D.c1 - 0.4), -s * (HALF - 0.15), 'sit', q[1] - D.bench]; }
     if (x < D.c1) return null; if (e - Math.abs(y) < 0.34 && x < D.H * 0.62) return rail(Math.max(x, D.c1 + 0.25));
+    if (x > D.r1 && Math.abs(this.R.sim.s.roll) < 0.25) { const bed = this.bed(); if (bed) return bed; }
     if (Math.hypot(x - this.R.b.mastX, y) < 0.35) return null; const Y = clamp(y, -e + 0.3, e - 0.3); return [Y, this.ground(x, Y), -x, -this.me.face, 'kneesUp', 0];
   }
-  sit(sp) { const me = this.me; me.drive = null; me.hurry = false; me.walk([], sp); me.pose = sp[4]; this.place = 'sit'; this.settling = true; this.vel.set(0, 0, 0); this.turnTo = -sp[3]; this.emit('sit', { spot: sp }); }
+  // room to lie down on the foredeck, head towards the bow, on port, where the cushion is, or else on the other side. Whoever sits there makes room (company.js)
+  bed() {
+    const D = this.D, H = D.H, x = D.r1 + Math.min(0.95, (H - D.r1) * 0.42), bag = this.model.jibBag?.visible; for (const e of bag ? [-1] : [-1, 1]) { const y = e * Math.min(0.33, D.edge(x) - 0.32); if (Object.values(this.C.people).some(p => p !== this.me && !p.free && /supine|flat|recline/.test(p.pose) && Math.hypot(p.pos.x - y, p.pos.z + x) < 0.55)) continue; return [y, this.C.surfAround([y, 0, -x]) + 0.015, -x, Math.PI - e * 0.06, 'bask', 0]; } return null;
+  }
+  sit(sp) { const me = this.me; me.drive = null; me.hurry = false; me.walk([], sp); me.pose = sp[4]; this.place = 'sit'; this.settling = true; this.vel.set(0, 0, 0); this.turnTo = -sp[3]; this.C.scan = 0; this.emit('sit', { spot: sp }); }
   // on your feet again, at the nearest place that carries them
   up() {
     const me = this.me, D = this.D, p = me.pos; let x = -p.z, y = p.x; if (x > D.c0 && x < D.c1) y = sg(y) * Math.min(Math.abs(y), Math.max(0.1, D.benchIn - 0.04)); else y = sg(y) * Math.min(Math.abs(y), Math.max(0, D.edge(x) - 0.42)); for (let i = 0; i < 24 && this.solid(x, y); i++) { x += (0 - x) * 0.06; y *= 0.92; }
@@ -207,7 +212,7 @@ export class Pov {
   prompt(dt) {
     this.scanT = (this.scanT || 0) - dt; if (this.scanT > 0) return; this.scanT = 0.08; const B = this.model.body, p = V(); let best = null, score = 1e9;
     if (!me_busy(this)) for (const t of this.list) { if (t.when && !t.when(this)) continue; const a = t.at(this); if (!a) continue; p.copy(a); if (!t.world) B.localToWorld(p); p.sub(this.eye); const d = p.length(); if (d > (t.r || 1.5)) continue; const ang = Math.acos(clamp(p.dot(this.dir) / (d || 1), -1, 1)); if (ang < 0.1 + Math.atan2(0.2, d) && ang < score) { score = ang; best = t; } }
-    if (!best && !me_busy(this)) { if (this.place === 'sit' || this.place === 'helm') { if (!this.model.stand || this.place === 'sit' || this.pitch < -0.3) best = { quiet: true, label: this.place === 'helm' ? 'Leave the helm' : 'Stand up', use: () => this.up() }; } else { const s = this.seat(); if (s) best = { label: s[4] === 'rail' ? 'Sit with your feet over the side' : 'Sit down', use: () => this.sit(s) }; } }
+    if (!best && !me_busy(this)) { if (this.place === 'sit' || this.place === 'helm') { if (!this.model.stand || this.place === 'sit' || this.pitch < -0.3) best = { quiet: true, label: this.place === 'helm' ? 'Leave the helm' : 'Stand up', use: () => this.up() }; } else { const s = this.seat(); if (s) best = { label: { rail: 'Sit with your feet over the side', bask: 'Lie down in the sun' }[s[4]] || 'Sit down', use: () => this.sit(s) }; } }
     this.target = best; const l = best ? typeof best.label === 'function' ? best.label(this) : best.label : '', k = this.place === 'helm' ? 'Enter' : 'E'; this.dot.className = best && !best.quiet ? 'on' : ''; if (l !== this._l || k !== this._k) { this._l = l; this._k = k; this.tipEl.hidden = !l; this.tipEl.children[0].textContent = k; this.tipEl.children[1].textContent = l; } this.tipEl.classList.toggle('quiet', !!best?.quiet); this.ui.classList.toggle('feet', this.place !== 'helm');
   }
 }
