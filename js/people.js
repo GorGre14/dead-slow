@@ -41,6 +41,7 @@ const LEGS = ['hpL', 'hpR', 'knL', 'knR'], POSED = ['spine', 'chest', 'neck', 'h
 
 // Poses. Angles for the upper body, and legs: [hip height, half stance, left foot forward, right foot forward, left foot pitch, right foot pitch, toes out].
 // Hip height is a fraction of standing, or metres above the seat for s (sits) and l (lies). Feet in metres for 1.78 m. Without legs, hp / kn / ft angles are used. g: grip
+const PROPPED = { l: 1, y: 0.11, hips: [1.32, 0, 0], spine: [-0.22, 0, 0], chest: [-0.2, 0, 0], neck: [-0.15, 0, 0], head: [-0.3, 0, 0], hpL: [0.2, 0, 0.1], hpR: [0.31, 0, -0.17], knL: [-0.05, 0, 0], knR: [-0.12, 0, 0], ftL: [-0.45, 0.15, 0], ftR: [-0.4, -0.15, 0] };
 const P = {
   stand: { g: 0.2, legs: [0.992, 0.1, 0.03, -0.02], shL: [0.02, 0, -0.1], shR: [0.02, 0, 0.1], elL: [0.24, 0, 0], elR: [0.24, 0, 0], haL: [0, -0.35, 0.08], haR: [0, 0.35, -0.08] },
   ready: { g: 0.45, legs: [0.93, 0.17, 0.12, -0.12], spine: [-0.08, 0, 0], chest: [-0.05, 0, 0], head: [0.1, 0, 0], shL: [0.3, 0, -0.18], shR: [0.3, 0, 0.18], elL: [0.95, 0, 0], elR: [0.95, 0, 0], haL: [0, -0.5, 0.1], haR: [0, 0.5, -0.1] },
@@ -71,6 +72,7 @@ const P = {
   prone: { l: 1, y: 0.105, g: 0.12, hips: [-1.5, 0, 0], spine: [0.12, 0, 0], chest: [0.34, 0, 0], neck: [0.2, 0, 0], head: [0.35, 0, 0], shL: [1.62, 0, -0.18], shR: [1.62, 0, 0.18], elL: [1.45, 0, 0], elR: [1.45, 0, 0], haL: [0, -1.4, 0.1], haR: [0, 1.4, -0.1], hpL: [-0.08, 0, -0.08], hpR: [-0.08, 0, 0.08], knL: [-0.05, 0, 0], knR: [-0.9, 0, 0], ftL: [-1.05, 0, 0], ftR: [-0.8, 0, 0] },
   flat: { l: 1, y: 0.105, g: 0.12, hips: [-1.55, 0, 0], spine: [0.02, 0, 0], neck: [0.05, 0.5, 0], head: [0.05, 0.75, 0], shL: [1.62, -0.5, -1.57], shR: [1.62, 0.5, 1.57], elL: [2.15, 0, 0], elR: [2.15, 0, 0], haL: [0, -0.2, 0], haR: [0, 0.2, 0], hpL: [-0.02, 0, -0.09], hpR: [-0.02, 0, 0.09], knL: [-0.04, 0, 0], knR: [-0.04, 0, 0], ftL: [-1.1, 0.2, 0], ftR: [-1.1, -0.2, 0] },
   supine: { l: 1, y: 0.115, g: 0.12, hips: [1.55, 0, 0], neck: [-0.1, 0, 0], head: [-0.15, 0, 0], shL: [2.6, 0, -0.55], elL: [1.9, 0, 0], shR: [0.02, 0, 0.35], elR: [0.25, 0, 0], haR: [0, 1.2, 0], hpL: [0.98, 0, -0.06], hpR: [0.02, 0, 0.1], knL: [-1.72, 0, 0], knR: [-0.05, 0, 0], ftL: [-0.75, 0, 0], ftR: [-0.65, 0, 0] },
+  recline: { ...PROPPED, g: 0.45, shL: [-0.25, 0, -0.6], shR: [-0.25, 0, 0.6], elL: [1.75, 0, 0], elR: [1.75, 0, 0], haL: [0, -0.4, 0], haR: [0, 0.4, 0] },
 };
 Object.assign(P, POSED_MOVES);
 export const POSES = Object.keys(P);
@@ -231,8 +233,8 @@ class Standin {
 
 // All invented, all adults, in ordinary swimwear. id names the realistic body in js/bodies.js, the rest dresses the stand-in.
 export const CREW = {
-  // Captain Tony: cropped dark hair, stubble, sunglasses, red shorts, and arms he is proud of
-  tony: { id: 'tony', name: 'Captain Tony', h: 1.84, skin: '#c98d69', hair: '#1c1512', hairY: 0.12, hairBack: -0.45, hairFront: 0.62, stubble: '#8a6450', eyes: '#5a6250', shorts: '#c4161c', band: '#f2f2f0', arm: 1.24, build: 1.04, sh: 1.08, shades: 'eyes', leg: 0.19 },
+  // Captain Tony: lean, cropped dark hair, small round sunglasses, green shorts, barefoot
+  tony: { id: 'tony', name: 'Captain Tony', h: 1.84, skin: '#c98d69', hair: '#1c1512', hairY: 0.12, hairBack: -0.45, hairFront: 0.62, stubble: '#8a6450', eyes: '#5a6250', shorts: '#1f9d50', band: '#1f9d50', arm: 1.0, build: 0.95, sh: 1.0, shades: 'round', leg: 0.19 },
   iris: { id: 'iris', name: 'Iris', fem: true, h: 1.7, skin: '#d39c78', hair: '#231713', hairFront: 0.6, hairBack: -0.6, hairdo: 'bun', shades: 'eyes', lips: '#b04a44', swim: '#22406f', arm: 0.84, sh: 0.86, leg: 0.13 },
   vida: { id: 'vida', name: 'Vida', fem: true, h: 1.74, skin: '#c98f6a', hair: '#8a6540', hairFront: 0.6, hairBack: -0.6, hairdo: 'pony', lips: '#b2524c', eyes: '#3f5a6b', swim: '#e8604c', arm: 0.84, sh: 0.86, leg: 0.13 },
   // The lads: Nace, short fair hair and navy trunks; Bine, short dark hair, round amber sunglasses and royal blue trunks
