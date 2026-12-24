@@ -4,6 +4,7 @@
 //
 //   update(dt, o)     once a frame, after the camera has moved; o: { on, cam, sky, env, sim, spray, weather, party, pov, deep, sound, reduced }
 //   splash(k, x, y)   water in the face, 0 .. 1, from the direction x, y in the picture (-1 .. 1)
+//   bare              true in the water: nobody dives with their sunglasses on
 //   glasses           null: whatever the person you are is wearing; true or false: put on or taken off
 //   draw(post, exp)   called by Post.finish
 import * as THREE from 'three';
@@ -73,7 +74,7 @@ export class Senses {
   blink(n = 1) { if (this.reduced || this.blinkT < 0.9) return; this.blinkT = 0; this.blinks = n; }
 
   update(dt, o) {
-    const on = !!o.on; if (on && !this.on) this.begin(); this.on = on; this.sound = o.sound; this.reduced = o.reduced; if (!on) return; const { cam, sky, pov, deep } = o, T = sky.t, u = this.u; this.time += dt; this.dt = (this.dt || 0) + dt; const me = pov?.me?.o, sunny = !T.night && !T.rain; this.worn = (this.glasses ?? !!me?.shades) && (sunny || this.glasses === true);
+    const on = !!o.on; if (on && !this.on) this.begin(); this.on = on; this.sound = o.sound; this.reduced = o.reduced; if (!on) return; const { cam, sky, pov, deep } = o, T = sky.t, u = this.u; this.time += dt; this.dt = (this.dt || 0) + dt; const me = pov?.me?.o, sunny = !T.night && !T.rain; this.worn = !this.bare && (this.glasses ?? !!me?.shades) && (sunny || this.glasses === true);
     this.shade += ((this.worn ? 1 : 0) - this.shade) * ease(dt, 9); const under = deep?.under || 0;
     // where the sun stands in the picture, and in the head
     const v = this._v ||= new THREE.Vector3(), full = T.cloud >= 0.99; v.copy(sky.dir).transformDirection(cam.matrixWorldInverse); u.sunV.value.copy(v); u.iP.value.copy(cam.projectionMatrixInverse); const p = this._p ||= new THREE.Vector4(); p.set(v.x, v.y, v.z, 0).applyMatrix4(cam.projectionMatrix); const front = v.z < -0.05; u.sunP.value.set(front ? p.x / p.w * 0.5 + 0.5 : 9, front ? p.y / p.w * 0.5 + 0.5 : 9);

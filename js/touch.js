@@ -53,8 +53,8 @@ export class Touch {
 
   // ---- the game's own buttons
   own() {
-    const H = g => g.hands?.g, rope = g => !!H(g)?.rope, away = g => g.pov.place === 'away', feet = g => g.pov.place !== 'helm', party = { group: 'party' }, R = g => g.revel, up = g => !away(g) && !R(g).drunk.asleep;
-    this.add({ id: 'use', big: true, drag: true, key: g => g.pov.place === 'helm' ? 'Enter' : 'KeyE', when: g => !!H(g) || !!g.pov.target, label: g => { const h = H(g), l = g.pov.target?.label; return h ? { throw: this.live.size ? 'Let go to throw' : 'Throw', anchor: 'Drop it', cord: 'Hold and rip down' }[h.kind] || (h.stuck ? 'Let go' : 'Drag down to pull') : typeof l === 'function' ? l(g.pov) : l; } });
+    const H = g => g.hands?.g, rope = g => !!H(g)?.rope, away = g => !!g.swimmer?.wet || g.pov.place === 'away', feet = g => g.pov.place !== 'helm', party = { group: 'party' }, R = g => g.revel, up = g => !away(g) && !R(g).drunk.asleep;
+    this.add({ id: 'use', big: true, drag: true, key: g => g.pov.place === 'helm' ? 'Enter' : 'KeyE', when: g => !!H(g) || !!g.pov.target, label: g => { const h = H(g), l = g.pov.target?.label; return h ? { throw: h.stuck ? 'Throw' : 'Let go to throw', anchor: 'Drop it' }[h.kind] || (h.stuck ? 'Let go' : h.kind === 'motor' ? 'Drag to drive' : h.kind === 'cord' ? 'Rip it down' : 'Drag down to pull') : typeof l === 'function' ? l(g.pov) : l; } });
     this.add({ id: 'slip', label: 'Let it slip', when: rope, press: (d, g) => g.hands.slip(d) });
     this.add({ id: 'fly', label: g => H(g)?.kind === 'motor' ? 'Stop the motor' : 'Let it fly', key: 'KeyX', when: g => rope(g) || H(g)?.kind === 'motor' });
     this.add({ id: 'hold', label: g => away(g) ? 'Up' : 'Hold on', key: 'Space', when: g => feet(g) && !H(g), on: g => !!g.pov.held });
@@ -68,8 +68,8 @@ export class Touch {
     this.add({ id: 'dance', ...party, key: 'KeyO', label: g => R(g).dancing ? 'Next move' : 'Dance', when: up, on: g => !!R(g).dancing });
     this.add({ id: 'glasses', ...party, key: 'Shift+KeyO', label: 'Sunglasses' });
     this.add({ id: 'music', ...party, key: 'KeyM', label: 'Music', on: g => !!g.party.on });
-    this.add({ id: 'jump', ...party, key: 'KeyK', label: 'Send one in' });
-    this.add({ id: 'back', ...party, key: 'KeyB', label: 'All aboard', when: g => g.party.swimmers.length > 0 });
+    this.add({ id: 'jump', main: true, ...party, key: 'KeyK', label: 'Jump in', when: g => feet(g) && !g.swimmer?.phase && !away(g) });
+    this.add({ id: 'back', main: true, ...party, key: 'KeyB', label: g => away(g) ? 'Call the boat' : 'All aboard', when: g => away(g) || g.party.swimmers.length > 0 });
     const m = this.toggle = document.createElement('button'); m.type = 'button'; m.className = 'tb'; m.id = 't-more'; m.addEventListener('click', () => { this.more = !this.more; this.t = 0; }); this.party.append(m);
   }
 
@@ -78,10 +78,10 @@ export class Touch {
     if (!this.on || (this.t -= dt) > 0) return; this.t = 0.1; const g = this.game, play = g.mode === 'play' && !g.paused && !g.pilot && !g.ended, eyes = g.pov.on, root = document.documentElement, glance = root.classList.contains('glance'); if (!play) this.release(); if (this.el.hidden !== !play) this.el.hidden = !play; if (!play) return;
     if (eyes && !this.told) { this.told = true; g.ui.toast('Left thumb walks, right thumb looks'); }
     for (const q of this.list) {
-      const show = (q.view === 'all' || (q.view === 'out') !== eyes) && (!q.when || !!q.when(g)) && (q.group !== 'party' || q.main || this.more) && !(glance && eyes && q.group === 'party'), b = q.el; if (!show) this.lift(q); if (b.hidden === show) b.hidden = !show; if (!show) continue;
+      const show = (q.view === 'all' || (q.view === 'out') !== eyes) && (!q.when || !!q.when(g)) && (q.group !== 'party' || q.main || this.more) && !(eyes && q.group === 'party' && (glance || g.hands?.g)), b = q.el; if (!show) this.lift(q); if (b.hidden === show) b.hidden = !show; if (!show) continue;
       const home = q.group === 'party' ? this.party : eyes ? this.deck : this.out; if (b.parentNode !== home) home.append(b); const s = String((typeof q.label === 'function' ? q.label(g) : q.label) || ''); if (q.said !== s) { q.said = s; b.textContent = s; } if (q.on) { const v = String(!!q.on(g)); if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v); }
     }
-    const party = eyes && !glance; this.party.hidden = !party; const s = this.more ? 'Less' : 'More'; if (this.toggle.textContent !== s) { this.toggle.textContent = s; this.toggle.setAttribute('aria-expanded', String(this.more)); } if (this.party.lastChild !== this.toggle) this.party.append(this.toggle);
+    const party = eyes && !glance && !g.hands?.g; this.party.hidden = !party; const s = this.more ? 'Less' : 'More'; if (this.toggle.textContent !== s) { this.toggle.textContent = s; this.toggle.setAttribute('aria-expanded', String(this.more)); } if (this.party.lastChild !== this.toggle) this.party.append(this.toggle);
     // clear of whatever the instruments have at the bottom
     const H = this.el.clientHeight, helm = eyes && g.pov.place === 'helm'; let top = H; if (helm || glance) for (const id of ['helm', 'lever', 'swing', ...(glance ? ['dock'] : [])]) { const e = document.getElementById(id), r = e && !e.hidden && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect(); if (r && r.height && (H > 520 || id === 'dock')) top = Math.min(top, r.top); }
     const low = Math.round(H - top); if (low !== this.low) { this.low = low; this.el.style.setProperty('--low', low + 'px'); } const c = `${helm ? 'helm' : 'feet'}${H > 520 ? '' : ' flat'}${party && this.more ? ' more' : ''}`; if (this.el.className !== c) this.el.className = c;

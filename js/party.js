@@ -123,9 +123,9 @@ export class Party {
   }
   swim(id, w, dt, t) {
     const p = this.people[id], sim = this.R.sim, s = sim.s, D = this.C.D, K = p.K; w.t += dt; p.hurry = w.ph === 'walk';
-    if (w.ph === 'walk') { if (!p.moving) { w.ph = 'wind'; w.t = 0; p.pose = 'crouch'; const L = this.lines?.jump[p.o.id]; if (L && Math.random() < 0.8) this.say([[p.o.name, pick(L)]]); } else if (w.t > 20) { delete this.sw[id]; this.C.key[id] = null; } return; }
+    if (w.mine && (w.ph === 'walk' || w.ph === 'wind')) return; if (w.ph === 'walk') { if (!p.moving) { w.ph = 'wind'; w.t = 0; p.pose = 'crouch'; const L = this.lines?.jump[p.o.id]; if (L && Math.random() < 0.8) this.say([[p.o.name, pick(L)]]); } else if (w.t > 20) { delete this.sw[id]; this.C.key[id] = null; } return; }
     if (w.ph === 'wind') { if (sim.sog > 2.2 || this.R.crew.job && this.C.who(this.R.crew.job.id) === id) { delete this.sw[id]; this.C.key[id] = null; return; } if (w.t > 0.42) this.launch(id, pick(LEAPS[p.o.id] || ['bomb'])); return; }
-    const P = p.pos, lv = this.level(P.x, P.z), v = w.v;
+    if (w.mine && w.ph !== 'climb') return; /* the player, see swimmer.js */ const P = p.pos, lv = this.level(P.x, P.z), v = w.v;
     if (w.ph === 'air') {
       const u = w.t / w.air, flip = w.style === 'front' ? -1 : w.style === 'back' ? 1 : 0; if (w.style !== 'leap' && w.style !== 'fall' && u > 0.12) p.pose = flip ? (u < 0.8 ? 'bomb' : 'star') : w.style; p.spin = flip ? flip * 2 * Math.PI * S(0.12, 0.88, u) : w.style === 'dive' ? -2.65 * S(0.1, 0.85, u) : w.style === 'star' ? 0.25 * u : w.style === 'fall' ? 1.1 * S(0, 1, u) : 0;
       v[1] -= 9.81 * dt; P.x += v[0] * dt; P.y += v[1] * dt; P.z += v[2] * dt; if (P.y < lv + (w.style === 'dive' ? 0.75 : 0.25)) { w.ph = 'under'; w.t = 0; const k = { dive: 0.55, bomb: 1.45, fall: 1.35, star: 1.25, leap: 0.9 }[w.style] || 1.1; this.hit(P.x + v[0] * 0.08, P.z + v[2] * 0.08, k, v); this.lift(0.1); if (flip) p.spin = 0; v[1] = Math.max(v[1], -4.2); } return;
@@ -138,7 +138,7 @@ export class Party {
     else {
       w.stay -= dt; if (!this.menu && w.stay < 0 && !w.home && this.C.relaxT <= 0) w.home = w.stay < -20; else if (w.stay < 0) w.home = true; const side = Math.sign(b[1]) || 1, H = D.H;
       if (w.home) { // round the stern to the ladder, one at a time
-        const L = [-(H + 0.42), this.step.y], q = Math.hypot(b[0] - L[0], b[1] - L[1]), busy = Object.values(this.sw).some(o => o.ph === 'climb'); if (q < 0.35 && !busy && sim.sog < 1.1) { w.ph = 'climb'; w.t = 0; w.from = [b[1], b[0], P.y]; const y = p.face + s.h; this.m.body.add(p.g); P.set(b[1], P.y - this.m.group.position.y, -b[0]); p.face = p.wantFace = wrap(y); return this.climb(id, w, 0); }
+        const L = [-(H + 0.42), this.step.y], q = Math.hypot(b[0] - L[0], b[1] - L[1]), busy = Object.values(this.sw).some(o => o.ph === 'climb'); if (q < 0.35 && !busy && sim.sog < 1.1) return this.up(id, w);
         const c = b[0] > -H - 0.3 ? sim.toWorld(-H - 0.9, side * (D.edge(-H * 0.8) + 0.9)) : sim.toWorld(busy ? L[0] - 1.1 : L[0], L[1]); if (q < 1.4 && busy) w.act = 'idle'; else swimTo(c[0], c[1]);
       } else if (far > H + 11) { const c = sim.toWorld(0, side * (D.edge(0) + 2.5)); if (far > 45 && sim.sog > 1) w.act = 'wave'; else swimTo(c[0], c[1]); }
       else if (w.t > w.at) { // something to do
@@ -150,6 +150,8 @@ export class Party {
     }
     P.x += v[0] * dt + this.flow[0] * dt; P.z += v[2] * dt + this.flow[1] * dt; p.pose = pose; p.gaze = null; this.fend(P, w);
   }
+  // from the water onto the ladder
+  up(id, w) { const p = this.people[id], P = p.pos, b = this.R.sim.toBody(P.x, P.z), y = p.face + this.R.sim.s.h; w.ph = 'climb'; w.t = 0; w.from = [b[1], b[0], P.y]; this.m.body.add(p.g); P.set(b[1], P.y - this.m.group.position.y, -b[0]); p.face = p.wantFace = wrap(y); this.climb(id, w, 0); }
   idOf(p) { for (const id in this.people) if (this.people[id] === p) return id; }
   // the hull pushes swimmers aside
   fend(P, w) { const sim = this.R.sim, D = this.C.D, b = sim.toBody(P.x, P.z), L = D.H + 0.28; if (Math.abs(b[0]) > L) return; const hw = D.edge(clamp(b[0], -D.H + 0.05, D.H - 0.05)) + 0.34; if (Math.abs(b[1]) >= hw) return; const out = hw - Math.abs(b[1]), aft = L + b[0]; const q = aft < out ? sim.toWorld(-L, b[1]) : sim.toWorld(b[0], (Math.sign(b[1]) || w.side) * hw); P.x = q[0]; P.z = q[1]; }

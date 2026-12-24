@@ -34,14 +34,13 @@ export class Hands {
   constructor(game) {
     this.game = game; this.needs = 0; this.side = 'R'; this.load = 0; this.g = null; this.phase = 0; this.rmb = false; this.told = {}; this.cool = {}; this.flow = 0;
     this.group = new THREE.Group(); this.tail = new Rope(this.group, '#d9c23a', 0.008); this.cast = new Rope(this.group, '#f3f1e8', 0.011); this.coil = this.makeCoil(); this.hook = this.makeAnchor(); this.fists = [];
-    const el = this.el = document.createElement('div'); el.id = 'grip'; el.hidden = true; el.innerHTML = '<b></b><i><i></i></i><span></span><div><button type="button">Slip</button><button type="button">Let it fly</button></div>'; document.getElementById('app').append(el);
+    const el = this.el = document.createElement('div'); el.id = 'grip'; el.hidden = true; el.innerHTML = '<b></b><i><i></i></i><span></span>'; document.getElementById('app').append(el);
     this.touch = DEV.phone;
-    for (const k of ['mousedown', 'mouseup']) this.keys.addEventListener(k, e => e.stopPropagation());
     addEventListener('keyup', e => { if (e.code === 'KeyE' || e.code === 'Enter') this.up(); }); addEventListener('mouseup', e => { if (e.button === 0) this.up(); if (e.button === 2) this.slip(false); }); addEventListener('mousedown', e => { if (e.button === 2 && this.on) this.slip(true); });
     addEventListener('contextmenu', e => { if (this.on) e.preventDefault(); }); addEventListener('blur', () => this.release()); addEventListener('wheel', e => { if (this.g?.rope) { if (e.deltaY > 0) this.pull(0.16); } }, { passive: true });
     addEventListener('keyup', e => { if (e.code === this.spent) this.spent = null; }, true);
     addEventListener('keydown', e => { if (e.code === this.spent) return void e.stopImmediatePropagation(); /* the X that let go does not also make you crouch */ if (e.repeat || !this.g) return; if (e.code === 'KeyX') { e.preventDefault(); e.stopImmediatePropagation(); this.spent = 'KeyX'; this.fling(); } else if ((e.code === 'KeyE' || e.code === 'Enter') && this.g.stuck) { e.preventDefault(); e.stopImmediatePropagation(); this.again(); } }, true);
-    addEventListener('mousedown', e => { if (e.button === 0 && this.g?.stuck && !this.keys.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); this.again(); } }, true);
+    addEventListener('mousedown', e => { if (e.button === 0 && this.g?.stuck) { e.preventDefault(); e.stopImmediatePropagation(); this.again(); } }, true);
   }
   get pov() { return this.game.pov; }
   get on() { return !!(this.pov?.on && this.game.mode === 'play' && !this.game.paused && !this.game.pilot && this.pov.place !== 'away'); }
@@ -92,7 +91,7 @@ export class Hands {
   // the end of a hold: throw what is in the hand, or just open it
   again() { const g = this.g; if (!g) return; if (g.kind === 'throw') this.launch(); else if (g.kind === 'anchor') this.heave(); else this.release(); }
   // a tap on the glass has no key that comes up again: it takes hold, and the next one lets go, throws or drops
-  tapped(had) { const g = this.g; if (!g) return; if (!had) { if (g.rope || g.kind === 'motor') { g.down = false; g.stuck = true; } } else if (g.kind === 'throw') this.launch(); else if (g.kind === 'anchor') this.heave(); else this.release(); }
+  tapped(had) { const g = this.g; if (!g) return; if (had) this.again(); else { g.down = false; g.stuck = true; } }
   release() { const g = this.g; if (!g) return; this.g = null; this.needs = 0; if (g.rope) { this.W.drop(g.id); this.W.held = null; } this.game.input.handSwing = 0; this.pov.release?.('hands'); this.tail.hide(); this.coil.visible = this.hook.visible = false; this.el.hidden = true; }
   slip(on) { this.rmb = on; const g = this.g; if (!g && this.pov) { if (on && this.pov.place === 'helm' && !this.pov.owner) this.pov.claim('tiller', { look: dx => this.steer(dx) }); else if (!on) this.pov.release('tiller'); } if (g?.rope) this.W.slip(g.id, on); }
   fling() { const g = this.g; if (!g) return; if (g.rope) { const v = g.id === 'mainUp' && this.R.sim.s.main > 0.5; this.W.fling(g.id); const run = this.W.run[g.id]; this.g = { ...g, rope: false }; this.release(); this.W.run[g.id] = run; this.W.held = null; if (v) this.say('heap', 40); } else if (g.kind === 'motor') { this.W.kill(); this.release(); } else this.release(); }

@@ -107,6 +107,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
 #touch { position: absolute; inset: 0; pointer-events: none; z-index: 2; } #touch[hidden] { display: none; }
 #touch > div { position: absolute; display: flex; flex-wrap: wrap; gap: 8px; } #touch > div[hidden] { display: none; }
 .tb { pointer-events: auto; min-height: 46px; padding: 0 14px; font-size: 15px; border-color: #fff6; border-radius: 23px; touch-action: none; } #touch .tb { background: #0a1a2499; color: #fff; } #touch .tb.held { background: #fff; color: #0f212b; } #touch .tb[aria-pressed=true] { background: #fffd; color: #0f212b; border-color: #fff; }
+#t-party .tb { padding: 0 11px; font-size: 14px; } #touch #t-party { gap: 7px; }
 .tb.big { min-height: 62px; border-radius: 31px; padding: 0 20px; font-size: 17px; border-width: 2px; } #touch .tb.big { border-color: #fff; }
 #t-deck { right: max(12px, env(safe-area-inset-right)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + var(--low, 0px)); max-width: calc(100% - 172px); flex-direction: row-reverse; flex-wrap: wrap-reverse !important; }
 #t-party { left: max(12px, env(safe-area-inset-left)); right: 12px; bottom: calc(max(170px, env(safe-area-inset-bottom) + 158px)); } .helm #t-party { bottom: calc(var(--low, 0px) + 84px); } .helm #t-deck { bottom: calc(var(--low, 0px) + 12px); }
