@@ -24,6 +24,8 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **Eyes and ears**: in first person your eyes adjust to the light, the sun dazzles and leaves a mark, spray lands on your face, and every sound comes from where it is made.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
 
+![Hoisting the main with your own hands](docs/hands.jpg)
+
 ![The container quay and the cruise quay in Koper](docs/koper.jpg)
 
 ![The start menu, a sea chart of the coast](docs/menu.jpg)
@@ -58,7 +60,7 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | C, P, V | camera, predicted track, force arrows |
 | Shift + O | sunglasses on or off, in first person |
 | I | through your own eyes, and back. Mouse looks (click first), W A S D walks once you leave the helm with Enter, E uses or sits, Space holds on, Shift runs, X crouches, arrows look, Tab shows the instruments |
-| E or left button (Enter at the helm) | in first person: take hold of the rope, anchor or motor you look at. Hold it down, or press shortly and press again to let go. Mouse towards you pulls (or scroll), right button lets it slip, X lets it fly. Right button at the helm: the mouse moves the tiller |
+| E or left button (Enter at the helm) | in first person: take hold of the rope, anchor or motor you look at. Hold it down, or press shortly and press again to let go. Mouse towards you pulls (or scroll), right button lets it slip, X lets it fly. Right button at the helm: the mouse moves the tiller. On a touch screen: tap to take hold and to let go, drag down to pull |
 | F | fast forward in open water |
 | R, Esc | start again, pause |
 

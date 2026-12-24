@@ -91,7 +91,7 @@ export class Pov {
     el.addEventListener('pointerdown', e => { if (!this.on || this.game.paused) return; if (e.pointerType === 'mouse') { if (e.button) return; if (locked()) this.use(); else try { el.requestPointerLock()?.catch?.(() => {}); } catch { /* then by dragging */ } } else tap = [e.clientX, e.clientY, performance.now()]; });
     // Escape frees the mouse before the page hears of it, so take that as the wish to pause
     document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = locked(); if (was && !this.locked && !this.freed && this.on && !this.game.paused) this.game.pause(true); this.freed = false; });
-    el.addEventListener('pointerup', e => { if (tap && this.on && performance.now() - tap[2] < 260 && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 12 && !this.game.hands?.g) { this.use(); this.game.hands?.tapped(); } tap = null; });
+    el.addEventListener('pointerup', e => { if (tap && this.on && performance.now() - tap[2] < 260 && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 12) { const H = this.game.hands, had = !!H?.g; if (!had) this.use(); H?.tapped(had); } tap = null; });
   }
 
   // ---- the deck underfoot, x forward and y starboard
