@@ -21,6 +21,8 @@ export class Club {
   add(o) { this.group.add(o); return o; }
   lit(o, c, k = 1) { o.traverse(m => { if (m.isMesh) { m.material = glowMat(c, k); m.castShadow = false; } }); return this.add(o); }
 
+  dry(g) { const P = g.attributes.position, I = g.index.array, out = [], ok = i => shore(CLUB.x + P.getX(i), CLUB.z + P.getZ(i)) > 1.5; for (let i = 0; i < I.length; i += 3) if (ok(I[i]) && ok(I[i + 1]) && ok(I[i + 2])) out.push(I[i], I[i + 1], I[i + 2]); g.setIndex(out); return g; }
+
   deck() {
     const [x0, x1] = CLUB.w, [z0, z1] = CLUB.d, wood = canvasTex(512, 512, (c, w) => { c.fillStyle = '#4b3424'; c.fillRect(0, 0, w, w); for (let i = 0; i < 16; i++) { const v = 0.8 + Math.random() * 0.4; c.fillStyle = `rgb(${84 * v},${58 * v},${40 * v})`; c.fillRect(0, i * 32, w, 30); for (let k = 0; k < 40; k++) { c.fillStyle = `rgba(20,10,5,${Math.random() * 0.2})`; c.fillRect(Math.random() * w, i * 32 + Math.random() * 29, 60 + Math.random() * 160, 1); } c.fillStyle = '#120b07'; c.fillRect(0, i * 32 + 30, w, 2); c.fillRect((i * 197) % w, i * 32, 2, 30); } }, { repeat: true }); wood.repeat.set(0.4, 0.4);
     const top = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(p => new THREE.Vector2(p[0], -p[1])))).rotateX(-PI / 2), std({ map: wood, roughness: 0.42, envMapIntensity: 0.8 })); top.receiveShadow = true; this.add(top);
@@ -35,7 +37,7 @@ export class Club {
     // edge lights, ground pools
     const sp = []; for (let x = x0; x <= x1 + 0.1; x += 2.07) sp.push([x, 0.1, z1 - 0.1, 0.35, '#ffb050', 0.9]); this.add(sparks(sp)); this.warm = this.add(pools([...LOUNGES.map(l => [l[0], 0.03, l[1] * 0.92, 3.6, '#ff8a3a', 0.16]), [19, 0.03, -5.5, 7.5, '#ff7a1c', 0.42], [8.5, 0.03, 0, 8.5, '#8a4cff', 0.17], [15, 0.03, -11, 9, '#ff9c50', 0.16], [36, -0.95, -8, 11, '#ffa860', 0.18]]));
     // the car park, laid on whatever ground there is
-    const rows = []; for (let i = 0; i <= 14; i++) { const v = []; for (let j = 0; j <= 14; j++) { const x = 31 + i * 2.1, z = -23 + j * 1.9; v.push([x, ground(CLUB.x + x, CLUB.z + z) - CLUB.y + 0.08, z]); } rows.push(v); } const L = this.add(new THREE.Mesh(sheetGeo(rows, true, p => [p[0] / 5, p[2] / 5]), std({ color: '#4b4d50', roughness: 0.9, side: THREE.DoubleSide }))); L.receiveShadow = true;
+    const rows = []; for (let i = 0; i <= 14; i++) { const v = []; for (let j = 0; j <= 14; j++) { const x = 31 + i * 2.1, z = -23 + j * 1.9; v.push([x, Math.max(1.0, ground(CLUB.x + x, CLUB.z + z)) - CLUB.y + 0.08, z]); } rows.push(v); } const L = this.add(new THREE.Mesh(this.dry(sheetGeo(rows, true, p => [p[0] / 5, p[2] / 5])), std({ color: '#4b4d50', roughness: 0.9, side: THREE.DoubleSide }))); L.receiveShadow = true;
   }
 
   pavilion() {
@@ -103,13 +105,14 @@ export class Club {
   }
 
   people() {
-    const R = this.R, C = this.crowd = new Crowd([170, 60]); C.group.position.copy(this.group.position).multiplyScalar(0); this.folk = []; const [a, b, c, d] = PLACE.floor, put = (x, z, y, h, act, has, o = {}) => { const q = person(R, x, y, z, h, act, has, o); Object.assign(q, { bx: x, bz: z, by: y, act0: act, ox: 0, oz: 0, role: o.role }); this.folk.push(q); return q; }, drink = () => { const r = R(); return r < 0.4 ? HAS.beer : r < 0.62 ? HAS.wine : r < 0.7 ? HAS.smoke : 0; };
+    const R = this.R, C = this.crowd = new Crowd([200, 40]); C.group.position.copy(this.group.position).multiplyScalar(0); this.folk = []; const [a, b, c, d] = PLACE.floor, put = (x, z, y, h, act, has, o = {}) => { const q = person(R, x, y, z, h, act, has, o); Object.assign(q, { bx: x, bz: z, by: y, act0: act, ox: 0, oz: 0, role: o.role }); this.folk.push(q); return q; }, drink = () => { const r = R(); return r < 0.4 ? HAS.beer : r < 0.62 ? HAS.wine : r < 0.7 ? HAS.smoke : 0; };
     for (let n = 0, tries = 0; n < 66 && tries < 3000; tries++) { const u = R(), x = a + 0.7 + (b - a - 1.4) * u ** 1.25, z = c + 0.6 + R() * (d - c - 1.2); if (this.folk.some(q => Math.hypot(q.bx - x, q.bz - z) < 0.82) || Math.hypot(x + 10, z) < 2.6) continue; put(x, z, 0, PI + (R() - 0.5) * 1.5, ACT.dance, R() < 0.25 ? HAS.beer : 0, { role: 'dance' }); n++; }
     for (let i = 0; i < 18; i++) { const s = i % 2 ? 1 : -1, x = 3.4 + (i >> 1) * 1.2 + R() * 0.4; if (s > 0 && x > 7 && x < 9.6) continue; put(x, s * (4.15 + R() * 0.8), 0, -s * PI / 2 + (R() - 0.5) * 1.4, ACT.stand, drink()); }
     for (let i = 0; i < 4; i++) put(5 + i * 2.4, i % 2 ? 1.7 : -1.7, 0, (i % 2 ? 1 : -1) * PI / 2, ACT.stand, i % 2 ? HAS.wine : HAS.beer, { top: '#0e0f11', low: '#0e0f11', role: 'staff' }); for (let i = 0; i < 4; i++) put(6 + i * 6, -17.2, 0.08, PI / 2, ACT.stand, 0, { top: '#0e0f11', low: '#0e0f11', role: 'staff' }); for (let i = 0; i < 9; i++) put(4 + i * 2.4 + R(), -15.2 + R() * 0.5, 0.08, -PI / 2 + (R() - 0.5), ACT.stand, drink());
     LOUNGES.forEach(([x, z, k], i) => { if (i === 2) return; const s = Math.sign(z); for (let j = -1; j < 2; j++) if (R() < 0.8) put(x + j * 1.1, z + s * 0.62, 0.0, -s * PI / 2 + (R() - 0.5) * 0.7, ACT.sit, drink()); if (R() < 0.6) put(x - 1.9, z - s * 0.35, 0.0, (R() - 0.5) * 0.6, ACT.sit, drink()); if (R() < 0.5) put(x + 1.9, z - s * 0.35, 0.0, PI, ACT.sit, drink()); if (R() < 0.7) put(x + (R() - 0.5) * 2, z - s * 1.9, 0, s * PI / 2 + (R() - 0.5), R() < 0.5 ? ACT.stand : ACT.dance, drink()); });
     for (let i = 0; i < 11; i++) { const x = 35.2 + i * 0.85, z = -2.5 + (R() - 0.5) * 1.6; put(x, z, ground(CLUB.x + x, CLUB.z + z) - CLUB.y + 0.08, PI + (R() - 0.5) * 0.9, ACT.stand, R() < 0.3 ? HAS.smoke : R() < 0.3 ? HAS.beer : 0, { role: 'queue' }); } for (const z of [-5.4, 0.5]) put(33.6, z, ground(CLUB.x + 33.6, CLUB.z + z) - CLUB.y + 0.05, 0, ACT.stand, 0, { fem: false, top: '#0b0b0d', low: '#0b0b0d', k: 1.09, role: 'door' });
     this.dj = put(-25.7, 0, 1.0, 0, ACT.dance, 0, { fem: false, top: '#15161a', role: 'dj' }); for (const z of [-9.6, 9.6]) put(-19, z, 0.9, z > 0 ? -0.6 : 0.6, ACT.dance, HAS.hair, { fem: true, top: '#e8b84a', low: '#e8b84a', role: 'star', k: 1.0 });
+    for (let i = 0; i < 9; i++) { const x = [-3.4, -2.6, 0.4, 17.4, 21.5, 24.8, 27, -2, 22.6][i], z = [-3.6, 3.2, -8.4, -9.8, 0.6, -8.4, 2.2, -0.6, 4.6][i], m = 2 + Math.floor(R() * 3), a0 = R() * 6; for (let j = 0; j < m; j++) { const a = a0 + j / m * 6.283; put(x + Math.cos(a) * 0.55, z + Math.sin(a) * 0.55, 0, a + PI + (R() - 0.5) * 0.4, R() < 0.25 ? ACT.dance : ACT.stand, drink()); } }
     // the ones who never sit still
     this.walk = Array.from({ length: 9 }, () => { const q = put(0, 0, 0, 0, ACT.walk, drink(), { sp: 4.6 }); q.leg = Math.floor(R() * 8); q.u = R(); return q; }); this.path = [[28, 6.4], [16, 6.6], [2, 6.6], [-3.6, 6.4], [-3.2, -8.2], [1, -9.6], [15.6, -9.6], [16.2, -1], [28, -1.5]];
   }
