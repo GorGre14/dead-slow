@@ -54,7 +54,7 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | K, B | somebody jumps in, everybody back aboard |
 | C, P, V | camera, predicted track, force arrows |
 | I | through your own eyes, and back. Mouse looks (click first), W A S D walks once you leave the helm with Enter, E uses or sits, Space holds on, Shift runs, X crouches, arrows look, Tab shows the instruments |
-| E or left button (Enter at the helm) | in first person: take hold of the rope, anchor or motor you look at. Hold it down, or press shortly and press again to let go. Mouse towards you pulls (or scroll), right button lets it slip, X lets it fly. Right button at the helm: the mouse moves the tiller |
+| E or left button (Enter at the helm) | in first person: take hold of the rope, anchor or motor you look at. Hold it down, or press shortly and press again to let go. Mouse towards you pulls (or scroll), right button lets it slip, X lets it fly. Right button at the helm: the mouse moves the tiller. On a touch screen: tap to take hold and to let go, drag down to pull |
 | F | fast forward in open water |
 | R, Esc | start again, pause |
 
