@@ -119,7 +119,7 @@ export class Hands {
   update(dt, t, ev) {
     const R = this.R; if (!R || !(dt > 0)) return; const sim = R.sim, s = sim.s, W = this.W, g = this.g, pov = this.pov, S = this.game.sound;
     if (g && (!this.on || g.id !== 'cord' && g.rope && !this.still(g))) this.release();
-    const helm = pov?.on && pov.place === 'helm'; W.relieve(!!(pov?.on && !helm && !this.game.pilot && this.game.mode === 'play' && !(sim.lines.length && sim.sog < 0.3))); if (helm) this.tiller(dt);
+    const helm = pov?.on && pov.place === 'helm'; W.relieve(!!(pov?.on && !helm && !this.game.pilot && this.game.mode === 'play' && !(sim.lines.length && sim.sog < 0.3))); if (helm) { this.tiller(dt); this.stick(); }
     for (const e of ev) this.hear(e, S); if (pov?.on) this.head(dt); else this.was = null;
     if (this.splash && (this.splash.t -= dt) < 0) { const q = this.splash; this.splash = null; this.game.water.splash?.(q.x, q.z, q.r, 0.5); S.puff(520, 0.7, 0.5, 0.45, 'lowpass'); }
     this.m.low = g?.kind === 'motor' || g?.kind === 'cord'; this.arc(dt); this.flow = Math.max(0, this.flow - dt * 1.6); const h = this.g; if (!h) { this.needs = helm ? this.R.b.wheel ? 2 : 1 : 0; if (helm) this.side = this.tillerHand || 'L'; return; } h.t += dt; h.w = Math.min(1, h.w + dt * 5);
@@ -181,6 +181,8 @@ export class Hands {
 
   // At the helm the rudder talks back: a hard-pressed boat pulls the tiller out of straight, and the mouse with the right button pushes it
   tiller(dt) { const sim = this.R.sim, s = sim.s, c = sim.ctl, I = this.game.input, f = this.W.helmLoad, busy = I.on('KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight') || I.held.helm || this.rmb && !this.g; this.helmPull = clamp(f / 260, 0, 1.4); if (!busy && f > 60 && s.stw > 0.8) { const lee = Math.atan2(s.leeway + s.r * this.R.b.rudX, s.stw) / this.R.b.rudderMax; c.wheel += clamp(lee - c.wheel, -1, 1) * clamp((f - 60) / 900, 0, 0.3) * dt; } }
+  // fingers round the loop at the end of the tiller extension; the boat has already put the hand there
+  stick() { const loop = this.m.ext?.userData.loop, side = this.tillerHand, me = this.pov.me; if (!loop || !side || !me || me.moving || me.via > 0 || this.pov.arms[side].w > 0.3) return; loop.updateWorldMatrix(true, false); const a = this.m.body.worldToLocal(loop.localToWorld(V(0, 0.115, 0))), b = this.m.body.worldToLocal(loop.localToWorld(V(0.1, 0.115, 0))); this.fists.push({ side, at: a, axis: b.sub(a).normalize(), grip: 1, w: 1 }); }
   // the tiller goes where the hand goes, so the bow goes the other way; a wheel turns like a wheel
   steer(dx) { if (!this.on || this.pov.place !== 'helm' || !this.rmb || this.g) return false; const c = this.R.sim.ctl, k = this.R.b.wheel ? 1 : -1; this.game.input.mid = false; this.game.input.moved = true; c.wheel = clamp(c.wheel + k * dx * 0.0035 / (1 + (this.helmPull || 0)), -1, 1); return true; }
 
