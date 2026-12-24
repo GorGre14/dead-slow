@@ -7,6 +7,8 @@ import { QUAY_Z, VENUES } from './harbour.js';
 const off = b => FENDER * 0.86 + b.beam / 2, wind = (t, kn, gust, o = {}) => ({ true: t, wind: kn, gust, ...o });
 export const CUPS = { white: [-60, -560], red: [-420, -180], windward: [-130, 440], wing: [-60, 262], leeward: [100, 318] }; // first two in world metres off Izola, the rest local to the race frame
 
+const TITLE = [-150, -50];
+
 export const SCENARIOS = [
   {
     id: 'first', venue: 'marina', title: 'First landing', place: 'Marina Izola, end of pier C', diff: 1, time: 'morning', wind: wind(328, 4, 6), par: 100,
@@ -244,9 +246,9 @@ export const SCENARIOS = [
     brief: 'Koper, Izola, Strunjan and Piran at true scale, engine and sails, any berth that is empty.',
     how: ['Use the weather settings to make it as easy or as nasty as you want.', 'It is four miles from Izola to Piran and three to Koper. Use fast forward on the long stretches.', 'Lines, anchor, engine and sails all work everywhere.'], far: true, trim: true,
     starts: { basin: 'Marina Izola, under way', berth: 'Marina Izola, tied to pier C', bay: 'Izola bay, under sail', piran: 'Piran harbour', koper: 'Off Koper', moon: 'Moon Bay, under the cliffs' },
-    startVenue: { basin: 'marina', berth: 'marina', bay: 'marina', piran: 'piran', koper: 'terminal', moon: 'moon' },
+    startVenue: { basin: 'marina', berth: 'marina', bay: 'marina', piran: 'piran', koper: 'terminal', moon: 'moon', title: 'race' },
     setup(H, b, opt = {}) {
-      const g = { type: 'free' }, w = opt.wind ?? 312, from = opt.from; H.populate([], from === 'piran' ? 0.8 : 0.6); H.mark('White mark', ...H.L(...CUPS.white), '#f4f4f0'); H.mark('Red mark', ...H.L(...CUPS.red), '#d5302a');
+      const g = { type: 'free' }, w = opt.wind ?? 312, from = opt.from; if (from === 'title') return { rig: 'alongside', start: { x: TITLE[0], z: TITLE[1], h: 222 - H.frame.rot, kn: 3.4, main: 1, jib: 1, sheet: 0.5 }, goal: g }; /* the picture behind the title: past Piran under sail */ H.populate([], from === 'piran' ? 0.8 : 0.6); H.mark('White mark', ...H.L(...CUPS.white), '#f4f4f0'); H.mark('Red mark', ...H.L(...CUPS.red), '#d5302a');
       if (from === 'berth') return { rig: 'alongside', lines: ['bow', 'stern'], start: { x: H.headXB + off(b), z: H.zB, h: 0 }, goal: g };
       if (from === 'bay') { const s = H.L(-60, -330); return { rig: 'alongside', start: { x: s[0], z: s[1], h: (w + 270) % 360, kn: 3, main: 1, jib: 1, sheet: 0.5 }, goal: g }; }
       if (from === 'piran') return { rig: 'alongside', start: { x: -40, z: -10, h: 0, kn: 0.6 }, goal: g };
