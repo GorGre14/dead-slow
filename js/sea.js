@@ -28,7 +28,7 @@ const rand = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2
 export class Sea {
   // from: wind bearing in the local frame, wind: mean speed in m/s, frame: the round's Frame (null: open water, no land), scale: wave height on top of what the wind makes
   constructor({ from = 0, wind = 3, frame = null, scale = 1, hs = null, tp = null } = {}) {
-    this.frame = frame; this.fr = frame ? { x: frame.x, z: frame.z, c: frame.c, s: frame.s } : { x: 0, z: 0, c: 1, s: 0 }; const bearing = from + (frame ? frame.rot : 0), g = growth(wind, fetchFrom(bearing));
+    this.frame = frame; this.fr = frame ? { x: frame.x, z: frame.z, c: frame.c, s: frame.s } : { x: 0, z: 0, c: 1, s: 0 }; const bearing = from + (frame ? frame.rot : 0), F = this.fetch = fetchFrom(bearing), g = growth(wind, F);
     this.from = from; this.wind = wind; this.hs = (hs ?? g.hs) * scale; this.tp = tp ?? g.tp * Math.sqrt(Math.max(0.5, Math.min(1.6, scale))); this.lee = frame ? { d: leeMap(bearing), nx: LX, nz: LZ, x0: GRID.x0, z0: GRID.z0, st: LS } : null;
     const a = from * Math.PI / 180; this.dir = [-Math.sin(a), Math.cos(a)]; this.waves = this.build(); this.level = 1;
   }
@@ -53,6 +53,7 @@ export class Sea {
   }
   // horizontal velocity of the water at the surface, for whatever drifts in it
   flow(x, z, t, out = [0, 0]) { const o = this.sample(x, z, t, this._o || (this._o = {})); out[0] = o.vx; out[1] = o.vz; return out; }
+  share(U) { return Math.min(1, growth(U, this.fetch).hs / growth(this.wind, this.fetch).hs); } // how much of its full height the sea would have in a lighter wind
   hsAt(x, z) { return this.hs * this.exposure(x, z); }
 }
 
