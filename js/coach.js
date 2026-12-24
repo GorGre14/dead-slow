@@ -1,7 +1,7 @@
-// What is said on board. Tony watches the real numbers and speaks up when something matters; when nothing does, there is time for the view and for each other.
+// What is said on board. Toni watches the real numbers and speaks up when something matters; when nothing does, there is time for the view and for each other.
 // Order: danger, then what to do next, then praise, then the sights, then the joke. One line at a time, with air between them, and never the same line twice in a visit.
-import { BANTER, BLUE, LADS, GIRLS } from './banter.js';
-const T = 'Tony', KN = 1.94384;
+import { BANTER, BLUE } from './banter.js'; import { CREW } from './cast.js';
+const POSTS = ['iris', 'vida', 'fair', 'dark'], T = 'Toni', KN = 1.94384;
 export const LINES = {
   intro: {
     first: 'Fenders out on port. We come in like we have all day.', finger: 'Second slot on the left. The breeze will push the bow down, so aim a little high.', backout: 'Lines off, then straight astern with some conviction.', blownoff: 'The wind wants us off that pier. Bow line first, and quickly.',
@@ -12,10 +12,10 @@ export const LINES = {
     any: 'Everybody ready? Then we go.',
   },
   end: {
-    three: [[T, 'That is how you do it. Nobody on the quay even looked up.'], [T, 'Soft as a pillow. I will tell people I was steering.'], ['Iris', 'Clean. The lines were on before Tony finished his sentence.'], [T, 'Not a sound. I am almost disappointed.']],
-    two: [[T, 'She is where she should be. The rest is polish.'], [T, 'Good enough for the logbook. Not for the harbour bar.'], ['Vida', 'We are here, and we are dry. I call that a win.']],
-    bill: [[T, 'She floats. The bill can wait until tomorrow.'], [T, 'A little paint. I know a man. He knows us too.'], ['Nace', 'That noise was expensive.']],
-    bad: [[T, 'We do not speak about this one.'], ['Bine', 'I have seen worse. Same boat, same skipper.']], demo: [[T, 'You see? Slow is quick. Your turn.']],
+    three: [[T, 'That is how you do it. Nobody on the quay even looked up.'], [T, 'Soft as a pillow. I will tell people I was steering.'], ['iris', 'Clean. The lines were on before Toni finished his sentence.'], [T, 'Not a sound. I am almost disappointed.']],
+    two: [[T, 'She is where she should be. The rest is polish.'], [T, 'Good enough for the logbook. Not for the harbour bar.'], ['vida', 'We are here, and we are dry. I call that a win.']],
+    bill: [[T, 'She floats. The bill can wait until tomorrow.'], [T, 'A little paint. I know a man. He knows us too.'], ['fair', 'That noise was expensive.']],
+    bad: [[T, 'We do not speak about this one.'], ['dark', 'I have seen worse. Same boat, same skipper.']], demo: [[T, 'You see? Slow is quick. Your turn.']],
   },
   // danger: may be said again after a while
   fast: ['Too much way on. Neutral, now.', 'Slower. We are docking, not boarding.', 'Take the speed off her, a burst astern.', 'She carries her way. Out of gear earlier.'], fastNear: ['Astern! Good and firm.', 'Full astern, we are too hot!'], close: ['Watch the side, we are getting close.', 'Mind the hull. There is something solid right there.'],
@@ -23,39 +23,41 @@ export const LINES = {
   part: ['Line gone! Hands clear.', 'She snapped it. Less throttle on a tight line.'], missed: ['Missed the cleat. Bring her closer and we try again.', 'Short by a metre. Again.'], irons: ['She is stuck head to wind. Back the jib and wait for the bow to fall off.', 'No way on, no steering. Let the bow fall off first.'], heel: ['She is lying on her ear. Ease the main.', 'Too much sail in this gust. Sheets out a little.'],
   gust: ['Gust coming, see the dark patch on the water.', 'Here comes a gust. Give it room.', 'Hold on to your hats, gust from the windward side.'], lee: ['We are drifting down on them. Use the engine, do not wait.'],
   // help
-  short: ['She has stopped short. A touch ahead, then neutral.', 'A little more. Click ahead, click out.'], reach: { bow: ['Iris can reach the cleat. Bow line.', 'Bow line will reach now.'], stern: ['Vida can reach. Stern line.', 'Stern line is close enough now.'], mid: ['Midship line would hold her nicely.'], bspring: ['Bow spring will reach.'], sspring: ['Stern spring will reach.'], sternP: ['Port stern line, now.'], sternS: ['Starboard stern line, now.'], lazy: ['The lazy line is right there. Pick it up.'], buoy: ['Buoy in reach! Hook it.'] },
+  short: ['She has stopped short. A touch ahead, then neutral.', 'A little more. Click ahead, click out.'], reach: { bow: ['We can reach the cleat. Bow line.', 'Bow line will reach now.'], stern: ['We can reach. Stern line.', 'Stern line is close enough now.'], mid: ['Midship line would hold her nicely.'], bspring: ['Bow spring will reach.'], sspring: ['Stern spring will reach.'], sternP: ['Port stern line, now.'], sternS: ['Starboard stern line, now.'], lazy: ['The lazy line is right there. Pick it up.'], buoy: ['Buoy in reach! Hook it.'] },
   firstOn: ['She is on. Now the other end.', 'One on. She cannot run away any more.', 'Good throw. Next one.'], allOn: ['All fast. Take up the slack and we are done.', 'Lines are on. Nice and snug now.'], gearOff: ['Lines are on. Neutral, please.'], still: ['Good speed. Hold that.', 'Lovely. Just like that.', 'Easy does it. She is listening.'], slew: ['Midships, before she swings too far.'], stern: ['Look behind you now and then. I do.', 'Going astern she wants a moment before she steers.'], walk: ['The engine sits on port, so she pulls to one side astern. Do not fight it, plan for it.'],
   sailUp: ['Main is up. Now the jib.', 'Sails are drawing. Engine off, please, I want to hear this.', 'There. That silence is what I pay the mooring for.'], sailOn: ['Now she is a sailing boat.'], tack: ['Ready about? Helm over, and mind your heads.', 'Through the wind she goes.'], gybe: ['Boom coming over! Heads down.'],
-  hookDown: ['Anchor on the bottom. Back away slowly and let the chain run.', 'She is down. Now give her chain, plenty of it.'], hookRun: ['More chain. It is not the weight, it is the length.'], hookSet: ['She holds. Take a bearing on the shore and see if it stays.'], hookUp: ['Anchor is up. Nace, wash the mud off, not over Iris.'],
+  hookDown: ['Anchor on the bottom. Back away slowly and let the chain run.', 'She is down. Now give her chain, plenty of it.'], hookRun: ['More chain. It is not the weight, it is the length.'], hookSet: ['She holds. Take a bearing on the shore and see if it stays.'], hookUp: ['Anchor is up. Somebody wash the mud off, not over the rest of us.'],
   step: ['That is one more done.', 'Next one.', 'Tick. On we go.', 'Good. What is next on the list?'], mark: ['Round it with room to spare. Marks do not move over.'],
   // sights: [name, x, z, radius in metres, lines]
   sights: [
-    ['punta', -6768, 531, 520, [[T, 'Punta light. Round it with respect, it is shallow off the rocks.'], ['Vida', 'The church on the point is St Clement, right next to the light.']]], ['stgeorge', -6341, 615, 900, [['Iris', 'St George up there. The tower is a small copy of the one in Venice.'], [T, 'From that bell tower they can count our fenders.']]],
-    ['cliffs', -3000, -350, 900, [['Vida', 'Those cliffs are eighty metres of sandstone and marl, laid down like a cake.'], ['Bine', 'Do not go close. The cliff drops pieces when it feels like it.']]], ['moon', -3200, -640, 700, [['Iris', 'Moon Bay. No road, no bar, no Tony stories. Perfect.'], ['Nace', 'You can only get down there on foot or by boat.']]],
-    ['izolalight', 471, -732, 450, [[T, 'Izola light. Tuna boats used to queue here.'], ['Nace', 'Izola means island. It was one, until they filled in the gap.']]], ['maurus', 681, -569, 600, [['Vida', 'St Maurus on the hill. You can find home by it from anywhere in the bay.']]],
-    ['koper', 6262, -1474, 1100, [['Bine', 'Koper was an island too. Nobody on this coast could sit still.'], ['Iris', 'You can climb that tower in Koper. The view goes to the Alps.']]], ['cranes', 6900, -2500, 1300, [['Nace', 'The port. Half the cars in the Alps came through here.'], [T, 'Big ships have right of way here. Mostly because they are big.']]],
+    ['punta', -6768, 531, 520, [[T, 'Punta light. Round it with respect, it is shallow off the rocks.'], ['vida', 'The church on the point is St Clement, right next to the light.']]], ['stgeorge', -6341, 615, 900, [['iris', 'St George up there. The tower is a small copy of the one in Venice.'], [T, 'From that bell tower they can count our fenders.']]],
+    ['cliffs', -3000, -350, 900, [['vida', 'Those cliffs are eighty metres of sandstone and marl, laid down like a cake.'], ['dark', 'Do not go close. The cliff drops pieces when it feels like it.']]], ['moon', -3200, -640, 700, [['iris', 'Moon Bay. No road, no bar, no Toni stories. Perfect.'], ['fair', 'You can only get down there on foot or by boat.']]],
+    ['izolalight', 471, -732, 450, [[T, 'Izola light. Tuna boats used to queue here.'], ['fair', 'Izola means island. It was one, until they filled in the gap.']]], ['maurus', 681, -569, 600, [['vida', 'St Maurus on the hill. You can find home by it from anywhere in the bay.']]],
+    ['koper', 6262, -1474, 1100, [['dark', 'Koper was an island too. Nobody on this coast could sit still.'], ['iris', 'You can climb that tower in Koper. The view goes to the Alps.']]], ['cranes', 6900, -2500, 1300, [['fair', 'The port. Half the cars in the Alps came through here.'], [T, 'Big ships have right of way here. Mostly because they are big.']]],
   ],
   // talk when all is quiet, sailing or at anchor
   chat: [
-    [['Iris', 'Is it always this quiet out here?'], [T, 'Only when nobody asks me about the boat.']], [['Nace', 'Who has the sun cream?'], ['Vida', 'You are wearing it. All of it.']], [['Vida', 'Swim stop?'], [T, 'When the anchor is down and I have looked at it twice.']], [['Bine', 'I could steer for a while.'], [T, 'You could. You will not.']],
-    [['Iris', 'The wind comes round to the northwest in the afternoon, right?'], [T, 'Maestral. Like clockwork, if the clock had moods.']], [['Nace', 'What is for lunch?'], ['Bine', 'Whatever you brought.'], ['Nace', 'Then we are fasting.']], [['Vida', 'Look, a gull is following us.'], [T, 'He has seen me cook.']], [['Iris', 'On a clear morning you can see the snow on the Alps from here.'], ['Bine', 'And it is still too hot for a shirt.']],
+    [['iris', 'Is it always this quiet out here?'], [T, 'Only when nobody asks me about the boat.']], [['fair', 'Who has the sun cream?'], ['vida', 'You are wearing it. All of it.']], [['vida', 'Swim stop?'], [T, 'When the anchor is down and I have looked at it twice.']], [['dark', 'I could steer for a while.'], [T, 'You could. You will not.']],
+    [['iris', 'The wind comes round to the northwest in the afternoon, right?'], [T, 'Maestral. Like clockwork, if the clock had moods.']], [['fair', 'What is for lunch?'], ['dark', 'Whatever you brought.'], ['fair', 'Then we are fasting.']], [['vida', 'Look, a gull is following us.'], [T, 'He has seen me cook.']], [['iris', 'On a clear morning you can see the snow on the Alps from here.'], ['dark', 'And it is still too hot for a shirt.']],
   ],
-  // the running joke is always on Tony: he named her, and he says it is about the fenders
+  // the running joke is always on Toni: he named her, and he says it is about the fenders
   joke: [
-    [[T, 'For the record, she is named after the fenders.'], ['Iris', 'Nobody asked, Tony.']], [['Bine', 'The harbour office asked how to spell the name again.'], [T, 'Two round blue fenders. It is descriptive.'], ['Vida', 'It is a diary.']], [[T, 'I had a date last night.'], ['Nace', 'With whom?'], [T, 'With the bilge pump.']],
-    [['Vida', 'So how did the dinner go, Tony?'], [T, 'She loved the boat.'], ['Vida', 'And you?'], [T, 'She loved the boat.']], [['Iris', 'Most people name a boat after a woman.'], [T, 'I needed one who stays.'], ['Bine', 'Hence the fenders.']], [[T, 'A lady on the quay waved at me this morning.'], ['Vida', 'She was waving you off her mooring line.']],
-    [['Nace', 'Why two fenders, Tony?'], [T, 'One would look sad.'], ['Iris', 'One would look honest.']], [[T, 'Tonight I have a feeling.'], ['Bine', 'That is the coffee.']], [['Iris', 'Your profile says captain.'], [T, 'I am a captain.'], ['Iris', 'It says it four times.']], [[T, 'I bought her flowers once. She was allergic.'], ['Vida', 'To flowers?'], [T, 'She said to boats.']],
+    [[T, 'For the record, she is named after the fenders.'], ['iris', 'Nobody asked, Toni.']], [['dark', 'The harbour office asked how to spell the name again.'], [T, 'Two round blue fenders. It is descriptive.'], ['vida', 'It is a diary.']], [[T, 'I had a date last night.'], ['fair', 'With whom?'], [T, 'With the bilge pump.']],
+    [['vida', 'So how did the dinner go, Toni?'], [T, 'She loved the boat.'], ['vida', 'And you?'], [T, 'She loved the boat.']], [['iris', 'Most people name a boat after a woman.'], [T, 'I needed one who stays.'], ['dark', 'Hence the fenders.']], [[T, 'A lady on the quay waved at me this morning.'], ['vida', 'She was waving you off her mooring line.']],
+    [['fair', 'Why two fenders, Toni?'], [T, 'One would look sad.'], ['iris', 'One would look honest.']], [[T, 'Tonight I have a feeling.'], ['dark', 'That is the coffee.']], [['iris', 'Your profile says captain.'], [T, 'I am a captain.'], ['iris', 'It says it four times.']], [[T, 'I bought her flowers once. She was allergic.'], ['vida', 'To flowers?'], [T, 'She said to boats.']],
   ],
-  relax: [[T, 'Look at that. Nobody is working. I must be a good captain.'], ['Vida', 'If anyone needs me, please do not.'], ['Bine', 'This is the part they never show in sailing school.'], ['Iris', 'Five more minutes. Then five more.']],
+  relax: [[T, 'Look at that. Nobody is working. I must be a good captain.'], ['vida', 'If anyone needs me, please do not.'], ['dark', 'This is the part they never show in sailing school.'], ['iris', 'Five more minutes. Then five more.']],
 };
 LINES.chat.push(...BANTER.chat); LINES.joke.push(...BANTER.joke);
 const said = new Set(), pick = L => { const f = L.filter(l => !said.has(typeof l === 'string' ? l : l[1])); return f.length ? f[Math.floor(Math.random() * f.length)] : null; };
 
 export class Coach {
   constructor(round) { this.R = round; this.t = 0; this.wait = 0; this.queue = []; this.cool = {}; this.scan = 0; this.quiet = 0; this.calm = 0; this.n = 0; this.last = {}; this.flags = {}; this.ev = []; this.seen = new Set(); }
-  // with only dudes on board, what Iris and Vida would say comes from the two who took their places
-  called(l) { if (l && this.lads && LADS[l.who]) l.who = LADS[l.who]; return l; }
-  aboard(l) { return !this.lads || !GIRLS.includes(l[0]); }
+  // A line belongs to somebody of the crew by id (CREW in people.js), and only the captain is called by name on screen. ids = { post: id } of those on board (company.ids).
+  // What somebody who stayed ashore would say comes from whoever has their post; a guest's line is left out. called() adds by, the post of whoever opens their mouth
+  post(n) { const P = this.ids; if (n === T) return 'tony'; return P ? Object.keys(P).find(k => P[k] === n) || (P[n] && POSTS.includes(n) ? n : null) : CREW[n] ? n : null; }
+  called(l) { if (l && !l.by) { l.by = this.post(l.who); if (CREW[l.who]) l.who = ''; } return l; }
+  aboard(l) { return !CREW[l[0]] || !!this.post(l[0]); }
   pool(k) { return this.lads && BLUE[k].some(c => !said.has(c[0][1])) ? BLUE[k] : LINES[k].filter(c => c.every(l => this.aboard(l))); }
   intro() { const l = LINES.intro[this.R.sc.id] || LINES.intro.any; this.wait = 7; return { who: T, text: l, tone: 'calm' }; }
   end(score) { const E = LINES.end, L = this.R.sc.social ? BLUE.end : score.stars >= 3 ? E.three : score.stars === 0 || score.bill > 700 ? E.bad : score.bill > 60 ? E.bill : E.two, l = pick(L) || L[0]; said.add(l[1]); this.queue = []; return { who: l[0], text: l[1], tone: score.stars === 0 ? 'bad' : 'calm', keep: true }; }
