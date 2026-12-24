@@ -8,7 +8,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 
 - **The coast from Koper to Piran**, built from open map data: harbours, piers, houses, cliffs, church towers, port cranes and moored boats.
 - **22 exercises**: Izola, Piran, Strunjan and Koper, a trip from Izola to Piran, free sailing along the whole coast, a summer storm off Piran, and a burja that arrives while you sail.
-- **Sea and sky**: waves that grow with wind, fetch and shelter, breaking crests, surf, rain, lightning and nine kinds of sky. `js/sea.js` holds the wave model that both the picture and the physics read.
+- **Sea and sky**: waves that grow with wind, fetch and shelter, breaking crests, surf, rain, lightning and ten kinds of sky. `js/sea.js` holds the wave model that both the picture and the physics read.
 - **The real Port of Koper**: berths, gantry cranes, container stacks, car fields, ore heaps and the cruise quay where the harbour guide puts them, with big ships alongside and at anchor. They are solid.
 - **Traffic**: a trip boat, a fishing boat with its gulls, the Venice ferry, the pilot, a tug, a container ship and a pirate party ship. They sound the horn when you are in the way.
 - **Life ashore**: people stroll, cycle, sunbathe, dance, fish, drink coffee and jump off the quay. Men mow the lawns with a beer and a cigarette, and the one at Izola lighthouse keeps ending up in the sea.
@@ -18,7 +18,10 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **Current, lee and sea bed**: water that sets along the coast, wind shadows under the cliffs, and an anchor that digs into mud and sand but drags through weed.
 - **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder. There are two loudspeakers far too big for the boat, and vodka and wine straight from the bottle. Hands close around whatever they hold: glass, bottle, cigarette or e-cigarette.
 - **Two crews**: the whole party of eight, or only dudes, who are sad because no girls came. In the exercise of that name you cheer them up.
+- **The night after**: bring the boat into Portorož marina at nine in the evening with everybody drunk, squeeze eight people into a pickup, drive Obala to the Alaya club and stay until sunrise. A road that moves, a patrol car with a radar, a white bar, bottles with sparklers, dancing on the beat until the fireworks go up. `js/night/` holds all of it and loads only when it starts.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
+
+![Dancing at Alaya until the fireworks go up](docs/alaya.jpg)
 
 ![The container quay and the cruise quay in Koper](docs/koper.jpg)
 
