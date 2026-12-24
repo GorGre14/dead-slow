@@ -91,8 +91,8 @@ const terrace = (x, z) => x > -6620 && x < -6050 && z > 440 && z < 860 ? 23 * S(
 // The same grid also rounds off the Strunjan cliffs, which stand up to 80 m out of the sea between Cape Ronek and Moon Bay.
 const strunjan = (x, z) => x < -3800 || x > -2250 || z > 340 ? 0 : S(-3800, -3560, x) * S(-2250, -2500, x) * S(340, 40, z);
 const relief = (x, z) => { const h = dem(x, z) * (1 + 0.7 * strunjan(x, z)), t = terrace(x, z); return t > h ? t : h; };
-// Paved squares: Tartini Square in Piran is low and flat, the survey smears the church hill across it. [x, z, flat radius, blend radius, height or null]
-export const SQUARES = [[-6368, 712, 56, 88, 2.4], [6226, -1448, 24, 40, null]];
+// Paved squares: Tartini Square in Piran is low and flat, the survey smears the church hill across it. Then Koper's, and Izola's square and boatyard. [x, z, flat radius, blend radius, height or null]
+export const SQUARES = [[-6368, 712, 56, 88, 2.4], [6226, -1448, 24, 40, null], [578, -424, 30, 40, null], [1085, -495, 52, 60, null]];
 export const paved = (x, z, grow = 0) => SQUARES.some(q => Math.hypot(x - q[0], z - q[1]) < q[2] + grow);
 export function profile(x, z) { const p = shape(x, z); if (p.d > 0) for (const q of SQUARES) if (q[4] != null) { const k = S(q[3], q[2], Math.hypot(x - q[0], z - q[1])); if (k && p.h > q[4]) p.h += (q[4] - p.h) * k; } return p; }
 // Behind the bay of Strunjan the ground lies level with the sea: Stjuža, a lagoon shut off by a dyke, and the salt pans south of it.
@@ -118,6 +118,6 @@ const DREDGED = (x, z) => S(1.15, 0.85, Math.hypot((x + 4210) / 260, (z - 3340) 
 export const depth = (x, z, d) => { const q = Math.max(inTown(x, z), DREDGED(x, z)), o = openness0(x, z); return -(q * 4.6 + (1 - q) * (2.4 * S(0, 16, -d) + 2.6 * S(10, 90, -d)) + (9 * S(40, 260, -d) + 2 * q * S(0, 60, -d)) * (0.15 + 0.85 * o)); };
 const openness0 = (x, z) => { let e = 1e9; for (const [ax, az, bx, bz, r] of SHELTER) e = Math.min(e, seg(x, z, ax, az, bx, bz) - r); return S(0, 70, e); };
 
-// ---- lights and buoys on their charted positions: [x, z, colour, height of the light, what it stands on]
-export const LIGHTS = [[323, -266.5, 'red', 6, 'tower'], [175.8, -229.5, 'green', 6, 'tower'], [293.9, -164, 'green', 6, 'tower'], [402.6, -475.4, 'red', 6, 'tower'], [471.2, -732.2, 'white', 7, 'post'], [-6522.8, 978.3, 'red', 7, 'tower'], [-6484.9, 984.2, 'green', 7, 'tower'], [5754.1, -1464.7, 'green', 7, 'tower'], [5627.8, -1488, 'red', 7, 'tower'], [5953.9, -1717.3, 'green', 5, 'post'], [5901.5, -1725.6, 'red', 5, 'post']];
+// ---- lights and buoys on their charted positions: [x, z, colour, height of the light, what it stands on: 'own' if its place draws it]
+export const LIGHTS = [[175.8, -229.5, 'red', 5.9, 'own'], [293.9, -164, 'green', 6, 'tower'], [402.6, -475.4, 'red', 5.3, 'own'], [471.2, -732.2, 'white', 7, 'post'], [-6522.8, 978.3, 'red', 7, 'tower'], [-6484.9, 984.2, 'green', 7, 'tower'], [5754.1, -1464.7, 'green', 7, 'tower'], [5627.8, -1488, 'red', 7, 'tower'], [5953.9, -1717.3, 'green', 5, 'post'], [5901.5, -1725.6, 'red', 5, 'post']];
 export const BUOYS = [[129.3, -241.6, 'red'], [140.3, -198.3, 'red'], [282.6, -228.6, 'red'], [224.3, -179.5, 'green'], [126.9, -159.6, 'green'], [-6719, 759.4, 'yellow']];
