@@ -17,7 +17,7 @@ float surfAt(vec2 p){ vec2 d = p - cameraPosition.xz; float r = length(d); retur
 float dn3(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + dot(i, vec2(1.0, 57.0))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 // what open water looks like in a direction: bright above, dark below, with the sun's rays fanning out through it
 vec3 waterGlow(vec3 v){
-  float D = max(uSub.x - cameraPosition.y, 0.0), up = smoothstep(-1.0, 1.0, v.y); vec3 c = uScatter * (.9 + 4.2 * up * up) * exp(-uAbs * D * .42);
+  float D = max(uSub.x - cameraPosition.y, 0.0), up = smoothstep(-1.0, 1.0, v.y); vec3 c = uScatter * vec3(.9, .96, 1.16) * (.9 + 4.2 * up * up) * exp(-uAbs * D * .42);
   float s = max(dot(v, uSunIn), 0.0); vec3 a = normalize(cross(uSunIn, vec3(.31, .12, .94))), b = cross(uSunIn, a); vec2 q = vec2(dot(v, a), dot(v, b)); float an = atan(q.y, q.x);
   float ray = dn3(vec2(an * 9.0 + 30.0, uAirT * .33)) * dn3(vec2(an * 21.0 + 80.0, uAirT * .47 + 9.0)); ray = smoothstep(.12, .62, ray) * smoothstep(.02, .2, length(q));
   return c + (uSunW * .014 + uScatter * uSunW * .3) * exp(-uAbs * D * .5) * (pow(s, 3.0) * (.3 + 1.9 * ray) + pow(s, 48.0) * 1.6);

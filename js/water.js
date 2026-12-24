@@ -89,7 +89,7 @@ void main(){
     vec3 sky = textureLod(uSky, r, 1.6 + 5.0 * rough).rgb * (1.0 + uFlash * 2.5) + uSunCol * uSunI * (1.0 - uCover) * (smoothstep(.9965, .9995, dot(r, uSunDir)) * 22.0 + pow(max(dot(r, uSunDir), 0.0), 90.0) * 1.1) * step(0.0, uSunDir.y);
     float n2 = texture2D(uNoise, p0 * .47 + .3).b, n3 = texture2D(uNoise, p0 * 1.3 + .6).b, fd = min(max(sim.b, vFo), 1.2), fo = smoothstep(.98 - fd * .92, 1.22 - fd * .62, n2 * .6 + n3 * .5) * smoothstep(.02, .3, fd);
     vec3 T = waterThin(L), deep = waterGlow(m) * .92 + uScatter * .5 * smoothstep(.2, 1.4, length(sl)), c = mix(sky * vec3(.82, .97, 1.0) * .62, deep, F); float A = mix(.62, 1.0, F); vec3 fc = (vec3(.5, .62, .64) * (uSunI * .1 + .12 - uNight * .1)); c = mix(c, fc, fo * .8); A = mix(A, 1.0, fo * .8);
-    float w = 1.0 - (T.r + T.g + T.b) / 3.0; gl_FragColor = vec4(c * T + waterGlow(v) * (1.0 - T), mix(A, 1.0, w)); return; }
+    float w = 1.0 - (T.r + T.g + T.b) / 3.0; gl_FragColor = vec4(c * T + waterGlow(v) * (1.0 - T), mix(A, 1.0, max(w, smoothstep(4.0, 16.0, L)))); if (L > 45.0) gl_FragColor = vec4(mix(gl_FragColor.rgb, waterGlow(v), smoothstep(45.0, 60.0, L)), 1.0); if (L > 60.0) gl_FragColor = vec4(waterGlow(v), 1.0); return; }
   vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y)); float hid = min(.36, sqrt(rough * rough * pow(1.0 - fadeA * .7, 2.0) + lost * lost)); // slopes too small to see widen the reflection
   float nv = max(dot(N, V), 0.02 + hid * .35); float F = .02 + .98 * pow(1.0 - nv, 5.0); F *= 1.0 - hid * 1.1;
   vec3 Rf = reflect(-V, N); Rf.y = abs(Rf.y) + hid * .55 * (1.0 - V.y); Rf = normalize(Rf);
