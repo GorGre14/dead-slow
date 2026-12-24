@@ -11,7 +11,7 @@ const norm = a => (a % 360 + 360) % 360;
 export class Round {
   // wind: { true: compass degrees or from: local degrees, wind, gust, shift, stream, waves } overrides the scenario's weather, any part of it.
   constructor(sc, { boat = 'pi702', wind = null, t0 = 20, from = null } = {}) {
-    this.sc = sc; this.b = BOATS[boat]; const venue = (from && sc.startVenue?.[from]) || sc.venue; this.from = from;
+    this.sc = sc; this.b = { ...BOATS[boat], keel: BOATS[boat].keel.map(k => ({ ...k })) }; /* what breaks today is whole again tomorrow */ const venue = (from && sc.startVenue?.[from]) || sc.venue; this.from = from;
     this.H = buildHarbour(this.b, 5 + sc.id.length * 7, venue, !!sc.far); const rot = this.rot = this.H.frame.rot;
     const w = { ...sc.wind, stream: sc.stream || 0, race: sc.race || null, ...(wind || {}) }; if (wind?.from == null) w.from = norm((wind?.true ?? sc.wind.true) - rot); if (sc.far || sc.free) w.coast = this.H.frame;
     const o = sc.setup(this.H, this.b, { from, wind: w.from }); this.o = o; const g = o.goal, L = this.b.loa;

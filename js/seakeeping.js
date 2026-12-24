@@ -45,9 +45,9 @@ export class Seakeeping {
     if (area) o.roll = Math.atan(tilt / area) * 0.85;
     // damping works against the water she sits in, not against the sea bed
     const vw = this.eta == null || !sea ? 0 : clamp((mean - this.eta) / dt, -4, 4); this.eta = mean;
-    s.vHeave += (F - this.b.mass * G - this.cz * (s.vHeave - vw)) / this.mz * dt; s.heave += s.vHeave * dt;
+    const wr = sim.light ? null : sim.wreck, W = wr ? wr.weight() : this.b.mass * G; if (wr) F += wr.prop(s); if (!wr || wr.state === 'afloat') { s.vHeave += (F - W - this.cz * (s.vHeave - vw)) / this.mz * dt; s.heave += s.vHeave * dt;
     const lift = clamp((Math.abs(s.stw) / this.vh - 0.9) / 0.5, 0, 1) * (this.b.plane ? 0.045 : 0.015); // bow comes up as she gets onto the plane
-    s.vPitch += (M + this.kp * lift - this.cp * s.vPitch) / this.Iy * dt; s.pitch += s.vPitch * dt;
+    s.vPitch += (M + this.kp * lift - this.cp * s.vPitch) / this.Iy * dt; s.pitch += s.vPitch * dt; }
     if (sea) this.surf(sim, dt, o.X);
     return o;
   }
