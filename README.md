@@ -66,6 +66,10 @@ npm test
 
 `node test/land.mjs` checks the coast and `node test/ships.mjs` the big ships. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`. `node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor.
 
+## Phones
+
+A phone (`js/device.js`; `?phone=1` tries it on a computer) loads skin and hair at half the size from `img/phone`. On every device the coast, the town and the pictures are dropped from main memory once the graphics card has them (`slim` and `once` in `js/kit.js`), so they cannot be changed afterwards, and a lost graphics context needs a reload. `node test/pack-bodies.mjs` packs newly generated bodies in `js/bodies.js`.
+
 ## Good to know
 
 - Boat data, water depths and some building heights are estimates. **The chart is not for navigation.**
