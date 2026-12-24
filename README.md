@@ -16,6 +16,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **Boat handling**: wind and gusts, leeway, prop walk, mooring lines, fenders, sails, and damage with a repair bill.
 - **A boat that rides the waves**: she pitches, slams, planes, surfs and gets knocked flat, the crew hikes out to hold her up, and a careless gybe brings the boom over with a bang.
 - **Current, lee and sea bed**: water that sets along the coast, wind shadows under the cliffs, and an anchor that digs into mud and sand but drags through weed.
+- **First person**: press `I` and you look through Captain Tony's eyes, with his body under you. Walk the deck, sit on the bench or with your feet over the side, hold on when she heels, and go over the wires if you do not. `js/pov.js` is the shared camera and body.
 - **A party on board**: the crew dances to the music, drinks, smokes, tells jokes, raises a toast, jumps in from the rail, swims around the boat and climbs back up the ladder.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Tony. He says the boat is named after her two round blue fenders.
 
@@ -48,6 +49,7 @@ Pick an exercise, then "Cast off", or "Watch the skipper" to see it done first.
 | M, N | music and dancing, cheers |
 | K, B | somebody jumps in, everybody back aboard |
 | C, P, V | camera, predicted track, force arrows |
+| I | through your own eyes, and back. Mouse looks (click first), W A S D walks once you leave the helm with Enter, E uses or sits, Space holds on, Shift runs, X crouches, arrows look, Tab shows the instruments |
 | F | fast forward in open water |
 | R, Esc | start again, pause |
 
