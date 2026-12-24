@@ -1,6 +1,7 @@
 // What a party leaves in the air and on the water: droplets, smoke, foam where somebody went in. And the things people hold.
 import * as THREE from 'three';
 import { Builder, std, canvasTex } from './kit.js';
+import { DRINKS, bottleOf } from './drinks.js';
 
 const N = 1400, RINGS = 20, rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -48,19 +49,19 @@ export class Foam {
 let GLASS = null; const lathe = (pts, mat) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), 20), mat); m.castShadow = false; return m; };
 const glassMats = () => GLASS ||= { clear: std({ color: '#eef6f8', roughness: 0.05, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 }), wine: std({ side: THREE.DoubleSide, color: '#6a0a20', roughness: 0.12, envMapIntensity: 1.2 }), vodka: std({ side: THREE.DoubleSide, color: '#dfeef2', roughness: 0.04, transparent: true, opacity: 0.34, depthWrite: false, envMapIntensity: 1.8 }), spritz: std({ side: THREE.DoubleSide, color: '#f0661a', roughness: 0.12, envMapIntensity: 1.2 }) };
 // how the hand takes it (grips.js): how thick it is there and how far up
-const GRIP = { wine: { how: 'stem', r: 0.0045, y: -0.034 }, spritz: { how: 'round', r: 0.032, y: 0.0 }, beer: { how: 'round', r: 0.0315, y: -0.012 }, cig: { how: 'cig', r: 0.004, y: -0.012 }, vape: { how: 'round', r: 0.0107, y: -0.008 }, vodka: { how: 'round', r: 0.0145, y: 0.155 }, bottle: { how: 'round', r: 0.0148, y: 0.165 }, water: { how: 'round', r: 0.0325, y: -0.01 } };
+const GRIP = { wine: { how: 'stem', r: 0.0045, y: -0.034 }, spritz: { how: 'round', r: 0.0302, y: -0.031 }, cig: { how: 'cig', r: 0.004, y: -0.012 }, vape: { how: 'round', r: 0.0107, y: -0.008 }, vodka: { how: 'round', r: 0.0145, y: 0.155 }, bottle: { how: 'round', r: 0.0148, y: 0.165 }, water: { how: 'round', r: 0.0325, y: -0.01 } };
 export function held(kind) {
   const G = new THREE.Group(), B = new Builder(); G.userData.kind = kind; let top = 0.1, r = 0.03;
   if (kind === 'wine') { const M = glassMats(); G.add(lathe([[0.001, -0.075], [0.032, -0.074], [0.03, -0.071], [0.004, -0.066], [0.0035, -0.01], [0.012, 0], [0.034, 0.022], [0.04, 0.045], [0.036, 0.075], [0.031, 0.098]], M.clear), lathe([[0.001, 0.004], [0.012, 0.005], [0.031, 0.024], [0.0365, 0.042], [0.0005, 0.0425]], M.wine)); top = 0.098; r = 0.031; }
   else if (kind === 'spritz') { const M = glassMats(); G.add(lathe([[0.001, -0.05], [0.029, -0.049], [0.034, 0.07]], M.clear), lathe([[0.001, -0.046], [0.027, -0.045], [0.031, 0.045], [0.0005, 0.0455]], M.spritz)); B.disc('matte', '#f59a2a', [0.02, 0.058, -0.004], [0.02, 0.058, 0.002], 0.021, 14); B.bar('gloss', '#f4f4f0', [-0.012, -0.03, 0.004], [-0.022, 0.12, 0.012], 0.0028, 0.0028, 6); top = 0.07; r = 0.034; }
-  else if (kind === 'beer') { B.bar('gloss', '#5a2f0e', [0, -0.075, 0], [0, 0.045, 0], 0.0305, 0.0305, 16); B.bar('gloss', '#5a2f0e', [0, 0.045, 0], [0, 0.085, 0], 0.0305, 0.0135, 16); B.bar('gloss', '#5a2f0e', [0, 0.085, 0], [0, 0.135, 0], 0.0135, 0.0125, 14); B.bar('matte', '#f3ecd8', [0, -0.05, 0], [0, 0.025, 0], 0.0311, 0.0311, 16); B.bar('matte', '#1553b5', [0, -0.03, 0], [0, 0.004, 0], 0.0315, 0.0315, 16); top = 0.135; r = 0.012; }
+  else if (DRINKS[kind]) { const d = DRINKS[kind](G); ({ top, r } = d); G.userData.grip = d.grip; }
   else if (kind === 'cig') { B.bar('matte', '#d79a55', [0, -0.026, 0], [0, -0.002, 0], 0.0041, 0.0041, 8); B.bar('matte', '#f7f6f2', [0, -0.002, 0], [0, 0.052, 0], 0.004, 0.004, 8); B.bar('matte', '#8f8c88', [0, 0.052, 0], [0, 0.057, 0], 0.0039, 0.003, 8); const e = new THREE.Mesh(new THREE.SphereGeometry(0.0043, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff5a1c' })); e.position.y = 0.0535; G.add(e); G.userData.ember = e; top = 0.057; r = 0; }
   else if (kind === 'vape') { B.cap('gloss', '#19a7a0', [0, -0.045, 0], [0, 0.03, 0], 0.0105, 14); B.cap('gloss', '#e5508f', [0, -0.047, 0], [0, -0.018, 0], 0.0107, 14); B.bar('gloss', '#17191c', [0, 0.034, 0], [0, 0.058, 0], 0.0085, 0.0048, 14); const e = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 8, 6), new THREE.MeshBasicMaterial({ color: '#123' })); e.position.set(0, 0.022, -0.0092); G.add(e); G.userData.ember = e; top = 0.058; r = 0.002; }
   else if (kind === 'vodka' || kind === 'bottle') { G.add(bottle(kind)); top = kind === 'vodka' ? 0.222 : 0.235; r = 0.013; } // drunk from the neck
   else if (kind === 'water') { const M = glassMats(); G.add(lathe([[0.001, -0.1], [0.03, -0.099], [0.032, -0.09], [0.032, 0.055], [0.028, 0.075], [0.014, 0.1], [0.013, 0.13], [0.0125, 0.142]], M.clear)); B.bar('matte', '#2f8fd0', [0, 0.0, 0], [0, 0.05, 0], 0.0326, 0.0326, 18); top = 0.142; r = 0.0125; }
-  if (Object.keys(B.parts).length) G.add(B.mesh({ cast: kind === 'beer' })); G.userData.top = top; G.userData.r = r; G.userData.grip = GRIP[kind]; G.visible = false; return G;
+  if (Object.keys(B.parts).length) G.add(B.mesh({ cast: false })); G.userData.top = top; G.userData.r = r; G.userData.grip ||= GRIP[kind]; G.visible = false; return G;
 }
-// Bottles, both invented: BURJA vodka in clear glass, a red refosk in green. The origin is a third of the way up; hands take them by the neck
+// Two bottles without a brand (the brands are in drinks.js): BURJA vodka in clear glass, a red refosk in green. The origin is a third of the way up; hands take them by the neck
 const label = (kind, a, b, c) => canvasTex(256, 128, (x, w, h) => { x.fillStyle = a; x.fillRect(0, 0, w, h); x.fillStyle = b; x.fillRect(0, 8, w, 5); x.fillRect(0, h - 13, w, 5); x.textAlign = 'center'; for (const u of [w * 0.25, w * 0.75]) { x.fillStyle = b; x.font = '700 40px "Barlow Condensed", sans-serif'; x.fillText(kind, u, 66); x.font = '600 18px "Barlow Condensed", sans-serif'; x.fillStyle = c; x.fillText(kind === 'BURJA' ? 'VODKA' : 'ISTRA', u, 94); } });
 let TAG = null; const tags = () => TAG ||= { vodka: std({ map: label('BURJA', '#f3f6f8', '#1553b5', '#c4161c'), roughness: 0.7 }), bottle: std({ map: label('REFOŠK', '#efe6cf', '#7c1024', '#3a2c20'), roughness: 0.8 }) };
 export function bottle(kind) {
@@ -72,7 +73,7 @@ export function bottle(kind) {
 // what is left of the shopping: a crate with the next bottles
 export function crate() {
   const G = new THREE.Group(), B = new Builder(), C = '#c23b22'; B.box('matte', C, 0, 0.012, 0, 0.4, 0.024, 0.28); for (const s of [-1, 1]) { B.box('matte', C, 0, 0.09, s * 0.133, 0.4, 0.05, 0.014); B.box('matte', C, 0, 0.17, s * 0.133, 0.4, 0.03, 0.014); B.box('matte', C, s * 0.193, 0.1, 0, 0.014, 0.17, 0.28); for (const e of [-1, 1]) B.box('matte', C, s * 0.19, 0.095, e * 0.13, 0.024, 0.18, 0.024); } G.add(B.mesh());
-  [[-0.13, -0.065, 'vodka'], [0, -0.065, 'bottle'], [0.13, -0.065, 'vodka'], [-0.13, 0.065, 'bottle'], [0.0, 0.065, 'bottle']].forEach(([x, z, k]) => { const b = bottle(k); b.position.set(x, k === 'vodka' ? 0.11 : 0.125, z); G.add(b); }); return G;
+  [[-0.13, -0.065, 'rum', 0.125], [-0.04, -0.065, 'cola', 0.145], [0.05, -0.065, 'beer', 0.13], [0.135, -0.065, 'beer', 0.13], [-0.13, 0.065, 'bottle', 0.125], [-0.04, 0.065, 'rum', 0.125], [0.05, 0.065, 'vodka', 0.11], [0.135, 0.065, 'beer', 0.13]].forEach(([x, z, k, y]) => { const b = k === 'vodka' || k === 'bottle' ? bottle(k) : bottleOf(k); b.position.set(x, y, z); if (z > 0) b.rotation.y = Math.PI; G.add(b); }); return G;
 }
 // A proper loudspeaker, far too big for the boat: two woofers and a horn in a black box as high as a table. Faces +z; the cones and the light rings follow the kick drum
 export function speaker(k = 1) {
