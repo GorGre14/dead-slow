@@ -1,6 +1,6 @@
 // Blue Balls up close: everything you only notice when you stand on her. Same axes as pi702.js: x starboard, y up from the waterline, z aft.
 //
-//   deckwork(model, spec)   moulded cockpit, coachroof with an open companionway, cabin behind it, non-slip panels. Called by PI702.deck()
+//   deckwork(model, spec)   moulded cockpit, coachroof with an open companionway, cabin behind it, non-slip panels. Called by PI702.deck(); hardware() must follow, which turns both into meshes
 //   hardware(model, spec)   toe rails, stanchions, winches, clutches, tracks, cleats, coils. Called by PI702.fittings()
 //   outboard(model)         the motor on its bracket. Called by PI702.steering()
 //   new Trim(model, spec)   what hangs on mast and boom, and what moves: jib sheets, mainsheet blocks, ensign. Called last, and updated every frame
@@ -14,7 +14,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI2 = Math.PI * 2
 const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const H = 4, CW = 0.66, SOLE = 0.2, STEP = 0.25, TOP = 0.515, CAB0 = -1.28, CAB1 = 1.85, DOOR = 0.3, SILL = 0.42;
 const BLUE = '#0a72d2', WHITE = '#f4f6f6', GEL = '#eceeec', STEEL = '#d3d8db', ALU = '#b9bfc4', BLACK = '#16191b', TEAK = '#8a5a30', CORD = '#e9e4d4';
-export const NEAR = 15; // metres: further off than this the small fittings are not drawn
+export const NEAR = Math.min(innerWidth, innerHeight) < 620 ? 8 : 15; // metres: further off than this the small fittings are not drawn. Phones save them earlier
 const deckY = x => sheer(x) + 0.02;
 function rng(s) { return () => ((s = Math.imul(s ^ s >>> 15, 2246822519) + 0x6d2b79f5 | 0) >>> 0) / 4294967296; }
 
@@ -103,7 +103,7 @@ export function deckwork(model, spec) {
   const run = (z0, z1, sec, n) => { for (const s of [1, -1]) { const zs = []; for (let i = 0; i <= n; i++) zs.push(lerp(z0, z1, i / n)); const S = sec(1), c = S.length, rows = zs.map(z => sec(deckY(-z)).map(p => [s * p[0], p[1], z])); K.sheet('gel', GEL, rows, [0, 0.9, (z0 + z1) / 2], { uv: plan, shade: (x, y, z, i) => S[i % c][2] }); } };
   // sheetGeo turns faces away from the point it is given; the cockpit is seen from inside
   const inside = run; const flip = K.sheet.bind(K); K.sheet = (m, c, r, o, q) => K.geo(m, sheetGeo(r, turned(r, o)), c, q); const turned = (r, o) => { const g = sheetGeo(r, false), N = g.attributes.normal, P = g.attributes.position; let q = 0; for (let i = 0; i < N.count; i++) q += N.getX(i) * (o[0] - P.getX(i)) + N.getY(i) * (o[1] - P.getY(i)) + N.getZ(i) * (o[2] - P.getZ(i)); return q < 0; };
-  inside(1.27, 3.55, side0, 8); inside(3.55, H, t => [...lip(t), ...floor(TOP, CW)], 2); K.sheet = flip;
+  inside(1.27, 3.55, side0, 8); inside(3.53, H, t => [...lip(t), ...floor(TOP, CW - 0.018)], 2); K.sheet = flip;
   const wall = (x0, x1, y0, y1, z, dir, sh = (x, y) => 0.72 + 0.28 * smooth(y0, y0 + 0.12, y)) => { const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0, 4, 5); if (dir < 0) g.rotateY(Math.PI); g.translate((x0 + x1) / 2, (y0 + y1) / 2, z); K.geo('gel', g, GEL, { uv: plan, shade: sh }); };
   for (const s of [1, -1]) { const c = Math.min(s * DOOR, s * (CW + 0.03)), d = Math.max(s * DOOR, s * (CW + 0.03)); wall(c, d, SOLE, sheer(CAB0) + 0.03, 1.272, 1); }
   // the raised moulding: wide aft, cut corners forward, a groove round its lid, and an inspection cover to port
@@ -140,14 +140,14 @@ export function deckwork(model, spec) {
     const aft = (x0, x1) => panel((u, k) => { const x = lerp(x0, x1, k), e = edge(x) - 0.13, i = CW + 0.09, y = lerp(i, e, u), q = (y - CW - 0.03) / (edge(x) - CW - 0.03); return [s * y, deckY(x) - 0.02 * q + 0.003, -x]; }, Math.abs(x1 - x0), 0.4); aft(-1.76, -3.5);
     const fore = (x0, x1, inn, n = 12) => panel((u, k) => { const x = lerp(x0, x1, k), e = edge(x), y = lerp(inn(x), Math.max(inn(x) + 0.05, e - 0.14), u); return [s * y, sheer(x) + cam(y, e) + 0.004, -x]; }, Math.abs(x1 - x0), 0.35, n, 3); fore(-1.32, -0.62, x => cw(x) + 0.07); fore(0.62, 1.5, x => cw(x) + 0.09); fore(1.95, 2.42, () => 0.05); fore(2.5, 3.2, () => 0.05);
   }
-  model.body.add(K.mesh(), B.mesh()); model.roofAt = roof; model.roofH = (x, y) => roof(x, Math.acos(Math.pow(Math.min(0.999, Math.abs(y) / cw(x)), 1 / 0.62)))[1];
+  model.parts = { B, K }; model.roofAt = roof; model.roofH = (x, y) => roof(x, Math.acos(Math.pow(Math.min(0.999, Math.abs(y) / cw(x)), 1 / 0.62)))[1];
 }
 // normals as they were before triangles were cut away
 function gNormals(g) { const n = g.toNonIndexed(); return n; }
 
 // ---- fittings
 export function hardware(model, spec) {
-  const B = new Builder(), K = new Skin(), F = new Builder(), L = new Skin(), ed = x => skin(spec, x, 1) - 0.05, top = model.cabTop; // F and L: too small to see from afar
+  const { B, K } = model.parts, F = new Builder(), L = new Skin(), ed = x => skin(spec, x, 1) - 0.05, top = model.cabTop; // F and L: too small to see from afar
   const screws = (x, y, z, dx, dz) => { for (const a of [1, -1]) for (const b of [1, -1]) F.bar('metal', '#8b9296', [x + a * dx, y, z + b * dz], [x + a * dx, y + 0.004, z + b * dz], 0.006, 0.005, 6); };
   for (const s of [1, -1]) {
     // white moulded toe strip from the pulpit to the quarter, open for the water to run off
@@ -192,7 +192,7 @@ export function hardware(model, spec) {
   // stem: bow plate with the forestay tang, round fender on the bow, its lashing
   B.box('gloss', WHITE, 0, 1.03, -3.93, 0.1, 0.05, 0.2); F.box('metal', STEEL, 0, 1.062, -3.95, 0.012, 0.075, 0.05); F.bar('metal', '#8b9296', [-0.014, 1.08, -3.95], [0.014, 1.08, -3.95], 0.007, 0.007, 8); /* the black bowsprit, pulled in */ B.bar('gloss', BLACK, [0, 0.84, -3.8], [0, 0.835, -4.13], 0.056, 0.052, 18); B.bar('matte', '#2a2d30', [0, 0.835, -4.125], [0, 0.835, -4.155], 0.061, 0.058, 18); B.bar('matte', '#2a2d30', [0, 0.84, -3.97], [0, 0.84, -4.02], 0.072, 0.068, 18); K.rope('#8f969b', [[0.03, 0.8, -4.05], [0.08, 0.6, -4.01], [0.05, 0.35, -4.0], [0.02, 0.1, -3.99]], 0.007, { seg: 14 });
   for (const s of [1, -1]) { F.disc('matte', '#15181a', [s * 0.55, SOLE + 0.03, 3.538], [s * 0.55, SOLE + 0.03, 3.546], 0.022, 14); F.bar('metal', STEEL, [s * 0.55, SOLE + 0.03, 3.541], [s * 0.55, SOLE + 0.03, 3.5495], 0.027, 0.025, 14); }
-  model.body.add(B.mesh(), K.mesh()); far(model, F.mesh({ cast: false }), L.mesh({ cast: false }));
+  model.body.add(B.mesh(), K.mesh()); model.parts = null; far(model, F.mesh({ cast: false }), L.mesh({ cast: false }));
 }
 // Small things live in one group per model that switches itself off with distance, and never shows in the mirror of the water
 function far(model, ...g) { const q = new THREE.Group(); q.add(...g); q.traverse(o => { if (o.isMesh) o.layers.set(1); }); const l = new THREE.LOD(); l.addLevel(q, 0); l.addLevel(new THREE.Object3D(), NEAR, 0.08); model.body.add(l); return l; }
