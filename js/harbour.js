@@ -4,6 +4,7 @@ import { hullOutline } from './boats.js';
 import { rng } from './env.js';
 import { COASTS, ISLES, PIERS, JETTIES, TOWNS, BUOYS, FRAMES, Frame, shore, depth, openness } from './geo.js';
 import { fleet, WIDTH } from './fleet.js';
+import { SHIPS, outline } from './shipping.js';
 export { openness };
 
 export const D = Math.PI / 180;
@@ -74,6 +75,7 @@ export function buildHarbour(boat, seed = 5, venue = 'marina', far = false) {
 
   // ---- the real shore
   for (const s of W.slabs) add({ pts: s.pts.map(p => F.local(p[0], p[1])), kind: s.kind, h: s.h });
+  for (const s of SHIPS) add({ pts: outline(s).map(p => F.local(p[0], p[1])), kind: 'ship', h: 3, name: s.name }); // the big ones at their quays and anchorages
   for (const [X, Z] of W.bollards) if (inSite(X, Z)) { const p = F.local(X, Z); cleat(p[0], p[1], 1.35, 'quay', 'bollard'); }
 
   // ---- Marina Izola, pier B with finger berths near its T-head and pier C across the fairway. The T-heads are where the real ones are.
