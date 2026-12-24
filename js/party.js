@@ -58,7 +58,10 @@ export class Party {
     const spot = this.edge(); if (!spot) { this.say(this.lines?.shallow); return 'shallow'; } (this.last ||= {})[id] = ++this.count || (this.count = 1); this.asked = true; const p = this.people[id]; this.sw[id] = { ph: 'walk', t: 0, side: spot.side, stay: rnd(45, 85) }; this.C.key[id] = 'jump'; p.gaze = null; p.pose = 'stand'; p.hurry = true; p.walk(this.C.D.route([p.pos.x, p.pos.y, p.pos.z], spot.sp), spot.sp); return id;
   }
   back() { const n = Object.keys(this.sw).length; if (!n) { this.say(this.lines?.noneIn); return 0; } for (const id in this.sw) { const w = this.sw[id]; if (w.ph === 'walk') { delete this.sw[id]; this.C.key[id] = null; } else w.home = true; } this.say(this.lines?.back); this.swimT = 90; return n; }
-  overboard(id = pick(this.aboard), v = null) { const p = this.people[id]; if (!p || this.sw[id]) return; this.sw[id] = { ph: 'walk', t: 0, side: 1, stay: 6, home: true }; this.launch(id, 'leap', v); this.say(this.lines?.overboard); }
+  overboard(id = pick(this.aboard), v = null) { const p = this.people[id]; if (!p || this.sw[id]) return; this.sw[id] = { ph: 'walk', t: 0, side: 1, stay: 6, home: true }; this.launch(id, v ? 'fall' : 'leap', v); this.say(this.lines?.overboard); }
+
+  // the deck stands on edge: somebody loses the grip and slides off on the low side
+  fall() { const sim = this.R.sim, low = sim.s.roll < 0 ? -1 : 1, a = sim.toWorld(0, 0), b = sim.toWorld(0, low); this.overboard(undefined, [(b[0] - a[0]) * 3, (b[1] - a[1]) * 3]); }
 
   // a place at the rail with deep, empty water below it; the far side from the quay first
   edge() {
@@ -77,7 +80,7 @@ export class Party {
   }
   lift(v) { this.mood = clamp(this.mood + v, 0, 1); }
   events(ev) { // what the sea and the boat do to the mood
-    const L = this.lines; for (const e of ev) { const k = e.t || e.type; if (k === 'hull' && e.v > 0.3) this.lift(-0.25); else if (k === 'surf' && e.on !== false) { this.lift(0.12); this.shout(2); this.say(L?.surf); } else if (k === 'slam' && e.v > 0.4) { this.lift(0.03); const p = this.R.sim.toWorld(this.C.D.H * 0.8, 0); this.fx.splash(p[0], this.level(p[0], p[1]), p[1], 0.4 + e.v * 0.6); if (e.v > 0.6) this.laugh(1); } else if (k === 'knockdown' && this.aboard.length > 1) this.overboard(); else if (k === 'step') this.lift(0.08); }
+    const L = this.lines; for (const e of ev) { const k = e.t || e.type; if (k === 'hull' && e.v > 0.3) this.lift(-0.25); else if (k === 'surf' && e.on !== false) { this.lift(0.12); this.shout(2); this.say(L?.surf); } else if (k === 'slam' && e.v > 0.4) { this.lift(0.03); const p = this.R.sim.toWorld(this.C.D.H * 0.8, 0); this.fx.splash(p[0], this.level(p[0], p[1]), p[1], 0.4 + e.v * 0.6); if (e.v > 0.6) this.laugh(1); } else if (k === 'knockdown' && this.aboard.length > 1) this.fall(); else if (k === 'step') this.lift(0.08); }
   }
   laugh(n = 9, not = '') { for (const id of Object.keys(this.people)) if (id !== not && id !== this.C.player?.id && !this.sw[id] && n-- > 0) { this.people[id].laugh = rnd(1.3, 2.6); if (Math.random() < 0.75) this.sfx.push({ t: 'laugh', id, fem: !!this.people[id].o.fem }); } }
   shout(n) { for (const id of this.aboard) if (n-- > 0) { this.people[id].talk(0.8); this.sfx.push({ t: 'woo', id, fem: !!this.people[id].o.fem }); } }
@@ -116,7 +119,7 @@ export class Party {
   // ---- in the air, in the water and back up the ladder
   launch(id, style, v = null) {
     const p = this.people[id], w = this.sw[id], R = this.R, s = R.sim.s, B = this.m.body, G = this.m.group; p.loose(true); G.updateWorldMatrix(true, true); const at = B.localToWorld(V(p.pos.x, p.pos.y, p.pos.z)); this.group.add(p.g); p.pos.copy(at); p.face = p.wantFace = wrap(p.face - s.h); p.lean = p.pitch = 0; const b = R.sim.toBody(at.x, at.z), u = R.sim.velAt(b[0], b[1]), dir = [-Math.sin(p.face), -Math.cos(p.face)], k = style === 'dive' ? 2.7 : 2.1;
-    w.v = [u[0] + (v ? v[0] : dir[0] * k), v ? 1.6 : style === 'dive' ? 2.7 : 3.4, u[1] + (v ? v[1] : dir[1] * k)]; w.style = style; w.ph = 'air'; w.t = 0; this.tally.jumps++; const drop = at.y - this.level(at.x, at.z); w.air = (w.v[1] + Math.sqrt(w.v[1] ** 2 + 19.62 * Math.max(0.2, drop))) / 9.81; p.pose = 'leap'; p.talk(1); this.sfx.push({ t: 'woo', id, fem: !!p.o.fem });
+    w.v = [u[0] + (v ? v[0] : dir[0] * k), v ? 0.6 : style === 'dive' ? 2.7 : 3.4, u[1] + (v ? v[1] : dir[1] * k)]; w.style = style; w.ph = 'air'; w.t = 0; this.tally.jumps++; const drop = at.y - this.level(at.x, at.z); w.air = (w.v[1] + Math.sqrt(w.v[1] ** 2 + 19.62 * Math.max(0.2, drop))) / 9.81; p.pose = 'leap'; p.talk(1); this.sfx.push({ t: 'woo', id, fem: !!p.o.fem });
   }
   swim(id, w, dt, t) {
     const p = this.people[id], sim = this.R.sim, s = sim.s, D = this.C.D, K = p.K; w.t += dt; p.hurry = w.ph === 'walk';
@@ -124,8 +127,8 @@ export class Party {
     if (w.ph === 'wind') { if (sim.sog > 2.2 || this.R.crew.job && this.C.who(this.R.crew.job.id) === id) { delete this.sw[id]; this.C.key[id] = null; return; } if (w.t > 0.42) this.launch(id, pick(LEAPS[p.o.id] || ['bomb'])); return; }
     const P = p.pos, lv = this.level(P.x, P.z), v = w.v;
     if (w.ph === 'air') {
-      const u = w.t / w.air, flip = w.style === 'front' ? -1 : w.style === 'back' ? 1 : 0; if (w.style !== 'leap' && u > 0.12) p.pose = flip ? (u < 0.8 ? 'bomb' : 'star') : w.style; p.spin = flip ? flip * 2 * Math.PI * S(0.12, 0.88, u) : w.style === 'dive' ? -2.65 * S(0.1, 0.85, u) : w.style === 'star' ? 0.25 * u : 0;
-      v[1] -= 9.81 * dt; P.x += v[0] * dt; P.y += v[1] * dt; P.z += v[2] * dt; if (P.y < lv + (w.style === 'dive' ? 0.75 : 0.25)) { w.ph = 'under'; w.t = 0; const k = { dive: 0.55, bomb: 1.45, star: 1.25, leap: 0.9 }[w.style] || 1.1; this.hit(P.x + v[0] * 0.08, P.z + v[2] * 0.08, k, v); this.lift(0.1); if (flip) p.spin = 0; v[1] = Math.max(v[1], -4.2); } return;
+      const u = w.t / w.air, flip = w.style === 'front' ? -1 : w.style === 'back' ? 1 : 0; if (w.style !== 'leap' && w.style !== 'fall' && u > 0.12) p.pose = flip ? (u < 0.8 ? 'bomb' : 'star') : w.style; p.spin = flip ? flip * 2 * Math.PI * S(0.12, 0.88, u) : w.style === 'dive' ? -2.65 * S(0.1, 0.85, u) : w.style === 'star' ? 0.25 * u : w.style === 'fall' ? 1.1 * S(0, 1, u) : 0;
+      v[1] -= 9.81 * dt; P.x += v[0] * dt; P.y += v[1] * dt; P.z += v[2] * dt; if (P.y < lv + (w.style === 'dive' ? 0.75 : 0.25)) { w.ph = 'under'; w.t = 0; const k = { dive: 0.55, bomb: 1.45, fall: 1.35, star: 1.25, leap: 0.9 }[w.style] || 1.1; this.hit(P.x + v[0] * 0.08, P.z + v[2] * 0.08, k, v); this.lift(0.1); if (flip) p.spin = 0; v[1] = Math.max(v[1], -4.2); } return;
     }
     if (w.ph === 'climb') return this.climb(id, w, dt);
     // afloat. The current carries everybody the same, so speeds are through the water
