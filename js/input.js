@@ -26,10 +26,10 @@ export class Input {
   lineDown(id, how = 'haul') { if (!this.enabled || !id || this.press[id]) return; const crew = this.round.crew; if (!crew.line(id)) { if (how === 'haul') this.tell('line', { id, result: crew.request(id) }); return; } this.press[id] = { t: 0, how }; if (how === 'ease') crew.haul(id, -1); }
   lineUp(id) { const p = this.press[id]; if (!p) return; delete this.press[id]; const crew = this.round.crew; if (p.how === 'haul' && p.t < HOLD) { crew.tighten(id); this.tell('line', { id, result: 'tighten' }); } else crew.haul(id, 0); }
   letGo(id) { if (!this.enabled) return; const crew = this.round.crew; if (id === '*') { if (this.round.sim.lines.length) { crew.letGoAll(); this.tell('line', { id: '*', result: 'letgo' }); } } else if (crew.line(id) || crew.job?.id === id) { crew.letGo(id); this.tell('line', { id, result: 'letgo' }); } }
-  anchor() { if (!this.enabled) return; const s = this.round.sim, a = s.anchor; if (!a) { s.dropAnchor(); this.tell('anchor', 'drop'); } else { a.mode = a.mode === 'free' ? 'brake' : 'free'; this.tell('anchor', a.mode); } }
-  sail(which) { if (!this.enabled) return; const k = which === 'main' ? 'mainUp' : 'jibOut'; this.c[k] = !this.c[k]; this.c[which + 'At'] = null; this.tell(which, this.c[k]); }
+  anchor() { if (!this.enabled) return; if (this.round.mate) return this.round.mate.toggle(); const s = this.round.sim, a = s.anchor; if (!a) { s.dropAnchor(); this.tell('anchor', 'drop'); } else { a.mode = a.mode === 'free' ? 'brake' : 'free'; this.tell('anchor', a.mode); } }
+  sail(which) { if (!this.enabled) return; if (this.round.mate) return this.round.mate.sail(); const k = which === 'main' ? 'mainUp' : 'jibOut'; this.c[k] = !this.c[k]; this.c[which + 'At'] = null; this.tell(which, this.c[k]); }
   sheet(v) { if (!this.enabled) return; this.c.sheet = clamp(v, 0, 1); this.c.jibSheet = null; if (this.round.autoTrim) { this.round.autoTrim = false; this.tell('trim', false); } }
-  trim() { if (!this.enabled) return; this.round.autoTrim = !this.round.autoTrim; this.tell('trim', this.round.autoTrim); }
+  trim() { if (!this.enabled) return; if (this.round.mate) return this.act('travel'); this.round.autoTrim = !this.round.autoTrim; this.tell('trim', this.round.autoTrim); }
   fast(v) { const i = FAST.indexOf(this.state.fast); this.state.fast = v ?? (this.state.canFast || i > 0 ? FAST[(i + 1) % FAST.length] : 1); if (v == null && !this.state.canFast && i === 0) this.tell('fast', 'near'); }
 
   // ---- keyboard. Physical key positions, so it works on any layout
@@ -47,12 +47,14 @@ export class Input {
   }
   up(e) { this.pov?.key(e, false); const k = e.code, v = this.keys.get(k); if (v === undefined) return; this.keys.delete(k); if (typeof v === 'string') this.lineUp(v); if (k === 'KeyH') this.hold('heave', false); }
   start(d) { const c = this.c; this.stop = 0; c.run = true; /* whoever sits nearest pulls the cord */ if (c.lever === 0) { c.lever = d * IDLE; } this.moved = true; } // first press engages the gear
+  // somebody is steering right now
+  get steering() { return this.on('KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight') || !!this.held.helm || !!this.padSteer; }
   on(...k) { for (const q of k) if (this.keys.has(q)) return true; return false; }
 
   step(dt) {
     if (!this.enabled || !this.round) return; const c = this.c, h = this.held; this.gamepad(dt); for (const id in this.press) { const p = this.press[id]; p.t += dt; if (p.how === 'haul' && p.t >= HOLD) this.round.crew.haul(id, 1); }
     const up = this.on('KeyW', 'ArrowUp') - this.on('KeyS', 'ArrowDown'); if (up && !(this.stop && this.stop === up)) { const o = c.lever, n = clamp(o + up * dt * (Math.abs(o) < 0.12 ? 0.35 : 0.62), -1, 1); if (o && Math.sign(n) !== Math.sign(o) || Math.abs(n) < IDLE * 0.98 && Math.sign(o) !== up) { c.lever = 0; this.stop = up; } else c.lever = n; } if (!up) this.stop = 0;
-    const turn = this.on('KeyD', 'ArrowRight') - this.on('KeyA', 'ArrowLeft'); if (turn) { this.mid = false; this.moved = true; const back = c.wheel * turn < 0; c.wheel = clamp(c.wheel + turn * dt * (back ? 2.4 : 1.15), -1, 1); } else if (this.mid || this.centre && !h.helm) { const q = dt * 2.2; c.wheel = Math.abs(c.wheel) <= q ? 0 : c.wheel - Math.sign(c.wheel) * q; if (!c.wheel) this.mid = false; }
+    const turn = this.on('KeyD', 'ArrowRight') - this.on('KeyA', 'ArrowLeft'); if (turn) { this.mid = false; this.moved = true; const back = c.wheel * turn < 0; c.wheel = clamp(c.wheel + turn * dt * (back ? 2.4 : 1.15), -1, 1); } else if (this.mid || this.centre && !h.helm && !this.round.mate) { const q = dt * 2.2; c.wheel = Math.abs(c.wheel) <= q ? 0 : c.wheel - Math.sign(c.wheel) * q; if (!c.wheel) this.mid = false; }
     const sw = (this.on('KeyE') || h.right ? 1 : 0) - (this.on('KeyQ') || h.left ? 1 : 0) + (this.padSwing || 0) + (this.handSwing || 0); c.thruster = clamp(sw, -1, 1);
     const sh = this.on('Period') - this.on('Comma'); if (sh) this.sheet(c.sheet + sh * dt * 0.42);
   }
@@ -63,7 +65,7 @@ export class Input {
   }
   gamepad(dt) {
     if (!this.pads || !navigator.getGamepads) return; const p = [...navigator.getGamepads()].find(Boolean); this.state.pad = !!p; if (!p) return; const dz = v => Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86, b = i => !!p.buttons[i]?.pressed, edge = i => b(i) && !this.was[i];
-    const x = dz(p.axes[0] || 0); if (x) this.wheel(this.c.wheel + (x - this.c.wheel) * Math.min(1, dt * 5)); const th = (p.buttons[7]?.value || 0) - (p.buttons[6]?.value || 0); if (Math.abs(th) > 0.06) { const o = this.c.lever, n = clamp(o + th * dt * 0.7, -1, 1); if (!this.padStop) { if (o && Math.sign(n) !== Math.sign(o)) { this.c.lever = 0; this.padStop = true; } else this.c.lever = o ? n : Math.sign(th) * IDLE; } } else this.padStop = false;
+    const x = dz(p.axes[0] || 0); this.padSteer = !!x; if (x) this.wheel(this.c.wheel + (x - this.c.wheel) * Math.min(1, dt * 5)); const th = (p.buttons[7]?.value || 0) - (p.buttons[6]?.value || 0); if (Math.abs(th) > 0.06) { const o = this.c.lever, n = clamp(o + th * dt * 0.7, -1, 1); if (!this.padStop) { if (o && Math.sign(n) !== Math.sign(o)) { this.c.lever = 0; this.padStop = true; } else this.c.lever = o ? n : Math.sign(th) * IDLE; } } else this.padStop = false;
     this.padSwing = (b(5) ? 1 : 0) - (b(4) ? 1 : 0); if (edge(1)) this.neutral(); if (edge(3)) this.act('camera'); if (edge(9)) this.act('pause'); if (edge(2)) this.midships();
     if (edge(0)) { const crew = this.round.crew, d = crew.defs.find(q => !crew.line(q.id) && crew.cand[q.id]) || crew.defs.find(q => crew.line(q.id) && !crew.line(q.id).auto); if (d) { this.lineDown(d.id); this.lineUp(d.id); } } this.was = p.buttons.map(q => q.pressed);
   }

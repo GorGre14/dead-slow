@@ -6,6 +6,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 
 ## What is in it
 
+- **Just sail**: free mode for when you do not want to fuss. You steer and set the speed, the crew does the sails, the motor and the anchor, nothing breaks, and one button takes you to another place or another weather. `js/mate.js` is the crew, `js/free.js` the buttons; `game.goFree()` starts it.
 - **The coast from Koper to Piran**, built from open map data: harbours, piers, houses, cliffs, church towers, port cranes and moored boats.
 - **24 exercises**: Izola, Piran, Strunjan and Koper, a trip from Izola to Piran, free sailing along the whole coast, a summer storm off Piran, and a burja that arrives while you sail.
 - **Sea and sky**: waves that grow with wind, fetch and shelter, breaking crests, surf, rain, lightning and ten kinds of sky. `js/sea.js` holds the wave model that both the picture and the physics read.
@@ -28,6 +29,7 @@ A sailboat docking and sailing simulation in the browser, set on the Slovenian c
 - **Two crews**: the whole party of nine, dressed for the sun or, in the evening and in a burja, in jumpers and sailing jackets (Captain Toni in red bib trousers), or only dudes, who are sad because no girls came. In the exercise of that name you cheer them up.
 - **Eyes and ears**: in first person your eyes adjust to the light, the sun dazzles and leaves a mark, spray lands on your face, and every sound comes from where it is made.
 - **The night after**: bring the boat into Portorož marina at nine in the evening with everybody drunk, squeeze eight people into a pickup, drive Obala to the Alaya club and stay until sunrise. A road that moves, a patrol car with a radar, a white bar, bottles with sparklers, dancing on the beat until the fireworks go up. `js/night/` holds all of it and loads only when it starts.
+- **Showcase**: no instruments and no task, only the coast and the boat. The camera wanders between thirteen places from Koper to Portorož, in changing light and weather, a storm and a burja among them. A touch shows two buttons for three seconds, one to leave and one to go somewhere else (Esc and the right arrow on a keyboard). `js/showcase.js` holds the places and the shots.
 - **A crew** that throws lines, holds fenders, hoists sails and makes fun of Captain Toni. He says the boat is named after her two round blue fenders.
 
 ![Dancing at Alaya until the fireworks go up](docs/alaya.jpg)
@@ -88,7 +90,7 @@ On a phone every key is a button: drag the lever and the helm, tap the eye to lo
 npm test
 ```
 
-`node test/land.mjs` checks the coast `node test/ships.mjs` the big ships and `node test/wreck.mjs` what breaks and what sinks. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`. `node test/workshop.mjs` checks that every choice in the workshop really changes how she sails. `node test/ropework.mjs` checks the work by hand, `node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor.
+`node test/land.mjs` checks the coast `node test/ships.mjs` the big ships and `node test/wreck.mjs` what breaks and what sinks. An automatic skipper sails every exercise with several gust patterns, without a browser. To run a single one: `sh test/all.sh pi702 "first" "20"`. `node test/free.mjs` sails free mode in every place and weather. `node test/workshop.mjs` checks that every choice in the workshop really changes how she sails. `node test/ropework.mjs` checks the work by hand, `node test/seakeeping.mjs` checks the boat in waves, storms, current and at anchor.
 
 ## Phones
 
