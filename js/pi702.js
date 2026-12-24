@@ -134,8 +134,8 @@ export class PI702 {
     const d = ch.sub(tip), l = Math.min(0.92, Math.max(0.3, d.length())); d.normalize(); const hand = tip.clone().addScaledVector(d, l); p.reach(side, hand); this.setExt(tip, d, l);
   }
   restExt() { this.rudder.updateWorldMatrix(true, false); const tip = this.body.worldToLocal(this.rudder.localToWorld(this.tillerTip.clone())); this.setExt(tip, new THREE.Vector3(0.12, -0.1, 1).normalize(), 0.85); } // nobody holds it: it lies along the tiller
-  // l: from the tiller to the bar of the loop, where the hand is. The tube slides in and out, the loop keeps its size and stands upright
-  setExt(tip, d, l) { const { pole, loop } = this.ext.userData, z = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), x = new THREE.Vector3().crossVectors(d, z); this.ext.position.copy(tip); this.ext.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, d, z)); pole.scale.y = l - loop.userData.reach; loop.position.y = l - loop.userData.reach; }
+  // l: from the tiller to the bar of the loop, where the hand is. The tube slides in and out, the loop keeps its size and leans over, so that whoever steers sees into it
+  setExt(tip, d, l) { const { pole, loop } = this.ext.userData, z = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), x = new THREE.Vector3().crossVectors(d, z); x.multiplyScalar(0.55).addScaledVector(z, 0.835).normalize(); z.crossVectors(x, d); this.ext.position.copy(tip); this.ext.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, d, z)); pole.scale.y = l - loop.userData.reach; loop.position.y = l - loop.userData.reach; }
 
   spots(spec) { // where people can be: [x, y, z, facing, seat]
     const dk = x => sheer(x) + 0.02;
