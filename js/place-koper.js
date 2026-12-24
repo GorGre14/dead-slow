@@ -93,7 +93,7 @@ function onTheGround(M, X, R) {
 }
 
 export function build(M, R, L, layer) {
-  const X = layer('koper+'); waterfront(M, X, R, L); onTheGround(M, X, R);
+  const X = layer('near'); waterfront(M, X, R, L); onTheGround(M, X, R);
   const c = '#e6e1d5', k = new Site(M, 6253.5, -1475, 1); k.box(0, 0, 48.5, 24, -5, 16.5, c, S.CHURCH, { g: 0, nb: [7, 3], st4: [S.CHURCH, S.CHURCH, S.CHURCH, S.STONE], sd: 60 }); k.roof(0, 0, 48.5, 24, 16.5, 5.2, 0, '#ad6749', c, 0.45); k.box(31, 0.6, 15, 14.5, -5, 15, c, S.CHURCH, { g: 0, nb: [2, 1] }); k.roof(31, 0.6, 15, 14.5, 15, 3.6, 1, '#ad6749', c); k.cyl(38, 0.6, -5, 12, 5.8, 5.8, 14, c, S.CHURCH, true, { nb: 5 }); k.cyl(38, 0.6, 12, 14.4, 6.1, 0.1, 14, '#ad6749', S.TILE, false);
   for (const u of [-11.4, -4, 4, 11.4]) k.box(-24.45, u, 0.6, 1.2, 0, 16, '#efe8da', S.PAINT); k.box(-24.5, 0, 0.8, 24.6, 8.4, 9.1, '#efe8da', S.PAINT); for (const u of [-7.7, 0, 7.7]) k.arch(3, 0, 0, 24.34, u, 0.3, 5.2, 7.4, '#8f8676', 10); k.arch(3, 0, 0, 24.4, 0, 0.3, 2.4, 4.6, '#3f2c20'); k.disc(3, 0, 0, 24.34, 0, 13, 1.7, '#efe8da'); k.disc(3, 0, 0, 24.38, 0, 13, 1.3, '#23282c');
   // the city tower: grey stone, four narrow arches a side, a white parapet and a tall stone spire. 54 m to the tip
@@ -102,5 +102,5 @@ export function build(M, R, L, layer) {
   // Praetorian palace: two wings, a lower middle, swallow-tailed merlons
   const p = new Site(M, 6205, -1433.3, 10.8), w = '#ddd9cf'; p.box(-11.6, 0, 12, 15, -4, 12.2, w, S.STONE, { g: 0, cap: '#a8674a' }).box(11.6, 0, 12, 15, -4, 12.8, w, S.STONE, { g: 0, cap: '#a8674a' }).box(0, -0.8, 11.4, 13, -4, 10.8, '#e6ddc6', S.STONE, { g: 0, cap: '#a8674a' }); p.merlons(-11.6, 0, 12, 15, 12.2, '#eeebe2', { m: 1.15, gap: 0.75, hh: 1.6, tail: true, st: S.PAINT }).merlons(11.6, 0, 12, 15, 12.8, '#eeebe2', { m: 1.15, gap: 0.75, hh: 1.6, tail: true, st: S.PAINT }).merlons(0, -0.8, 11.4, 13, 10.8, '#eeebe2', { m: 1.15, gap: 0.75, hh: 1.6, tail: true, sides: [1, 0, 1, 0], st: S.PAINT });
   for (const [a, o, us] of [[-11.6, 7.55, [-3.6, 0, 3.6]], [11.6, 7.55, [-3.6, 0, 3.6]], [0, 5.75, [-3.4, 0, 3.4]]]) for (const u of us) { p.arch(0, a, 0, o, u, 6.3, 1.7, 3.6, '#f1ece0'); p.arch(0, a, 0, o + 0.04, u, 6.6, 1.05, 3, '#1c2023'); p.arch(0, a, 0, o, u, 0, 2.2, 3.9, a ? '#2a2622' : '#3a2b20'); p.arch(2, a, 0, o, u, 6.6, 1.05, 2.8, '#1c2023'); }
-  smallTower(M, 6430.5, -1417, 6.6, 24, 12, '#cfc5b0'); smallTower(M, 6695, -1556, 4, 22, -10); smallTower(layer('semedela'), 4359, -426, 4.4, 24, 20, '#e5e0d4', '#8f8a80');
+  smallTower(M, 6430.5, -1417, 6.6, 24, 12, '#cfc5b0'); smallTower(M, 6695, -1556, 4, 22, -10); smallTower(layer('semedela', 0), 4359, -426, 4.4, 24, 20, '#e5e0d4', '#8f8a80');
 }
