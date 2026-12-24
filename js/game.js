@@ -1,6 +1,7 @@
 // Puts a scenario together: harbour, wind, boat, crew and goal. No graphics here, so it runs in Node for testing.
 import { BOATS } from './boats.js';
 import { Env } from './env.js';
+import { Sea } from './sea.js';
 import { Sim } from './physics.js';
 import { buildHarbour } from './harbour.js';
 import { Crew, Goal } from './crew.js';
@@ -8,14 +9,14 @@ import { Crew, Goal } from './crew.js';
 export const DT = 1 / 120;
 const norm = a => (a % 360 + 360) % 360;
 export class Round {
-  // wind: { true: compass degrees or from: local degrees, wind, gust, shift, stream } overrides the scenario's weather, any part of it.
+  // wind: { true: compass degrees or from: local degrees, wind, gust, shift, stream, waves } overrides the scenario's weather, any part of it.
   constructor(sc, { boat = 'pi702', wind = null, t0 = 20, from = null } = {}) {
     this.sc = sc; this.b = BOATS[boat]; const venue = (from && sc.startVenue?.[from]) || sc.venue; this.from = from;
     this.H = buildHarbour(this.b, 5 + sc.id.length * 7, venue, !!sc.far); const rot = this.rot = this.H.frame.rot;
     const w = { ...sc.wind, stream: sc.stream || 0, race: sc.race || null, ...(wind || {}) }; if (wind?.from == null) w.from = norm((wind?.true ?? sc.wind.true) - rot);
     const o = sc.setup(this.H, this.b, { from, wind: w.from }); this.o = o; const g = o.goal, L = this.b.loa;
     this.H.finish([[o.start.x, o.start.z, L * 0.9], ...(g.x != null ? [[g.x, g.z, L * 0.7]] : []), ...(o.clear || [])], { far: !!sc.far });
-    this.env = new Env({ ...w, t0 }); for (let i = 0; i < 200; i++) this.env.step(0.1);
+    this.env = new Env({ ...w, t0 }); this.env.sea = new Sea({ from: w.from, wind: this.env.mean, frame: this.H.frame, scale: w.waves ?? 1 }); for (let i = 0; i < 200; i++) this.env.step(0.1);
     this.sim = new Sim({ boat: this.b, world: this.H, env: this.env, start: o.start });
     if (sc.noEngine) { this.sim.engineOk = false; this.sim.s.rpm = 0; }
     this.crew = new Crew(this.sim, this.H, o.rig, { lazyX: o.lazyX }); if (o.lines) this.crew.setup(o.lines);
