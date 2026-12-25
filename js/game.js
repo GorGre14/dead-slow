@@ -30,7 +30,7 @@ export class Round {
   get heading() { return norm(this.sim.s.h * 57.29578 + this.rot); } // true
   get windFrom() { return norm(this.env.dirNow() + this.rot); }
   step(dt = DT) {
-    if (this.autoTrim) this.trim(dt); this.hands?.step(dt); this.mate?.step(dt);
+    if (this.autoTrim) this.trim(dt); if (this.sim.ctl.dump && (!this.autoTrim || this.autoTrim === 'jib')) this.sim.ctl.dump = Math.max(0, this.sim.ctl.dump - 20 * dt); this.hands?.step(dt); this.mate?.step(dt);
     this.env.step(dt); this.sim.step(dt); this.crew.step(dt); this.time += dt; this.maxSog = Math.max(this.maxSog, this.sim.sog);
     if (this.sim.s.gear !== this._g) { if (this.sim.s.gear) this.moves++; this._g = this.sim.s.gear; }
     this.trackT -= dt; if (this.trackT <= 0) { this.trackT = this.sc.far ? 1 : 0.5; const s = this.sim.s; this.track.push([this.time, s.x, s.z, s.h, this.sim.sog]); }
@@ -39,8 +39,10 @@ export class Round {
   // The crew on the sheets: keep the sails just past luffing
   trim(dt) { const s = this.sim.s, c = this.sim.ctl; if (s.main + s.jib < 0.2) return; const A = Math.abs(s.awa) * 57.2958; const up = c.wheel * Math.sign(s.awa) > 0.5; // helm hard over towards the wind: she is trying to tack
     if (this.sim.time > 2 && s.gear === 0 && (A < 26 && s.stw < 0.75 || up && A < 38 && s.stw < 1.1)) c.backJib ||= Math.abs(c.wheel) > 0.5 && A < 38 ? Math.sign(c.wheel) : -s.side; else if (A > 40 || s.stw > 1.3 || s.gear) c.backJib = 0; // the crew holds the jib out so that it pushes the bow the way the helm wants to go, and keeps at it until she sails again
-    const want = Math.min(1, Math.max(0, 1 - (A - 21 - 5) / 77 - Math.max(0, Math.abs(s.roll) - 0.4) * 1.6)); const to = v => v + Math.max((Math.abs(s.roll) > 0.5 ? -1.1 : -0.28) * dt, Math.min(0.2 * dt, want - v)), who = this.autoTrim;
-    if (who !== 'jib') c.sheet = to(c.sheet); if (c.jibSheet != null && who !== 'main') { c.jibSheet = to(c.jibSheet); if (who === true && Math.abs(c.jibSheet - c.sheet) < 0.01) c.jibSheet = null; } }
+    const F = this.sim.flow, who = this.autoTrim, heel = Math.abs(s.roll), lie = Math.max(0, heel - 0.62) * 1.6, step = (v, w) => v + Math.max((heel > 0.55 ? -1.1 : -0.28) * dt, Math.min(0.2 * dt, Math.min(1, Math.max(0, w - lie)) - v));
+    if (who !== 'jib') { const d = Math.min(30, Math.max(0, heel - 0.33) * 130); c.dump = (c.dump || 0) + Math.max(-9 * dt, Math.min(28 * dt, d - (c.dump || 0))); } // leaning too far: spill wind from the main first
+    const sheet = s.main > 0.2 ? 1 - (F.want('main') - 4) / 78 : 1 - (F.want('jib') - 11) / 69, jib = 1 - (F.want('jib') - 11) / 69;
+    if (who !== 'jib') c.sheet = step(c.sheet, sheet); if (c.jibSheet != null && who !== 'main') { c.jibSheet = step(c.jibSheet, who === true ? c.sheet : jib); if (who === true && Math.abs(c.jibSheet - c.sheet) < 0.01) c.jibSheet = null; } }
   score() {
     const s = this.sim, w = s.wreck, broke = w.lost || w.holes.length || Object.keys(s.parts).some(k => s.parts[k] < 0.7 && (k !== 'foils' || s.b.foil)), bill = Math.round((w.state === 'afloat' && !w.over ? s.damage : 0) / 10) * 10 + (broke ? w.bill : 0), par = this.sc.par || 120;
     const hull = s.hits.filter(h => h.hull && h.v > 0.05).length, over = this.time / par;
