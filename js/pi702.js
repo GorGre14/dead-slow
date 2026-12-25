@@ -117,7 +117,7 @@ export class PI702 {
     const J = new Builder(); J.tube('matte', '#d6cfb9', [[0.12, 1.12, -3.45], [0.24, 1.13, -2.95], [0.36, 1.11, -2.3], [0.3, 1.13, -1.95]], 0.085, 24, 8); for (const z of [-3.2, -2.75, -2.3]) J.tube('rope', '#c33', [[0.1, 1.04, z], [0.18, 1.2, z], [0.4, 1.18, z], [0.42, 1.04, z]], 0.01, 10, 5); this.jibBag = J.mesh(); this.body.add(this.jibBag);
     const cloth = Q.storm && Q.cloth === 'white' ? 'storm' : Q.cloth, main = sailMaterial('main', false, cloth), jib = sailMaterial('jib', false, cloth, Q.kite), J0 = Q.kite ? [5.47, 1.02] : [3.75, 1.06], J1 = [mx + 0.06, Q.kite ? top - 0.2 : hound - 0.15], jk = Q.jibK;
     this.main = new Sail({ kind: 'main', tack: [mx - 0.07, this.boomY + 0.06], P: (Q.len - 1.1) * Q.rise, E: E - 0.05, mat: main, roach: Q.roach, top: Q.top, number: NUMBER[cloth], ink: cloth === 'hell' ? '#fff6d6' : undefined }); up.add(this.main.mesh);
-    this.jib = new Sail({ kind: 'jib', tack: J0, head: [J0[0] + (J1[0] - J0[0]) * jk, J0[1] + (J1[1] - J0[1]) * jk], E: Q.jibE, mat: jib, kite: Q.kite, number: Q.kite ? NUMBER[cloth] : null, ink: cloth === 'hell' ? '#fff6d6' : undefined }); up.add(this.jib.mesh);
+    this.jib = new Sail({ kind: 'jib', tack: J0, head: [J0[0] + (J1[0] - J0[0]) * jk, J0[1] + (J1[1] - J0[1]) * jk], E: Q.jibE, mat: jib, kite: Q.kite, J: J0[0] - mx - 0.1, number: Q.kite ? NUMBER[cloth] : null, ink: cloth === 'hell' ? '#fff6d6' : undefined }); up.add(this.jib.mesh);
     // mainsheet tackle: redrawn each frame
     this.sheets = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 1, 5), std({ color: '#d9c23a', roughness: 0.9 })); this.body.add(m); return m; });
   }
@@ -165,11 +165,11 @@ export class PI702 {
   }
 
   update(sim, dt, time) {
-    const s = sim.s, side = s.side; this.rudder.rotation.y = -s.rudder * -1; this.ob.rotation.y = (s.ob || 0); this.prop.rotation.z += s.gear * s.rpm / 60 / 2.08 * 6.28 * dt; const up = !this.low && (s.gear === 0 && !sim.engineOk || (s.main > 0.5 && s.gear === 0 && sim.sog > 1)); /* low: somebody has a hand on it */ this._t = (this._t || 0) + ((up ? 1 : 0) - (this._t || 0)) * Math.min(1, dt * 1.2); this.ob.rotation.x = -this._t * 1.05;
+    const s = sim.s; this.rudder.rotation.y = -s.rudder * -1; this.ob.rotation.y = (s.ob || 0); this.prop.rotation.z += s.gear * s.rpm / 60 / 2.08 * 6.28 * dt; const up = !this.low && (s.gear === 0 && !sim.engineOk || (s.main > 0.5 && s.gear === 0 && sim.sog > 1)); /* low: somebody has a hand on it */ this._t = (this._t || 0) + ((up ? 1 : 0) - (this._t || 0)) * Math.min(1, dt * 1.2); this.ob.rotation.x = -this._t * 1.05;
     this.vane.rotation.y = -s.awa; if (this.balls) for (const g of this.balls) { g.rotation.z = -this.body.rotation.z * 0.9; g.rotation.x = Math.max(-0.02, -this.body.rotation.x) + 0.02 * Math.sin(time * 1.3 + g.position.x); }
     for (const g of this.arms) { const k = s.wings || 0; g.rotation.z = g.userData.side * 2.55 * (1 - k * k * (3 - 2 * k)); }
     const st = s.main < 0.03; this.boom.rotation.y = (st ? 0 : s.boom / 57.2958) * -1; this.flake.visible = s.main < 0.55; this.flake.scale.y = Math.max(0.2, 1 - s.main * 1.4); this.jibBag.visible = s.jib < 0.3;
-    this.main.update(s.main, st ? 0 : s.boom, s.mainAoa || 0, side, s.aws || 0, time); this.jib.update(s.jib, s.clew, s.jibAoa || 0, side, s.aws || 0, time);
+    this.main.update(sim, s.main, st ? 0 : s.boom, time); this.jib.update(sim, s.jib, s.clew, time);
     this.trim.update(sim, dt, time);
     const a = this.boom.rotation.y, E = this.E - 0.55; const top = new THREE.Vector3(Math.sin(a) * E, this.boomY - 0.05, -this.mx + 0.08 + Math.cos(a) * E); this.sheets.forEach((m, i) => { const b = new THREE.Vector3((i ? 0.12 : -0.12), SOLE + 0.06, 3.05), d = top.clone().sub(b), l = d.length(); m.position.copy(b).addScaledVector(d, 0.5); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); });
   }

@@ -5,14 +5,14 @@
 //   slip(id, on)        let it run through the hands, under control
 //   fling(id)           let go of it altogether
 //   load(id)            newtons on the rope in your hands
-//   ids: 'main', 'jib' (sheets), 'mainUp', 'jibUp' (halyards), 'chain', or the id of a mooring line
+//   ids: 'main', 'jib' (sheets), 'kicker', 'backstay' (js/trim.js), 'mainUp', 'jibUp' (halyards), 'chain', or the id of a mooring line
 import { G, KN } from './boats.js';
 import { bedAt } from './anchor.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), D = 180 / Math.PI;
 export const ARM = 430; // what two hands hold for a while, newtons
 // metres of rope from right out to right in, or from deck to masthead, on Blue Balls. A bigger boat has more of it and bigger winches.
-const ROPE = { main: 8, jib: 4.6, mainUp: 8.8, jibUp: 7.4 };
+const ROPE = { main: 8, jib: 4.6, mainUp: 8.8, jibUp: 7.4, kicker: 1.4, backstay: 1.2 }; // the last two: from slack to bar tight
 
 export class Ropework {
   constructor(round) { this.R = round; this.sim = round.sim; this.b = round.b; this.bank = {}; this.run = {}; this.gain = {}; this.k = round.b.loa / 8; this.gear = Math.pow(round.b.mainA / 16.5, 1.25); this.tries = 0; this.need = 0; this.free = 0; this.auto = null; this.burnT = 0; this.shore = null; }
@@ -25,6 +25,8 @@ export class Ropework {
     if (id === 'jib') return q * b.jibA * s.jib * (0.08 + fill(s.jibAoa)) * 0.62 / 2 / g + 8; // two turns round the winch
     if (id === 'mainUp') return (9 * G * s.main + 14 + q * b.mainA * s.main * fill(s.mainAoa) * 0.2) / g + (s.main > 0.95 ? 150 : 0); // cloth, friction in a full sail, and the last hand's breadth
     if (id === 'jibUp') return (6 * G * s.jib + 12 + q * b.jibA * s.jib * fill(s.jibAoa) * 0.18) / g + (s.jib > 0.95 ? 120 : 0);
+    if (id === 'kicker') return 15 + q * b.mainA * s.main * fill(s.mainAoa) * 0.1 / g + 150 * this.get(id) ** 3; // eight parts, stiff at the end
+    if (id === 'backstay') return 30 + (120 + q * b.jibA * s.jib * 0.12) * this.get(id) ** 2 / g;
     if (id === 'chain') { const a = this.sim.anchor; return a ? (a.set ? a.tension : 60) * 0.8 / this.k ** 2 + 13 * Math.min(a.depth, a.out) : 0; }
     const l = this.sim.lines.find(l => l.id === id); return l ? l.tension : 0;
   }
@@ -34,6 +36,7 @@ export class Ropework {
   // ---- what the hands do
   take(id) { // the crew keeps the other sheet
     const c = this.sim.ctl, R = this.R; if (id === 'main' || id === 'jib') { c.jibSheet ??= c.sheet; const o = id === 'main' ? 'jib' : 'main'; R.autoTrim = R.autoTrim === true || R.autoTrim === o ? o : false; }
+    if (id === 'kicker' || id === 'backstay') c[id] ??= this.get(id);
     if (id === 'mainUp') c.mainAt ??= this.sim.s.main; if (id === 'jibUp') c.jibAt ??= this.sim.s.jib; if (id === 'chain' && this.sim.anchor?.set) this.sim.anchor.mode = 'brake';
   }
   drop(id) { this.run[id] = 0; this.bank[id] = 0; if (id === 'chain' && this.sim.anchor) this.sim.anchor.haul = 0; if (id === 'mainUp' || id === 'jibUp') this.home(id); }
@@ -43,8 +46,8 @@ export class Ropework {
     this.bank[id] = 0; if (id === 'chain') { if (this.sim.anchor?.set) this.sim.anchor.mode = 'free'; } else if (id in ROPE) this.run[id] = 2; else this.R.crew.letGo(id);
     if (id in ROPE) this.say({ t: 'whizz', id });
   }
-  get(id) { const c = this.sim.ctl; return id === 'main' ? c.sheet : id === 'jib' ? c.jibSheet ?? c.sheet : id === 'mainUp' ? c.mainAt ?? this.sim.s.main : c.jibAt ?? this.sim.s.jib; }
-  put(id, v) { const c = this.sim.ctl; v = clamp(v, 0, 1); if (id === 'main') c.sheet = v; else if (id === 'jib') c.jibSheet = v; else if (id === 'mainUp') { c.mainAt = v; c.mainUp = v > 0.5; } else { c.jibAt = v; c.jibOut = v > 0.5; } }
+  get(id) { const c = this.sim.ctl, h = this.sim.shape; return id === 'kicker' ? c.kicker ?? h.main.set.kicker : id === 'backstay' ? c.backstay ?? h.main.set.flat : id === 'main' ? c.sheet : id === 'jib' ? c.jibSheet ?? c.sheet : id === 'mainUp' ? c.mainAt ?? this.sim.s.main : c.jibAt ?? this.sim.s.jib; }
+  put(id, v) { const c = this.sim.ctl; v = clamp(v, 0, 1); if (id === 'kicker' || id === 'backstay') c[id] = v; else if (id === 'main') c.sheet = v; else if (id === 'jib') c.jibSheet = v; else if (id === 'mainUp') { c.mainAt = v; c.mainUp = v > 0.5; } else { c.jibAt = v; c.jibOut = v > 0.5; } }
   home(id) { const v = this.get(id); if (v > 0.985) this.put(id, 1); else if (v < 0.03) this.put(id, 0); }
   anchorOver() { const sim = this.sim; if (sim.anchor || sim.depth > 40) return false; sim.dropAnchor(); return true; }
   get bottom() { const s = this.sim.s; return bedAt(this.sim.world, s.x, s.z).name; }
