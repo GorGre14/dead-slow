@@ -1,20 +1,125 @@
 <!DOCTYPE html>
-<title>Dead Slow</title>
-<meta name="claude:search" content="A 3D sailboat docking and sailing simulator set in the real harbours of Koper, Izola, Strunjan and Piran on the Slovenian coast. You drive a small sport boat with tiller and outboard, or a larger yacht, through eighteen berthing and sailing exercises with wind, gusts, mooring lines, anchor and sails, or sail the whole coast freely. Also described as a boat parking game, yacht mooring trainer or sailing simulator.">
+<title>Blue Balls</title>
+<meta name="claude:search" content="A 3D sailing game on the Slovenian coast, from Koper to Piran. You and your friends take a small blue sailing boat out to party, race, park, ride storms, hit rocks and get rescued, in first person or from outside, or just sail wherever you like. Boats, sails, weather and crew can be changed. It opens on a title screen over the live sea. Also described as Dead Slow, a sailing simulator, boat party game or hell yeah simulator.">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Blue Balls">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Barlow+Condensed:wght@600;700&family=Libre+Caslon+Text:ital@1&display=swap">
+<link rel="preload" href="css/shrikhand.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/game.css">
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js" } }</script>
+<link rel="stylesheet" href="css/menu.css">
+<link rel="stylesheet" href="css/phone.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js" } }</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.core.min.js" crossorigin>
+<!-- every script at once, instead of one finding the next. A missing name here only costs time -->
+<link rel="modulepreload" href="js/kit.js">
+<link rel="modulepreload" href="js/boats.js">
+<link rel="modulepreload" href="js/game.js">
+<link rel="modulepreload" href="js/scenarios.js">
+<link rel="modulepreload" href="js/pilot.js">
+<link rel="modulepreload" href="js/geo.js">
+<link rel="modulepreload" href="js/sky.js">
+<link rel="modulepreload" href="js/water.js">
+<link rel="modulepreload" href="js/weather.js">
+<link rel="modulepreload" href="js/post.js">
+<link rel="modulepreload" href="js/land.js">
+<link rel="modulepreload" href="js/town.js">
+<link rel="modulepreload" href="js/ships.js">
+<link rel="modulepreload" href="js/life.js">
+<link rel="modulepreload" href="js/world.js">
+<link rel="modulepreload" href="js/pi702.js">
+<link rel="modulepreload" href="js/yachts.js">
+<link rel="modulepreload" href="js/company.js">
+<link rel="modulepreload" href="js/coach.js">
+<link rel="modulepreload" href="js/fx.js">
+<link rel="modulepreload" href="js/cams.js">
+<link rel="modulepreload" href="js/pov.js">
+<link rel="modulepreload" href="js/revel.js">
+<link rel="modulepreload" href="js/spray.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/senses.js">
+<link rel="modulepreload" href="js/hearing.js">
+<link rel="modulepreload" href="js/tunes.js">
+<link rel="modulepreload" href="js/mix.js">
+<link rel="modulepreload" href="js/score.js">
+<link rel="modulepreload" href="js/clips.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/settings.js">
+<link rel="modulepreload" href="js/input.js">
+<link rel="modulepreload" href="js/human.js">
+<link rel="modulepreload" href="js/env.js">
+<link rel="modulepreload" href="js/sea.js">
+<link rel="modulepreload" href="js/physics.js">
+<link rel="modulepreload" href="js/trim.js">
+<link rel="modulepreload" href="js/aero.js">
+<link rel="modulepreload" href="js/harbour.js">
+<link rel="modulepreload" href="js/crew.js">
+<link rel="modulepreload" href="js/coast.js">
+<link rel="modulepreload" href="js/fleet.js">
+<link rel="modulepreload" href="js/town-kit.js">
+<link rel="modulepreload" href="js/town-marks.js">
+<link rel="modulepreload" href="js/shipping.js">
+<link rel="modulepreload" href="js/port.js">
+<link rel="modulepreload" href="js/folk.js">
+<link rel="modulepreload" href="js/sails.js">
+<link rel="modulepreload" href="js/people.js">
+<link rel="modulepreload" href="js/party.js">
+<link rel="modulepreload" href="js/banter.js">
+<link rel="modulepreload" href="js/bodies.js">
+<link rel="modulepreload" href="js/party-fx.js">
+<link rel="modulepreload" href="js/moves.js">
+<link rel="modulepreload" href="js/drunk.js">
+<link rel="modulepreload" href="js/nonsense.js">
+<link rel="modulepreload" href="js/chart.js">
+<link rel="modulepreload" href="js/ui-play.js">
+<link rel="modulepreload" href="js/ui-kit.js">
+<link rel="modulepreload" href="js/device.js">
+<link rel="modulepreload" href="js/seakeeping.js">
+<link rel="modulepreload" href="js/anchor.js">
+<link rel="modulepreload" href="js/grips.js">
+<link rel="modulepreload" href="js/workshop.js">
+<link rel="modulepreload" href="js/wreck.js">
+<link rel="modulepreload" href="js/cull.js">
+<link rel="modulepreload" href="js/night/route.js">
+<link rel="modulepreload" href="js/place-piran.js">
+<link rel="modulepreload" href="js/site.js">
+<link rel="modulepreload" href="js/place-strunjan.js">
+<link rel="modulepreload" href="js/place-izola.js">
+<link rel="modulepreload" href="js/place-koper.js">
+<link rel="modulepreload" href="js/place-portoroz.js">
+<link rel="modulepreload" href="js/beach.js">
+<link rel="modulepreload" href="js/palms.js">
+<link rel="modulepreload" href="js/pi702-detail.js">
+<link rel="modulepreload" href="js/tailor.js">
+<link rel="modulepreload" href="js/drinks.js">
+<link rel="modulepreload" href="js/sos.js">
+<link rel="modulepreload" href="js/rescue.js">
+<link rel="modulepreload" href="js/wreck-view.js">
+<link rel="modulepreload" href="js/deep.js">
+<link rel="modulepreload" href="js/swimmer.js">
+<link rel="modulepreload" href="js/hands.js">
+<link rel="modulepreload" href="js/ropework.js">
+<link rel="modulepreload" href="js/touch.js">
+<link rel="modulepreload" href="js/showcase.js">
+<link rel="modulepreload" href="js/koper-map.js">
+<link rel="modulepreload" href="js/koper-street.js">
+<link rel="modulepreload" href="js/cast.js">
+<link rel="modulepreload" href="js/mate.js">
+<link rel="modulepreload" href="js/free.js">
+<link rel="modulepreload" href="js/tales.js">
 <main id="app">
   <canvas id="scene" aria-label="Three-dimensional view of the boat and the harbour"></canvas>
   <div id="ui"></div>
-  <div id="loading" role="status">
+  <div id="loading" class="blue" role="status">
     <div>
-      <h1>Dead Slow</h1>
+      <h1>Blue Balls</h1>
       <p id="loading-step">Fetching the chart</p>
       <progress id="loading-bar" max="100" aria-label="Loading"></progress>
       <noscript><p>This game needs JavaScript.</p></noscript>
@@ -29,7 +134,7 @@
   if (!ok) stop('This game draws the harbour with WebGL 2, and this browser does not offer it. Try a current version of Chrome, Edge, Safari or Firefox, with hardware acceleration switched on.');
   else if (!HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) stop('This browser is too old for the game. Any browser from 2023 or later will do.');
   else {
-    const files = 30, seen = () => performance.getEntriesByType('resource').filter(r => /\.js(\?|$)/.test(r.name)); let last = '';
+    const files = 98, seen = () => performance.getEntriesByType('resource').filter(r => /\.js(\?|$)/.test(r.name)); let last = '';
     const tick = () => { if (window.dsStopped || !document.getElementById('loading')) return; const r = seen(), kb = Math.round(r.reduce((s, q) => s + (q.decodedBodySize || q.encodedBodySize || 0), 0) / 1024); if (last === '' || step.textContent === last) { last = r.length ? `Fetching the chart, ${r.length} files${kb ? `, ${kb} kB` : ''}` : 'Fetching the chart'; step.textContent = last; bar.value = Math.min(80, r.length / files * 80); } else bar.value = Math.min(97, bar.value + 3.5); setTimeout(tick, 200); }; tick();
     addEventListener('error', e => { const f = e.target && e.target.src; if (f) stop('A file did not arrive: ' + f.split('/').pop() + '. Check the connection and reload the page.'); }, true);
     addEventListener('unhandledrejection', e => { if (document.getElementById('loading') && /import|module|fetch/i.test(String(e.reason))) stop('A part of the game did not arrive. Check the connection and reload the page.'); });

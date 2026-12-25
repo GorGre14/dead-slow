@@ -4,7 +4,7 @@ import { std, canvasTex } from './kit.js';
 import { rng } from './env.js';
 
 // What a surface is. The fragment shader draws accordingly.
-export const S = { OLD: 0, VILLA: 1, BLOCK: 2, HALL: 3, STONE: 4, TILE: 5, FLAT: 6, SHOP: 7, CHURCH: 8, PLAIN: 9, PAINT: 10, GLOW: 11, STRIPE: 12 };
+export const S = { OLD: 0, VILLA: 1, BLOCK: 2, HALL: 3, STONE: 4, TILE: 5, FLAT: 6, SHOP: 7, CHURCH: 8, PLAIN: 9, PAINT: 10, GLOW: 11, STRIPE: 12, BOX: 13, HULL: 14, CABIN: 15, POND: 16 };
 export const FH = 2.95; // storey height
 
 // ---- the one material
@@ -23,6 +23,17 @@ void town(inout vec3 c, inout float rough, inout vec3 emi){
     if (!gl_FrontFacing) { c = vec3(.17, .125, .09); return; }
     float t = texture2D(uTile, vec2(q.x / 1.76, q.y / 2.6)).r; float near = exp(-max(fw.x, fw.y) * 5.); c *= mix(1., .42 + 1.12 * t, .35 + .65 * near); c *= .78 + .44 * n1.r; c = mix(c, vec3(.50, .36, .25), smoothstep(.46, .86, n1.g * .3 + n2.g * .7) * .32); c *= .86 + .28 * n2.r; c = mix(c, c * vec3(.62, .66, .55), smoothstep(.6, .85, n2.b) * .3);
     float ridge = cov(H - q.y, .13, fw.y); c = mix(c, base * 1.18, ridge * .7); c *= 1. - .35 * cov(q.y, .1, fw.y); return; }
+  if (st == 13.) { // stacked containers: a colour per box, ribbed steel, corner posts, door bars on the short ends
+    float lv = floor(max(q.y, 0.) / 2.6), y = q.y - lv * 2.6, h = hs(vec2(lv * 3.7 + sd, sd * .31 + floor(q.x / 12.35))), g = hs(vec2(sd + lv, h * 9.)); vec3 k = h < .2 ? vec3(.36, .055, .035) : h < .36 ? vec3(.03, .09, .23) : h < .48 ? vec3(.52, .20, .035) : h < .58 ? vec3(.035, .19, .11) : h < .72 ? vec3(.50, .50, .47) : h < .82 ? vec3(.20, .035, .05) : h < .92 ? vec3(.055, .28, .36) : vec3(.62, .42, .04);
+    k *= .75 + .45 * n1.r; k = mix(k, vec3(.19, .085, .04), smoothstep(.62, .85, n2.g) * .55); float X = mod(q.x, 12.35), near = exp(-fw.x * 9.);
+    if (W < 3.) { k *= 1. - .45 * near * max(cov(abs(X - W * .5) - .45, .05, fw.x), cov(X - W * .5, .03, fw.x)); } else { k *= 1. - .34 * near * step(.5, fract(X / .28)); float lg = cov(X - 3.2, 1.9, fw.x) * cov(y - 1.6, .42, fw.y) * step(.45, g) * step(.35, hs(floor(vec2(X, y) / vec2(.55, .9)) + sd)); k = mix(k, vec3(.72), lg * .8); }
+    k *= 1. - .6 * cov(y, .08, fw.y); k *= 1. - .3 * cov(y - 2.6, .1, fw.y); c = k; rough = .62; return; }
+  if (st == 14.) { // plated steel: weld seams, a few streaks of rust from the scuppers
+    float pl = max(cov(fract(q.x / 9.) - .5, .004, fw.x / 9.), cov(fract(q.y / 2.6) - .5, .01, fw.y / 2.6)); c *= .88 + .24 * n1.r; c *= 1. - .16 * pl * exp(-fw.x * 3.); float sk = texture2D(uTn, vec2(q.x * .11 + sd, q.y * .012)).g; c = mix(c, vec3(.20, .085, .035), smoothstep(.60, .82, sk) * .42 * fract(sd * .37)); rough = .38; return; }
+  if (st == 16.) { c *= .85 + .3 * n2.g; rough = .07 + .05 * n1.r; return; } // still water
+  if (st == 15.) { // white superstructure: a row of square windows to every deck, lit at night
+    float nf = max(vS.w, 1.), nb = max(vS.z, 1.), fh = H / nf, cw = W / nb, iu = floor(q.x / cw), iv = floor(q.y / fh); vec2 p = vec2(q.x - (iu + .5) * cw, q.y - (iv + .55) * fh); float r = hs(vec2(iu + sd * 3., iv + sd)), g = cov(p.x, cw * .33, fw.x) * cov(p.y, fh * .21, fw.y) * step(0., q.y), far = smoothstep(.35, .9, fw.x / cw); g = mix(g, .28, far);
+    c *= .9 + .16 * n1.r; c *= 1. - .3 * cov(q.y - iv * fh, .06, fw.y); c = mix(c, vec3(.022, .032, .042), g); emi += warm * g * uNight * step(.35, mix(r, 1., far)) * .9; rough = mix(.45, .12, g); return; }
   if (st == 6.) { c *= .8 + .4 * n1.r; c *= .9 + .2 * n2.g; return; }
   float ao = 1. - vC.a * .62 * exp(-max(q.y, 0.) / 4.2); float eave = 1. - .34 * exp(-max(H - q.y, 0.) / .42) * step(q.y, H + .05);
   if (st == 4. || st == 12.) { // squared limestone
@@ -66,7 +77,7 @@ const lin = new THREE.Color(), cache = new Map();
 export const rgb = (hex, k = 1) => { let c = cache.get(hex); if (!c) { lin.set(hex); c = [Math.sqrt(lin.r) * 255, Math.sqrt(lin.g) * 255, Math.sqrt(lin.b) * 255]; cache.set(hex, c); } return k === 1 ? c : [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)]; };
 export class Merge {
   constructor(n = 1024) { this.n = 0; this.m = 0; this.alloc(n); this.lo = [1e9, 1e9, 1e9]; this.hi = [-1e9, -1e9, -1e9]; }
-  alloc(n) { const o = this.pos ? this : null, g = (T, k, a) => { const b = new T(n * k); if (a) b.set(a); return b; }; this.pos = g(Float32Array, 3, o?.pos); this.nor = g(Int8Array, 4, o?.nor); this.col = g(Uint8Array, 4, o?.col); this.sty = g(Uint8Array, 4, o?.sty); this.wal = g(Int16Array, 4, o?.wal); this.idx = g(Uint32Array, 2, o?.idx); this.cap = n; }
+  alloc(n) { const o = this.pos ? this : null, g = (T, k, a) => { const b = new T(n * k); if (a) b.set(a); return b; }; this.pos = g(Float32Array, 3, o?.pos); this.nor = g(Int8Array, 4, o?.nor); this.col = g(Uint8Array, 4, o?.col); this.sty = g(Uint8Array, 4, o?.sty); this.wal = g(Int16Array, 4, o?.wal); if (!o || o.idx.length < n * 2) this.idx = g(Uint32Array, 2, o?.idx); this.cap = n; }
   v(x, y, z, nx, ny, nz, c, ao, st, sd, nb, nf, u, v, W, H) { const i = this.n++; if (i >= this.cap) this.alloc(this.cap * 2); const a = i * 3, b = i * 4; this.pos[a] = x; this.pos[a + 1] = y; this.pos[a + 2] = z; this.nor[b] = nx * 127; this.nor[b + 1] = ny * 127; this.nor[b + 2] = nz * 127; this.col[b] = c[0]; this.col[b + 1] = c[1]; this.col[b + 2] = c[2]; this.col[b + 3] = ao * 255; this.sty[b] = st; this.sty[b + 1] = sd; this.sty[b + 2] = nb; this.sty[b + 3] = nf; this.wal[b] = u * 64; this.wal[b + 1] = v * 64; this.wal[b + 2] = W * 64; this.wal[b + 3] = H * 64; const l = this.lo, h = this.hi; if (x < l[0]) l[0] = x; if (y < l[1]) l[1] = y; if (z < l[2]) l[2] = z; if (x > h[0]) h[0] = x; if (y > h[1]) h[1] = y; if (z > h[2]) h[2] = z; return i; }
   tri(a, b, c) { if (this.m + 3 > this.idx.length) { const o = this.idx; this.idx = new Uint32Array(o.length * 2); this.idx.set(o); } this.idx[this.m++] = a; this.idx[this.m++] = b; this.idx[this.m++] = c; }
   // wall from (x0,z0) to (x1,z1), left to right as seen from outside; y0 is the ground floor, H the height drawn on

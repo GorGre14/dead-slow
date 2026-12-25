@@ -1,0 +1,24 @@
+// Fireworks over the bay, sparklers on a bottle, and confetti. One cloud of points for all of it.
+import * as THREE from 'three';
+import { glow } from './street.js';
+
+const N = 2600, rnd = (a, b) => a + Math.random() * (b - a);
+export class Fire {
+  constructor(group, sound) {
+    this.sound = sound; this.pos = new Float32Array(N * 3); this.col = new Float32Array(N * 3); this.size = new Float32Array(N); this.v = new Float32Array(N * 3); this.q = Array.from({ length: N }, () => ({ life: 0 })); this.i = 0; this.up = []; this.c = new THREE.Color(); this.flash = 0;
+    const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('size', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
+    const m = new THREE.ShaderMaterial({ uniforms: { t: { value: glow() }, uH: { value: 720 } }, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute float size; uniform float uH; varying vec3 vC; void main(){ vC = color; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = size > 0. ? clamp(size * projectionMatrix[1][1] * uH / max(-p.z, .1), 1.5, 90.) : 0.; }', fragmentShader: 'uniform sampler2D t; varying vec3 vC; void main(){ gl_FragColor = vec4(vC, texture2D(t, gl_PointCoord).a); }' });
+    this.mesh = new THREE.Points(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 11; this.mesh.onBeforeRender = r => { m.uniforms.uH.value = (r.getRenderTarget() || r.domElement).height; }; group.add(this.mesh);
+  }
+  add(x, y, z, vx, vy, vz, T, s, [r, g, b], o = {}) { const k = this.i = (this.i + 1) % N, i = k * 3, q = this.q[k]; this.pos[i] = x; this.pos[i + 1] = y; this.pos[i + 2] = z; this.v[i] = vx; this.v[i + 1] = vy; this.v[i + 2] = vz; q.life = q.T = T; q.s = s; q.r = r; q.g = g; q.b = b; q.drag = o.drag ?? 0.9; q.grav = o.grav ?? 3.2; q.tw = o.tw || 0; }
+  rgb(h, s = 0.95, l = 0.55, k = 2.4) { this.c.setHSL(h % 1, s, l).multiplyScalar(k); return [this.c.r, this.c.g, this.c.b]; }
+  rocket(x, z, y = -1, top = rnd(42, 70)) { this.up.push({ x, y, z, vy: Math.sqrt(2 * 7 * top), vx: rnd(-2, 2), top: y + top, h: Math.random(), kind: Math.floor(rnd(0, 4)) }); this.sound?.mix.shot('club/rocket', .16) || this.sound?.puff(1400, 2, 0.8, 0.05, 'bandpass', 0, 0.2); }
+  burst(r) { const n = 130, sp = rnd(13, 19), h2 = r.h + rnd(0.3, 0.6); this.flash = 1; this.hue = r.h; for (let i = 0; i < n; i++) { const u = rnd(-1, 1), a = rnd(0, 6.283), w = Math.sqrt(1 - u * u), ring = r.kind === 1 ? [Math.cos(a), 0.25 * Math.sin(a), Math.sin(a)] : [w * Math.cos(a), u, w * Math.sin(a)], s = sp * (r.kind === 2 ? rnd(0.4, 1) : rnd(0.92, 1)); this.add(r.x, r.y, r.z, ring[0] * s, ring[1] * s, ring[2] * s, r.kind === 3 ? rnd(2.4, 3.6) : rnd(1.3, 2.2), 0.85, r.kind === 3 ? this.rgb(0.11, 0.9, 0.55, 2.6) : this.rgb(i % 3 ? r.h : h2), { drag: r.kind === 3 ? 0.75 : 1.05, tw: r.kind === 2 ? 1 : 0 }); } const S = this.sound; if (S && !S.mix.shot('club/burst', .54, { vary: .12, delay: .12, gap: .1 })) { S.puff(120, 0.6, 1.3, 0.75, 'lowpass', 0.12, 0.01); S.tone(80, 34, 0.7, 0.5, 'sine', 0.12); S.puff(2600, 0.5, 1.1, r.kind === 2 ? 0.2 : 0.06, 'highpass', 0.5, 0.15); } }
+  sparkle(x, y, z, n = 3) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.283); this.add(x, y, z, Math.cos(a) * rnd(0.2, 1.2), rnd(0.8, 3), Math.sin(a) * rnd(0.2, 1.2), rnd(0.25, 0.6), 0.05, [3.4, 2.5, 1.2], { grav: 5 }); } }
+  confetti(x, y, z, n = 70) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), s = rnd(0.5, 5); this.add(x, y, z, Math.cos(a) * s, rnd(3, 9), Math.sin(a) * s, rnd(3, 6), 0.07, this.rgb(Math.random(), 0.9, 0.6, 0.9), { drag: 1.6, grav: 2.6, tw: 1 }); } }
+  update(dt) {
+    this.flash *= Math.exp(-dt * 3.4); for (const r of this.up) { r.vy -= 7 * dt; r.y += r.vy * dt; r.x += r.vx * dt; if (Math.random() < dt * 60) this.add(r.x, r.y, r.z, rnd(-0.4, 0.4), -1, rnd(-0.4, 0.4), 0.5, 0.35, [2.2, 1.3, 0.5]); if (r.vy < 4) { r.gone = true; this.burst(r); } } this.up = this.up.filter(r => !r.gone); let live = 0;
+    for (let k = 0; k < N; k++) { const q = this.q[k]; if (q.life <= 0) { this.size[k] = 0; continue; } live++; const i = k * 3, f = Math.exp(-dt * q.drag); q.life -= dt; this.v[i] *= f; this.v[i + 1] = this.v[i + 1] * f - q.grav * dt; this.v[i + 2] *= f; for (let c = 0; c < 3; c++) this.pos[i + c] += this.v[i + c] * dt; const u = Math.max(0, q.life / q.T), a = Math.min(1, u * 1.7) * (q.tw && Math.random() < 0.4 ? 0.25 : 1); this.size[k] = q.s * (0.5 + 0.5 * u); this.col[i] = q.r * a; this.col[i + 1] = q.g * a; this.col[i + 2] = q.b * a; }
+    this.mesh.visible = live > 0; if (live) for (const n of ['position', 'color', 'size']) this.g.attributes[n].needsUpdate = true;
+  }
+}

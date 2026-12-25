@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Telltale check</title><style>body{margin:0;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script></head><body><script type="module">
+// Blue Balls alone, sailed by hand-set numbers: V.set({ awa, aws, boom, clew, flow }) then V.run(seconds) and V.shot(...). flow(sail, v) stands in for sim.flow
+import * as THREE from 'three'; import { initMats, AIR } from '../js/kit.js'; import { PI702 } from '../js/pi702.js'; import { BOATS } from '../js/boats.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color('#8fb9dc'); initMats(); AIR.uHazeK.value = 0; AIR.uAbs.value.set(0, 0, 0); AIR.uScatter.value.set(0, 0, 0); AIR.uSunDir.value.set(0.5, 0.6, 0.45).normalize();
+sc.add(new THREE.HemisphereLight('#dfeaf5', '#7f8f98', 2)); const sun = new THREE.DirectionalLight('#fff1dc', 2.6); sun.position.set(10, 12, 9); sc.add(sun);
+const b = new PI702(BOATS.pi702); sc.add(b.group); const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 400); cam.layers.enable(1);
+const full = { aoa: 14, luff: 0, stall: 0, V: 6, wind: 1, lee: 1, leech: 1 }, sim = { s: { rudder: 0, ob: 0, gear: 0, rpm: 0, main: 1, jib: 1, boom: 12, clew: 14, mainAoa: 14, jibAoa: 14, side: 1, aws: 6, awa: 0.5, roll: 0, p: 0, vPitch: 0 }, sog: 2, engineOk: true, flow: { at: () => full } }; let t = 0;
+window.V = { b, sim, cam, THREE, r, sc, full,
+  set({ flow, ...s }) { Object.assign(sim.s, s); sim.s.side = sim.s.awa < 0 ? -1 : 1; if (flow) sim.flow.at = (k, v) => ({ ...full, V: sim.s.aws, ...flow(k, v) }); b.body.rotation.z = -sim.s.roll; b.group.updateMatrixWorld(true); },
+  run(T, dt = 1 / 60) { for (let i = 0; i < T / dt; i++) { t += dt; b.update(sim, dt, t); } },
+  shot(px, py, pz, tx, ty, tz, fov = 35) { cam.fov = fov; cam.position.set(px, py, pz); cam.lookAt(tx, ty, tz); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(sc, cam); b.update(sim, 1 / 60, t += 1 / 60); r.render(sc, cam); return r.domElement.toDataURL('image/jpeg', 0.9); } };
+window.ready = true;
+</script></body></html>
