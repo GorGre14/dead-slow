@@ -16,7 +16,7 @@ export class Mate {
   get idle() { return this.stopped || !this.weigh && !this.sails && !this.c.lever && this.sim.sog < 0.6; }
   get stuck() { return this.stuckT > 4 && this.marks.length > 0; }
   lever(v) { this.c.lever = this.own = v; if (v) this.c.run = true; }
-  set(up) { const c = this.c; c.mainUp = c.jibOut = up; c.mainAt = c.jibAt = null; this.R.autoTrim = true; this.course = null; }
+  set(up) { const c = this.c; c.mainUp = c.jibOut = up; c.mainAt = c.jibAt = c.kicker = c.backstay = null; this.R.autoTrim = true; this.course = null; }
 
   toggle() { this.idle ? this.go() : this.stop(); }
   sail(up = !this.sails) { if (up && (this.stopped || this.sim.anchor)) return this.go(); this.set(up); }

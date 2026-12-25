@@ -43,7 +43,7 @@ export class Tales {
     this.L.forEach((r, k) => { c.set(r.col); for (let i = 0; i < per; i++) { const q = (k * per + i) * 4; C[q] = c.r; C[q + 1] = c.g; C[q + 2] = c.b; C[q + 3] = r.ghost ? 0.55 : 1; } for (let i = 0; i < SEG; i++) { const a = k * per + i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(this.nor, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(C, 4)); g.setIndex(I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 5, 0), 12); this.count = I.length;
     const m = this.mesh = new THREE.Mesh(g, std({ vertexColors: true, transparent: true, side: THREE.DoubleSide, roughness: 0.85 })); m.layers.set(1); m.frustumCulled = false; up.add(m); const w = V3(), c1 = V3(); m.onBeforeRender = (_, scene, cam) => { this.dist = w.setFromMatrixPosition(m.matrixWorld).distanceTo(c1.setFromMatrixPosition(cam.matrixWorld)); }; // from the boat's waterline: near enough
-    this.air = {}; this.q = new THREE.Quaternion(); this.g = V3(); this.T = V3(); this.N = V3(); this.U = V3(); this.P = V3(); this.a = V3();
+    this.air = {}; this.q = new THREE.Quaternion(); this.g = V3(); this.T = V3(); this.N = V3(); this.U = V3(); this.P = V3(); this.a = V3(); this.b = [0, 0, 0];
   }
   // a yarn between two states does not stop halfway, it jumps from one to the other. f: share of the time in the good one
   flick(r, f, dt, pace) {
@@ -51,7 +51,7 @@ export class Tales {
     if ((r.hold -= dt) < 0) { r.on = !r.on; r.hold = pace * 2 * (r.on ? f : 1 - f) * (0.35 + 1.3 * Math.random()); } return r.on;
   }
   update(sim, dt) {
-    const far = this.dist > 32; this.geo.setDrawRange(0, far ? 0 : this.count); if (far) return; const s = sim.s, { T, N, U, P, a, g } = this, wide = clamp(this.dist * 0.0011, 0, 0.02); this.t += dt; const t = this.t;
+    const far = this.dist > 32; this.geo.setDrawRange(0, far ? 0 : this.count); if (far) return; const s = sim.s, { T, N, U, P, a, b, g } = this, wide = clamp(this.dist * 0.0011, 0, 0.02); this.t += dt; const t = this.t;
     g.set(0, -1, 0).applyQuaternion(this.up.getWorldQuaternion(this.q).invert()); let k = 0;
     for (const r of this.L) {
       const o = r.cloth; if (o ? !o.mesh.visible || s[r.sail] < 0.25 || (o.torn || 0) > (r.at === 'leech' ? 0 : 1) : false) { this.pos.fill(0, k, k + (SEG + 1) * 6); k += (SEG + 1) * 6; continue; } // no cloth there: folded into a point
@@ -60,8 +60,8 @@ export class Tales {
       if (!o) { airAt(sim, r.p.y, this.air); V = this.air.V; good = 1; P.copy(r.p); T.set(-Math.sin(this.air.a), 0, Math.cos(this.air.a)); N.set(T.z, 0, -T.x); U.set(0, 1, 0); }
       else {
         const F = sim.flow ? sim.flow.at(r.sail, r.v) : STILL, w = s.side; V = F.V; luff = F.luff;
-        if (r.at === 'leech') { good = F.leech; r.chord ||= 1; o.at(1, r.v, P); o.at(0.93, r.v, a); T.copy(P).sub(a).normalize(); o.normal(1, r.v, N); N.multiplyScalar(-w); }
-        else { const e = r.len / (r.chord ||= Math.max(0.4, o.at(1, r.v, P).distanceTo(o.at(0, r.v, a)))); o.at(r.u, r.v, P); o.at(Math.min(1, r.u + e), r.v, a); T.copy(a).sub(P).normalize(); o.normal(r.u + e / 2, r.v, N); N.multiplyScalar(r.s);
+        if (r.at === 'leech') { good = F.leech; r.chord ||= 1; P.fromArray(o.at(1, r.v, b)); a.fromArray(o.at(0.93, r.v, b)); T.copy(P).sub(a).normalize(); N.fromArray(o.normal(1, r.v, b)); N.multiplyScalar(-w); }
+        else { const e = r.len / (r.chord ||= Math.max(0.4, P.fromArray(o.at(1, r.v, b)).distanceTo(a.fromArray(o.at(0, r.v, b))))); P.fromArray(o.at(r.u, r.v, b)); a.fromArray(o.at(Math.min(1, r.u + e), r.v, b)); T.copy(a).sub(P).normalize(); N.fromArray(o.normal(r.u + e / 2, r.v, b)); N.multiplyScalar(r.s);
           // further back on the cloth the leeward side lets go from the back edge forwards, and on the windward side the bubble behind the front edge closes again
           if (r.s === w) good = Math.min(1, F.wind + Math.max(0, r.u - 0.14) * 1.6) * (1 - 0.8 * F.luff); else good = r.u < 0.15 ? F.lee : Math.min(S(-0.12, 0.2, 1 - F.stall - r.u), F.lee + r.u * 0.6); }
         N.addScaledVector(T, -N.dot(T)).normalize(); U.crossVectors(T, N); if (U.y < 0) U.negate();
