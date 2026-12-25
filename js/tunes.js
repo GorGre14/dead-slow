@@ -28,10 +28,10 @@ export class Tunes {
   }
   // the recordings that suit the moment. scene: { menu, storm, dusk }, see Stage.scene()
   tracks(party, scene) {
-    if (scene.menu) return scene.dusk ? ['music/sunset_loop', 'music/menu_loop'] : ['music/menu_loop'];
+    if (scene.menu) return ['music/buoy_loop'];
     if (party.tune === 'blue') return ['music/sad_lads_loop'];
     if (scene.storm) return ['music/storm_loop'];
-    return [scene.dusk ? 'music/sunset_loop' : 'music/terrace_loop', 'music/saltwater_loop'];
+    return [scene.dusk ? 'music/sunset_loop' : 'music/terrace_loop', 'music/saltwater_loop', 'music/buoy_loop'];
   }
   frame(dt, party, { quiet, dist = 10, stage = null, scene = {} }) { // called every frame; notes are laid out a tenth of a second ahead
     const S = this.s, sfx = party.sfx.splice(0); if (!S.c || !S.on || !this.bus()) return; if (!quiet) for (const e of sfx) { const play = () => this.sfx(e, stage?.on ? 0.8 : clamp(9 / Math.max(5, e.d ?? dist), 0.12, 1.2)); stage ? stage.voice(e, play) : play(); } const want = party.on && !quiet ? 0.44 * (this.gain ?? 1) * clamp(15 / Math.max(8, dist), 0.09, 1.1) : 0; if (Math.abs(want - this.vol) > 0.002) { this.vol = want; this.g.gain.setTargetAtTime(want, S.c.currentTime, 0.12); this.lp.frequency.setTargetAtTime(clamp(130000 / Math.max(8, dist), 1300, 10500), S.c.currentTime, 0.2); }

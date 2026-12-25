@@ -8,10 +8,10 @@ All ten tracks use the game's 122 BPM clock. The sad track feels half as fast. T
 
 | Scene | Tracks | Bars |
 | --- | --- | --- |
-| Title | `music/menu_loop` | 24 |
-| Sailing party | `music/terrace_loop`, `music/saltwater_loop` | 24, 24 |
+| Title (Buoy Oh Buoy) | `music/buoy_loop` | 32 |
+| Sailing party | `music/terrace_loop`, `music/saltwater_loop`, `music/buoy_loop` | 24, 24, 32 |
 | Sad crew | `music/sad_lads_loop` | 24 |
-| Golden hour on board | `music/sunset_loop`, `music/saltwater_loop` | 24, 24 |
+| Golden hour on board | `music/sunset_loop`, `music/saltwater_loop`, `music/buoy_loop` | 24, 24, 32 |
 | Heavy weather | `music/storm_loop` | 24 |
 | Drive and Alaya | `club/club_1_loop`, `club/club_2_loop`, `club/club_3_loop` | 40, 24, 24 |
 | Alaya dance floor only | `club/club_4_loop` | 32 |

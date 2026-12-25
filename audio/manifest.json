@@ -89,7 +89,7 @@
   {"path": "drinks/lighter.mp3", "loop": false},
   {"path": "drinks/pour.mp3", "loop": false},
   {"path": "drinks/vape.mp3", "loop": false},
-  {"path": "music/menu_loop.mp3", "loop": true, "bpm": 122},
+  {"path": "music/buoy_loop.mp3", "loop": true, "bpm": 122},
   {"path": "music/sad_lads_loop.mp3", "loop": true, "bpm": 122},
   {"path": "music/saltwater_loop.mp3", "loop": true, "bpm": 122},
   {"path": "music/storm_loop.mp3", "loop": true, "bpm": 122},

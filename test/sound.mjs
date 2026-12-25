@@ -22,3 +22,11 @@ for (const scene of [{}, { dusk: true }, { storm: true }, { menu: true }, { menu
     if (tracks.some(n => n.startsWith('club/'))) throw Error('Club music in the boat or menu playlist');
   }
 }
+
+const signature = 'music/buoy_loop';
+for (const dusk of [false, true]) {
+  const title = deck.tracks({}, { menu: true, dusk });
+  const party = deck.tracks({ tune: 'party' }, { dusk });
+  if (title[0] !== signature || !party.includes(signature)) throw Error('Missing title or boat theme');
+}
+if (room.includes(signature) || drive.includes(signature)) throw Error('Boat theme in the Alaya playlist');
