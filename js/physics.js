@@ -7,6 +7,7 @@ import { dropAnchor, stepAnchor } from './anchor.js';
 import { USUAL } from './workshop.js';
 import { Wreck } from './wreck.js';
 import { Airflow, mainLimit, jibLimit } from './aero.js';
+import { shape, newShape } from './trim.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const sgn = v => v < 0 ? -1 : 1;
@@ -59,15 +60,14 @@ export class Sim {
       heave: 0, vHeave: 0, pitch: 0, vPitch: 0, surf: 0, crewY: 0, wings: 0, fly: 0, wet: 1, up: 0,
     };
     { const w = env.windAt(start.x, start.z), S = Math.sin(this.s.h), C = Math.cos(this.s.h), s = this.s; s.awa = Math.atan2(-(w[0] * C + w[1] * S), -((w[0] * S - w[1] * C) - s.u)); s.side = sgn(s.awa); s.boom = s.clew = Math.min(40, Math.abs(s.awa) * 28) * s.side; }
-    this.ctl = { lever: start.lever || 0, wheel: 0, thruster: 0, mainUp: !!start.main, jibOut: !!start.jib, sheet: start.sheet ?? 0.6, jibSheet: null, mainAt: null, jibAt: null, run: true }; // jibSheet: the jib's own sheet, null when it follows the main. mainAt, jibAt: how far up a sail is held by hand, null when the crew hoists. run: the motor is running
+    this.ctl = { lever: start.lever || 0, wheel: 0, thruster: 0, mainUp: !!start.main, jibOut: !!start.jib, sheet: start.sheet ?? 0.6, jibSheet: null, mainAt: null, jibAt: null, kicker: null, backstay: null, run: true }; // kicker, backstay: null when the crew sets them (trim.js). jibSheet: the jib's own sheet, null when it follows the main. mainAt, jibAt: how far up a sail is held by hand, null when the crew hoists. run: the motor is running
     this.engineOk = true; this.time = 0;
     this.lines = []; this.anchor = null;
     this.F = {}; this.events = []; this.contacts = new Map();
     this.damage = 0; this.hits = []; this.maxImpact = 0; this.worstLine = 0;
     this.hv = this.outline.map(() => [0, 0]); this.hv.moving = true; this.near = []; this.nearT = 0;
     this.q = { d: 0, nx: 0, nz: 0, cx: 0, cz: 0 }; this.depth = 99; this.shoal = null; this.agT = -9;
-    this.X = this.Y = this.N = this.K = 0;
-    this.shape = Airflow.shapes(this.b); this.flow = new Airflow(this); // the wind on the sails, see aero.js
+    this.X = this.Y = this.N = this.K = 0; this.shape = newShape(); this.flow = new Airflow(this); // the cut of the sails, trim.js, and the wind on them, aero.js
     this.light = false; this.sea = null; this.ride = new Seakeeping(this.b); this.flat = false; this.swing = null; this.wreck = new Wreck(this);
     const c = [0, 0]; env.streamAt(start.x, start.z, c); // start speed is through the water
     const fx = Math.sin(this.s.h), fz = -Math.cos(this.s.h);
@@ -185,6 +185,7 @@ export class Sim {
     X += wfx; Y += wfy; N += wfy * ce; this.K += wfy * b.ceH; F.wind = wfy; F.windX = wfx; F.ce = ce;
 
     // Sails
+    if (!this.light) shape(this, dt);
     s.main += c.mainAt != null ? clamp(c.mainAt - s.main, -dt / 1.1, dt / 1.4) : clamp((c.mainUp ? 1 : 0) - s.main, -dt / 4, dt / 7); s.jib += c.jibAt != null ? clamp(c.jibAt - s.jib, -dt / 0.9, dt / 1.2) : clamp((c.jibOut ? 1 : 0) - s.jib, -dt / 4, dt / 4);
     const A = Math.abs(s.awa) * 57.2958, side = sgn(s.awa); F.sail = 0; F.sailX = 0;
     // the boom comes over once the wind gets behind the leech: by the lee she holds on for a while when it is right out, hardly at all when it is sheeted in

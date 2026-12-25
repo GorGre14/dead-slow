@@ -1,6 +1,6 @@
 // The wind on the sails. One place for every angle: the forces in physics.js, the cloth and the telltales all read it here. No graphics, so it runs in Node.
 //
-//   sim.shape.main, sim.shape.jib   { twist, depth }: how far the head falls off against the foot in degrees, camber as a share of the chord. Read here, set by whoever trims
+//   sim.shape.main, sim.shape.jib   { twist, depth }: how far the head falls off against the foot in degrees, camber as a share of the chord. Set by trim.js, read here
 //   sim.flow.main,  sim.flow.jib    { V, awa, aoa, luff, stall, back, shade, load }: the sail as a whole, renewed on every tick (not by the forecasts)
 //   sim.flow.at('jib', v, out)      { aoa, luff, stall, V, wind, lee, leech }: one height, v = 0 foot to 1 head
 //
@@ -37,7 +37,6 @@ export class Airflow {
     this.luffLen = { main: 2 * Math.sqrt(b.mainA), jib: (kite ? 1.25 : 2.3) * Math.sqrt(b.jibA) }; this.foot = { main: b.freeStern + 1, jib: b.freeBow + 0.2 };
     this.w = [0, 0]; this.f = { X: 0, Y: 0, K: 0 }; this.o = {};
   }
-  static shapes(b) { return { main: { twist: 9, depth: 0.11 }, jib: b.rig?.kite ? { twist: 16, depth: 0.23 } : { twist: 11, depth: 0.12 } }; }
 
   // wx, wy: the true wind over the ground in boat axes (ahead, starboard) at ten metres
   air(wx, wy) { this.w[0] = wx; this.w[1] = wy; }

@@ -29,7 +29,7 @@ export class Input {
   anchor() { if (!this.enabled) return; if (this.round.mate) return this.round.mate.toggle(); const s = this.round.sim, a = s.anchor; if (!a) { s.dropAnchor(); this.tell('anchor', 'drop'); } else { a.mode = a.mode === 'free' ? 'brake' : 'free'; this.tell('anchor', a.mode); } }
   sail(which) { if (!this.enabled) return; if (this.round.mate) return this.round.mate.sail(); const k = which === 'main' ? 'mainUp' : 'jibOut'; this.c[k] = !this.c[k]; this.c[which + 'At'] = null; this.tell(which, this.c[k]); }
   sheet(v) { if (!this.enabled) return; this.c.sheet = clamp(v, 0, 1); this.c.jibSheet = null; if (this.round.autoTrim) { this.round.autoTrim = false; this.tell('trim', false); } }
-  trim() { if (!this.enabled) return; if (this.round.mate) return this.act('travel'); this.round.autoTrim = !this.round.autoTrim; this.tell('trim', this.round.autoTrim); }
+  trim() { if (!this.enabled) return; if (this.round.mate) return this.act('travel'); this.round.autoTrim = !this.round.autoTrim; if (this.round.autoTrim) this.c.kicker = this.c.backstay = null; this.tell('trim', this.round.autoTrim); }
   fast(v) { const i = FAST.indexOf(this.state.fast); this.state.fast = v ?? (this.state.canFast || i > 0 ? FAST[(i + 1) % FAST.length] : 1); if (v == null && !this.state.canFast && i === 0) this.tell('fast', 'near'); }
 
   // ---- keyboard. Physical key positions, so it works on any layout

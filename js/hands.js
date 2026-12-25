@@ -54,6 +54,8 @@ export class Hands {
     const P = this.P, c = round.sim.ctl, s = round.sim.s, E = 'hand:', rope = (id, at, label, when, o = {}) => add({ id: E + id, at, r: o.r || 2, label, when: () => this.free && when(), use: () => this.grab({ id, rope: true, kind: o.kind || id, label: o.name || id }) });
     rope('main', () => P.main, () => 'Main sheet', () => s.main > 0.1, { name: 'Main sheet' });
     rope('jib', () => P.jib[this.lee], () => 'Jib sheet', () => s.jib > 0.1, { name: 'Jib sheet' });
+    if (P.kicker) rope('kicker', () => P.kicker, () => 'Kicker', () => s.main > 0.5, { name: 'Kicker' });
+    if (P.backstay) rope('backstay', () => P.backstay, () => 'Backstay', () => s.main + s.jib > 0.5, { name: 'Backstay' });
     rope('mainUp', () => P.mainUp, () => s.main > 0.9 ? 'Main halyard' : s.main > 0.05 ? 'Main halyard, half way' : 'Hoist the main', () => true, { name: 'Main halyard' });
     rope('jibUp', () => P.jibUp, () => s.jib > 0.9 ? 'Jib halyard' : 'Hoist the jib', () => true, { name: 'Jib halyard' });
     rope('chain', () => P.bow, () => round.sim.anchor.mode === 'free' ? 'Grab the chain' : 'Anchor chain', () => !!round.sim.anchor, { name: 'Anchor chain', r: 2.1 });
@@ -70,7 +72,7 @@ export class Hands {
   // where everything is on this boat, in the boat's own coordinates
   places() {
     const m = this.m, b = this.R.b, H = b.loa / 2, q = m.q, D = V;
-    if (!q) { const foot = m.cabTop(0.7), z = -0.7; this.P = { main: D(0, 0.62, 2.98), mainLead: D(0, 0.3, 3.05), jib: [-1, 1].map(s => D(s * 0.86, 1.0, 1.62)), jibLead: [-1, 1].map(s => D(s * 0.86, 0.96, 1.62)), mainUp: D(0.05, foot + 1.25, z + 0.1), jibUp: D(-0.05, foot + 0.78, z + 0.1), mast: D(0, foot + 2.5, z + 0.08), bow: D(0, 1.12, -3.86), motor: D(-0.72, 1.16, H + 0.12), throttle: () => { m.ob.updateWorldMatrix(true, false); return m.body.worldToLocal(m.ob.localToWorld(D(0, 0.195, -0.41))); }, boom: { z: -0.62, y: m.boomY, E: m.E } }; return; }
+    if (!q) { const foot = m.cabTop(0.7), z = -0.7; this.P = { main: D(0, 0.62, 2.98), mainLead: D(0, 0.3, 3.05), jib: [-1, 1].map(s => D(s * 0.86, 1.0, 1.62)), jibLead: [-1, 1].map(s => D(s * 0.86, 0.96, 1.62)), mainUp: D(0.05, foot + 1.25, z + 0.1), jibUp: D(-0.05, foot + 0.78, z + 0.1), mast: D(0, foot + 2.5, z + 0.08), kicker: D(0, foot + 0.3, z + 0.22), backstay: m.split ? m.split.clone() : null, bow: D(0, 1.12, -3.86), motor: D(-0.72, 1.16, H + 0.12), throttle: () => { m.ob.updateWorldMatrix(true, false); return m.body.worldToLocal(m.ob.localToWorld(D(0, 0.195, -0.41))); }, boom: { z: -0.62, y: m.boomY, E: m.E } }; return; }
     const wz = -(q.c0 + (q.c1 - q.c0) * 0.42), wy = q.sheer(q.c0) + 0.42, foot = m.r.foot, z = -m.r.mx; this.P = { main: D(0, m.sheetY + 0.3, m.sheetZ), mainLead: D(0, m.sheetY, m.sheetZ), jib: [-1, 1].map(s => D(s * (q.CW + 0.09), wy, wz)), jibLead: [-1, 1].map(s => D(s * (q.CW + 0.09), wy - 0.04, wz)), mainUp: D(0.08, foot + 1.35, z + 0.14), jibUp: D(-0.08, foot + 0.85, z + 0.14), mast: D(0, foot + 2.6, z + 0.12), bow: D(0, q.sheer(H) + 0.12, -H * 0.96), motor: null, throttle: null, boom: { z: z + 0.12, y: m.boomY, E: m.E } };
   }
   cleat(d) { const l = this.R.crew.line(d.id), sim = this.R.sim, bp = l?.bp || this.R.crew.cand[d.id]?.bp || sim.cl[d.from[0]], b = this.R.b, k = this.R.crew.defs.indexOf(d); return V(bp[1] * 0.97, b.freeStern + (bp[0] / b.loa + 0.5) * (b.freeBow - b.freeStern) + 0.1, -bp[0] + (d.rule === 'aft' ? 0.16 : d.rule === 'fwd' ? -0.16 : 0) + k * 0.001); }
@@ -153,16 +155,16 @@ export class Hands {
     const [lead, dir, root = lead] = this.line(g), shake = clamp(this.load - 0.7, 0, 1) * 0.008, at = k => { const f = ((this.phase + k) % 1 + 1) % 1, pulling = f < 0.62, a = pulling ? ease(f / 0.62) : 1 - ease((f - 0.62) / 0.38), p = lead.clone().addScaledVector(dir, 0.16 + a * STROKE); if (!pulling) p.add(V(0.03, 0.045, 0).multiplyScalar(Math.sin((f - 0.62) / 0.38 * Math.PI))); p.x += Math.sin(t * 71 + k) * shake; p.y += Math.sin(t * 83 + k * 3) * shake; return [p, pulling ? 1 : 0.4]; };
     const both = !g.one, A = at(0), Z = at(0.5), O = g.hand, U = O === 'L' ? 'R' : 'L'; this.fist(O, A[0], dir, A[1], g.w); if (both) this.fist(U, Z[0], dir, Z[1], g.w); this.lean(g, lead.clone().addScaledVector(dir, 0.2 + STROKE / 2), dt, root);
     const far = both && Z[0].distanceTo(lead) > A[0].distanceTo(lead) ? Z[0] : A[0], end = far.clone().add(V(0.05, -0.5, 0.12)); this.tail.path((u, p) => { if (u < 0.6) p.lerpVectors(root, far, u / 0.6); else { const k = (u - 0.6) / 0.4; p.lerpVectors(far, end, k); p.x += Math.sin(k * 7 + t) * 0.03 * k; p.z += k * k * 0.08; } });
-    this.tail.mesh.material.color.set(g.kind === 'chain' ? '#7d858a' : g.kind === 'main' ? '#d9c23a' : g.kind === 'jib' ? '#3a4d8f' : g.kind === 'mainUp' ? '#c8372d' : g.kind === 'jibUp' ? '#3355a8' : '#f3f1e8');
+    this.tail.mesh.material.color.set(g.kind === 'chain' ? '#7d858a' : g.kind === 'main' ? '#d9c23a' : g.kind === 'jib' ? '#3a4d8f' : g.kind === 'mainUp' ? '#c8372d' : g.kind === 'jibUp' ? '#3355a8' : g.kind === 'kicker' ? '#d8722a' : '#f3f1e8');
     if (run && (g.hiss = (g.hiss || 0) - dt) <= 0) { g.hiss = 0.12; S.puff(g.kind === 'chain' ? 2600 : 1700, 1.2, 0.16, 0.1 + Math.min(0.2, this.load * 0.15)); }
   }
   get(g) { return g.kind === 'line' ? -(this.R.crew.line(g.id)?.rest || 0) : g.kind === 'chain' ? -(this.R.sim.anchor?.out || 0) : this.W.get(g.id); }
-  len(g) { const k = this.R.b.loa / 8; return { main: 8, jib: 4.6, mainUp: 8.8, jibUp: 7.4 }[g.kind] * k || 1; }
+  len(g) { const k = this.R.b.loa / 8; return { main: 8, jib: 4.6, mainUp: 8.8, jibUp: 7.4, kicker: 1.4, backstay: 1.2 }[g.kind] * k || 1; }
   // where the rope comes from and which way it is pulled: towards the chest, or down the mast
   line(g) {
     const P = this.P, me = this.pov.me;
     if (g.kind === 'mainUp' || g.kind === 'jibUp') { const x = g.kind === 'mainUp' ? 0.03 : -0.03, y = this.m.body.worldToLocal(me.j.chest.getWorldPosition(V())).y + 0.46; return [V(P.mast.x + x, y, P.mast.z + 0.02), V(0, -1, 0.12).normalize()]; }
-    const from = (g.kind === 'main' ? P.mainLead : g.kind === 'jib' ? P.jibLead[this.lee] : g.kind === 'chain' ? P.bow : this.cleat(this.R.crew.def(g.id))).clone(), c = this.m.body.worldToLocal(g.one ? me.j['sh' + g.hand].getWorldPosition(V()) : me.j.chest.localToWorld(V(0, 0.02, 0))), f = V(from.x - c.x, 0, from.z - c.z), n = f.length() || 1, to = c.addScaledVector(f, Math.min(g.one ? 0.14 : 0.24, n * 0.5) / n);
+    const from = (g.kind === 'main' ? P.mainLead : g.kind === 'jib' ? P.jibLead[this.lee] : g.kind === 'chain' ? P.bow : P[g.kind]?.isVector3 ? P[g.kind] : this.cleat(this.R.crew.def(g.id))).clone(), c = this.m.body.worldToLocal(g.one ? me.j['sh' + g.hand].getWorldPosition(V()) : me.j.chest.localToWorld(V(0, 0.02, 0))), f = V(from.x - c.x, 0, from.z - c.z), n = f.length() || 1, to = c.addScaledVector(f, Math.min(g.one ? 0.14 : 0.24, n * 0.5) / n);
     const d = to.sub(from), l = d.length(); d.normalize(); return [from.clone().addScaledVector(d, Math.max(0, l - 0.16 - STROKE)), d, from];
   }
   tick(g, S) { const v = 0.05 + 0.08 * clamp(this.load, 0, 1); if (g.kind !== 'chain' && g.kind !== 'jib' && S.mix.shot('sails/pull', v * 2, { gap: .11 })) return; if (g.kind === 'chain') { S.puff(2700, 3, 0.07, 0.16); S.tone(900, 700, 0.05, 0.03, 'square'); } else if (g.kind === 'jib') for (let i = 0; i < 3; i++) S.puff(2300, 7, 0.03, 0.13, 'bandpass', i * 0.05); else S.puff(800, 1.4, 0.13, v, 'bandpass', 0, 0.03); if (this.load > 0.6) S.tone(190, 130, 0.22, 0.035, 'sawtooth', 0, 0.06); }
