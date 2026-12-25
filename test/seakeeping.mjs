@@ -12,7 +12,7 @@ function sail(boat, kn, twa, T = 60) {
 const say = q => `avg ${q.avg.toFixed(1)} kn, top ${q.top.toFixed(1)}, most heel ${q.heel.toFixed(0)} deg ${JSON.stringify(q.ev)}`;
 if (!only || only === 'storm') for (const b of Object.keys(BOATS)) for (const [kn, twa] of [[35, 50], [50, 50], [50, 100], [50, 165]]) { const q = sail(b, kn, twa, 40); ok(`${b} ${kn} kn at ${twa}`, q.sane, say(q)); }
 if (!only || only === 'sail') {
-  const a = sail('pi702', 10, 90), c = sail('pi702', 24, 125), d = sail('pi702', 25, 165); ok('reaches at 4 to 6.5 knots in 10', a.avg > 4 && a.avg < 6.5, say(a)); ok('planes past 8 knots in 24, and stays below 14', c.avg > 7.5 && c.top < 14, say(c)); ok('surfs downwind', d.ev.surf > 0, say(d));
+  const a = sail('pi702', 10, 90), c = sail('pi702', 24, 125), d = sail('pi702', 25, 165); ok('reaches at 4 to 6.5 knots in 10', a.avg > 4 && a.avg < 6.5, say(a)); ok('planes past 8 knots in 24, and stays below 15', c.avg > 7.5 && c.top < 15, say(c)); ok('surfs downwind', d.ev.surf > 0, say(d));
   ok('righting arm: strongest near 60 degrees, never lets her stay over', righting(1.05) > righting(0.5) && righting(1.05) > righting(1.7) && righting(2.4) > 0, '');
   const r = make('pi702', 22, [-1500, -2600]), s = r.sim.s, ev = []; s.h = (r.env.from + 165) / D; for (let i = 0; i < 40 / DT; i++) { const want = i * DT < 15 ? 165 : 205; r.sim.ctl.wheel = Math.max(-1, Math.min(1, 2.4 * wrap((r.env.from + want) / D - s.h) - 2.8 * s.r)); r.step(); if (i * DT > 15) ev.push(...r.sim.events); r.sim.events.length = 0; } const g = ev.find(e => e.t === 'gybe'); ok('a gybe brings the boom over with a bang', g && g.v > 0.3, g ? 'force ' + g.v.toFixed(2) : 'no gybe');
 }

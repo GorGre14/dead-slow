@@ -146,7 +146,7 @@ export class Pilot {
     this.say = 'Down the fairway, keeping to the south side.';
     yield* this.until(() => this.s.x < g.x + Math.max(L * (Q.lead ?? 1.5), this.turn * (Q.lt ?? (bora && slow ? 1 : 0.75))), 120, () => { this.track(0, zf, 270 * D); this.speed(Q.v0 ?? (bora ? 1.3 : 0.95)); });
     this.say = bora ? 'Turning in, with the speed on until the bow is between the boats.' : 'Turning in. She pivots around the keel.';
-    const o = { vmax: Q.vmax ?? (bora ? 1.6 : 0.95), brake: Q.brake, wh: Q.wh, margin: Q.margin ?? 0.4, soft: Q.soft ?? (bora ? 800 : 600), over: Q.over ?? 40, keep: Q.keep ?? 30, T: Q.T ?? (bora && slow ? 20 : 12), n: Q.n ?? 2, lever: Q.lever ?? (bora && slow ? 1 : 0.7), creep: Q.creep, up: Q.up ?? (bora ? slow ? 2 : 0.5 : 0) };
+    const o = { vmax: Q.vmax ?? (bora ? 1.4 : 0.95), brake: Q.brake, wh: Q.wh, margin: Q.margin ?? 0.4, soft: Q.soft ?? (bora ? 800 : 600), over: Q.over ?? 40, keep: Q.keep ?? 30, T: Q.T ?? (bora && slow ? 20 : 12), n: Q.n ?? 2, lever: Q.lever ?? (bora && slow ? 1 : 0.7), creep: Q.creep, up: Q.up ?? (bora ? slow ? 2 : 0.5 : 0) };
     for (let go = 0; go < 4; go++) { // hooked on the end of the finger or blown past: back out into the lane and try again
       if (yield* this.dock(g, ['bow', 'stern'], { ...o, max: go < 3 ? 38 : 90 }) || this.sim.lines.length) break;
       this.say = 'Not this time. Out again, and round for another go.'; yield* this.place(g.x + 4, zf + 1, null, { r: 4, vmax: 1.2, max: 40, lever: 1, soft: 600, keep: 20 }); yield* this.place(g.x + L * 1.4, zf + 0.5, 290 * D, { r: 3.5, dh: 0.6, vmax: 1.3, max: 60, lever: 1, T: 14, soft: 600, keep: 20 }); this.say = 'And in, with a bit more speed.';
@@ -210,10 +210,10 @@ export class Pilot {
   *buoy() {
     const g = this.o.goal, Q = globalThis.TUNE || {}, w = () => this.sim.env.dirNow() * D, x0 = this.o.start.x, z0 = this.o.start.z;
     for (let go = 0; go < 4 && !this.crew.line('buoy'); go++) {
-      const d = Q.d ?? 9 + (this.b.loa - 8) * 0.6; let px, pz; this.g.autoTrim = false; this.c.mainUp = this.c.jibOut = true; const aim = () => { px = g.x - Math.sin(w()) * d + (Q.ox ?? this.turn / 3); pz = g.z + Math.cos(w()) * d; }; aim(); this.say = go ? 'And again, close reaching to a point downwind of it.' : 'Sailing to a point downwind of the buoy.';
-      yield* this.until(() => Math.hypot(this.s.x - px, this.s.z - pz) < 1.6 || this.s.x < px, 120, () => { aim(); this.sailTo(px, pz); this.sheetFor(Q.v ?? 1.45); });
+      const d = Q.d ?? 11 + (this.b.loa - 8) * 0.6; let px, pz; this.g.autoTrim = false; this.c.mainUp = this.c.jibOut = true; const aim = () => { px = g.x - Math.sin(w()) * d + (Q.ox ?? this.turn * 0.45); pz = g.z + Math.cos(w()) * d; }; aim(); this.say = go ? 'And again, close reaching to a point downwind of it.' : 'Sailing to a point downwind of the buoy.';
+      yield* this.until(() => Math.hypot(this.s.x - px, this.s.z - pz) < 1.6 || this.s.x < px, 120, () => { aim(); this.sailTo(px, pz); this.sheetFor(Q.v ?? 1.2); });
       this.say = 'Head to wind. Sheets off.'; this.c.sheet = 0; this.c.jibOut = false; let slow = 0;
-      yield* this.until(() => this.crew.line('buoy') || (slow += this.s.u < 0.08 && !this.crew.job ? 1 / 120 : 0) > 2.5, 60, () => { this.sailTo(g.x, g.z - 1.5); this.c.sheet = this.s.u < 0.55 ? 0.5 : 0; if (!this.crew.job) this.crew.request('buoy'); });
+      yield* this.until(() => this.crew.line('buoy') || (slow += this.s.u < 0.08 && !this.crew.job ? 1 / 120 : 0) > 2.5, 60, () => { this.sailTo(g.x, g.z - 1.5); const far = Math.hypot(this.s.x - g.x, this.s.z - g.z) - this.b.loa / 2; this.c.sheet = this.s.u < Math.min(0.9, 0.35 + 0.07 * far) ? 0.6 : 0; if (!this.crew.job) this.crew.request('buoy'); });
       if (this.crew.line('buoy')) break;
       this.say = 'Short of it. Bearing away for another go.'; this.c.jibOut = true; this.g.autoTrim = true; yield* this.sailLeg(x0 - 2, z0 - 6, 6);
       this.say = 'Turning back towards it.'; yield* this.until(() => Math.abs(wrap(this.s.h - Math.atan2(g.x - this.s.x, this.s.z - g.z - 10))) < 25 * D, 40, () => { this.c.wheel = 1; });

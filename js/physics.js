@@ -195,7 +195,7 @@ export class Sim {
     this.flow.air(w[0] * S - w[1] * C, w[0] * C + w[1] * S);
     const sail = (k, area, xce, zce) => { const q = this.flow.force(k, area, zce); X += q.X; Y += q.Y; N += q.Y * xce; this.K += q.K; F.sail += q.Y; F.sailX += q.X; };
     sail('main', b.mainA * this.parts.main * s.main * s.main, b.mastX - b.loa * 0.126 + (b.ceShift || 0), b.zMain || b.loa * 0.52);
-    sail('jib', b.jibA * this.parts.jib * s.jib, b.mastX + b.loa * 0.152 + (b.ceShift || 0), b.zJib || b.loa * 0.45);
+    sail('jib', c.backJib ? 0 : b.jibA * this.parts.jib * s.jib, b.mastX + b.loa * 0.152 + (b.ceShift || 0), b.zJib || b.loa * 0.45);
     if (!this.light) { s.mainAoa = Math.max(0, this.flow.main.aoa); s.jibAoa = Math.max(0, this.flow.jib.aoa); }
 
     // caught head to wind: the crew holds the jib out and it pushes the bow round, to starboard for +1

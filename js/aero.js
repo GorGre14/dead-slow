@@ -17,9 +17,9 @@ const S = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 -
 export const SAIL = { main: { luff: 6, best: 17, stall: 22, deep: 36 }, jib: { luff: 7, best: 16, stall: 21, deep: 34 }, kite: { luff: 13, best: 25, stall: 32, deep: 50 } };
 const AOA = [0, 3, 6, 10, 14, 18, 22, 27, 32, 38, 50, 68, 90, 110, 180];
 const TAB = {
-  main: { L: [0, 0.1, 0.52, 0.98, 1.26, 1.4, 1.42, 1.32, 1.12, 0.94, 0.7, 0.39, 0, -0.3, 0], D: [0.09, 0.075, 0.035, 0.02, 0.025, 0.045, 0.1, 0.27, 0.56, 0.9, 1.12, 1.3, 1.35, 1.25, 0.12] },
-  jib: { L: [0, 0.06, 0.48, 1.0, 1.34, 1.48, 1.47, 1.32, 1.1, 0.9, 0.66, 0.36, 0, -0.28, 0], D: [0.11, 0.09, 0.04, 0.028, 0.03, 0.04, 0.09, 0.25, 0.5, 0.72, 0.88, 0.95, 0.95, 0.9, 0.12] },
-  kite: { L: [0, 0, 0.05, 0.3, 0.68, 0.95, 1.07, 1.1, 1.06, 0.98, 0.78, 0.45, 0, -0.2, 0], D: [0.14, 0.14, 0.15, 0.16, 0.18, 0.21, 0.24, 0.29, 0.36, 0.45, 0.6, 0.75, 0.8, 0.75, 0.2] },
+  main: { L: [0, 0.1, 0.52, 0.98, 1.26, 1.4, 1.42, 1.32, 1.12, 0.94, 0.7, 0.39, 0, -0.3, 0], D: [0.07, 0.06, 0.035, 0.02, 0.025, 0.045, 0.1, 0.27, 0.56, 0.9, 1.12, 1.3, 1.35, 1.25, 0.12] },
+  jib: { L: [0, 0.06, 0.48, 1.0, 1.34, 1.48, 1.47, 1.32, 1.1, 0.9, 0.66, 0.36, 0, -0.28, 0], D: [0.085, 0.07, 0.04, 0.028, 0.03, 0.04, 0.09, 0.25, 0.5, 0.72, 0.88, 0.95, 0.95, 0.9, 0.12] },
+  kite: { L: [0, 0, 0.05, 0.33, 0.75, 1.06, 1.21, 1.25, 1.2, 1.08, 0.85, 0.48, 0, -0.2, 0], D: [0.14, 0.14, 0.15, 0.16, 0.18, 0.21, 0.24, 0.29, 0.36, 0.45, 0.6, 0.75, 0.8, 0.75, 0.2] },
 };
 function lut(Y, x) { for (let i = 1; i < AOA.length; i++) if (x <= AOA[i]) return Y[i - 1] + (Y[i] - Y[i - 1]) * (x - AOA[i - 1]) / (AOA[i] - AOA[i - 1]); return Y[Y.length - 1]; }
 
@@ -56,9 +56,9 @@ export class Airflow {
     o.aoa = q; return o;
   }
   at(sail, v, o = {}) {
-    this.local(sail, v, o); const T = SAIL[this.kind[sail]], a = o.aoa, deep = S(T.stall, T.deep, a), high = v * 10;
+    this.local(sail, v, o); const T = SAIL[this.kind[sail]], a = o.aoa, deep = S(T.stall, T.deep, a), near = 1 - S(28, 52, Math.abs(this.sim.s.awa) * D), end = T.stall + 8 - 10 * v - near * 8 * S(0.5, 0.88, v); // end: where the flow leaves the back edge, first of all high up. Upwind in good trim the top one is always about to go
     o.luff = 1 - S(1, T.luff, a); o.stall = a < -45 ? 1 : deep; o.wind = S(T.luff - 1.5, T.luff + 4, a) * (1 - 0.6 * S(50, 80, a)); o.lee = a < 0 ? 0.3 * S(-15, 0, a) : 1 - S(T.stall - 1, T.stall + 5, a); // the windward one lifts before the cloth shakes
-    o.leech = a < 0 ? 0 : S(1, 6, a) * (1 - S(T.stall + 2 - high, T.deep - 3 - high, a)); return o; // the flow leaves the back edge first, and first of all high up
+    o.leech = a < 0 ? 0 : S(1, 6, a) * (1 - S(end - 5, end + 5, a)); return o;
   }
 
   // Push of one sail on the boat, newtons in boat axes, and its heeling moment about the waterline
@@ -77,7 +77,7 @@ export class Airflow {
     if (show) { me.cl += (cl - me.cl) * 0.05; this.read(sail, me); me.load = n; }
     return f;
   }
-  read(sail, me) { const o = this.at(sail, 0.45, this.o); me.V = o.V; me.awa = o.w > 180 ? (o.w - 360) * this.sim.s.side : o.w * this.sim.s.side; me.aoa = o.aoa; me.luff = o.luff; me.stall = o.stall; me.back = S(0, 12, -o.aoa); }
+  read(sail, me) { const o = this.at(sail, 0.45, this.o); me.V = o.V; me.awa = o.w > 180 ? (o.w - 360) * this.sim.s.side : o.w * this.sim.s.side; me.aoa = o.aoa; me.luff = o.luff; me.stall = o.stall; me.back = sail === 'jib' && this.sim.ctl.backJib ? 1 : S(0, 12, -o.aoa); }
 
   // Where a good trimmer wants the foot of a sail, degrees
   want(sail) { const s = this.sim.s, o = this.local(sail, 0.45, this.o), c = (sail === 'main' ? s.boom : s.clew) * s.side; return o.aoa + c - SAIL[this.kind[sail]].best; }

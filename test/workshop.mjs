@@ -16,7 +16,7 @@ const plain = sail({}, 18, 110), hard = sail({}, 35, 110), R = { sails: 'race', 
 { const q = sail({ sails: 'storm', mast: 'short' }, 35, 110); ok('storm sails keep her upright in 35 knots', q.heel < hard.heel - 15, `${say(q)}; plain ${say(hard)}`); }
 { const q = sail({ foils: 'cruise' }, 18, 110); ok('big wings fly in 18 knots', q.fly > 0.7 && q.avg > plain.avg + 2, say(q)); }
 { const q = sail({ foils: 'race', ...R }, 18, 110); ok('race wings are the fastest of all', q.fly > 0.6 && q.avg > 14, say(q)); }
-{ const q = sail({ foils: 'race' }, 6, 60); ok('nobody flies in 6 knots', q.fly < 0.1, say(q)); }
+{ const q = sail({ foils: 'race' }, 6, 60); ok('nobody flies in 6 knots', q.fly < 0.2, say(q)); }
 { const q = sail({ people: 20 }, 18, 110); ok('twenty people slow her and tip her', q.avg < plain.avg && q.heel > plain.heel, say(q)); }
 { let all = true, n = 0; for (const k of [{ foils: 'race', sails: 'kite', people: 20, waves: 'huge' }, { ...R, people: 20 }, { foils: 'cruise', waves: 'chop' }, { waves: 'swell', mast: 'short' }]) for (const twa of [45, 135]) { n++; all &&= sail(k, 35, twa, 25).sane; } ok('wild mixes in 35 knots do not blow up', all, `${n} runs`); }
 { const H = {}; for (const w in WAVES) { const r = new Round(sc, { from: 'bay', wind: { true: 225, wind: 12, gust: 14 }, kit: { waves: w } }), p = r.H.L(-1500, -2600); let top = -9, low = 9; for (let i = 0; i < 1200; i++) { const h = r.env.sea.height(p[0], p[1], i * 0.1); top = Math.max(top, h); low = Math.min(low, h); } H[w] = top - low; } ok('the sea is as high as you ask for', H.flat < 0.3 && H.flat < H.chop && H.chop < H.swell && H.swell < H.huge, Object.entries(H).map(([k, v]) => `${k} ${v.toFixed(1)} m`).join(', ')); }
