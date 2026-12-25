@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { std, canvasTex } from './kit.js';
-import { stickers } from './tales.js';
 import { loose } from './trim.js';
+import { stickers } from './tales.js';
 
 // Backlit sailcloth: sun on the far side glows through
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
