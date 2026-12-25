@@ -1,11 +1,11 @@
 // Free mode on screen: five plain buttons, a helm and a lever. The work behind the buttons is done by the mate (mate.js).
 // game.goFree() starts it. game.free is this object, made once; it looks after itself in every round whose scenario says easy: true.
 import { PLACES, SKIES } from './mate.js';
-import { put, hide, attr } from './ui-kit.js';
+import { put, hide, attr, cls, ICON } from './ui-kit.js';
 import { DEV } from './device.js';
 
-const btn = (id, key, text, c = '') => `<button id="${id}" type="button"${c && ` class="${c}"`}><kbd>${key}</kbd><span>${text}</span></button>`;
-const HTML = `${btn('e-off', 'R', 'Push her off', 'go')}${btn('e-stop', 'G', 'Stop here')}${btn('e-sails', 'U', 'Sails down')}${btn('e-jump', 'K', 'Jump in')}${btn('e-music', 'M', 'Music')}${btn('e-trip', 'T', 'Go somewhere')}`;
+const btn = (id, key, text, ic = '', c = '') => `<button id="${id}" type="button"${c && ` class="${c}"`}><kbd>${key}</kbd>${ic}<span>${text}</span></button>`; // the pictures show on a phone only
+const HTML = `${btn('e-off', 'R', 'Push her off', '', 'go')}${btn('e-stop', 'G', 'Stop here', ICON.anchor + ICON.play)}${btn('e-sails', 'U', 'Sails down', ICON.furl + ICON.sails)}${btn('e-jump', 'K', 'Jump in', ICON.jump)}${btn('e-music', 'M', 'Music', ICON.music)}${btn('e-trip', 'T', DEV.phone ? 'Travel' : 'Go somewhere', ICON.travel)}`;
 
 export class Free {
   constructor(game) {
@@ -24,7 +24,7 @@ export class Free {
   begin() {
     const G = this.game, on = !!this.mate; document.documentElement.classList.toggle('easy', on); this.close(); this.far = {}; this.t = 0; this.leap = 0; if (!on) return; const I = G.input;
     this.mate.busy = () => I.steering || G.pov.on && !!G.hands.rmb && !G.hands.g; this.mate.away = () => !!G.swimmer.wet && (G.swimmer.fetch || !G.round.sim.anchor);
-    if (!this.told) { this.told = true; G.ui.toast(DEV.phone ? 'Left thumb steers, right thumb is the motor' : 'A and D steer, W and S are the motor'); }
+    if (!this.told) { this.told = true; G.ui.toast(DEV.phone ? 'Left thumb steers. Let go and she sails on' : 'A and D steer, W and S are the motor'); }
   }
   // another place, or other weather right where she is. Whoever looks through their own eyes keeps doing so
   go(place, sky, here = false) {
@@ -43,7 +43,7 @@ export class Free {
     if (this.leap > 0) { this.leap -= dt; if (G.round.sim.sog < 1.4) { this.leap = 0; G.party.jump(); } }
     if (m.weigh && !m.called) G.party.back(); m.called = m.weigh; // all aboard before she leaves
     if ((this.t -= dt) > 0) return; this.t = 0.15; const e = this.e, n = G.party.swimmers.length, say = (k, v) => put(e[k].lastChild, v); hide(e.off, !m.stuck);
-    say('stop', m.weigh ? 'Leaving…' : m.idle ? 'Let’s go' : 'Stop here'); e.stop.classList.toggle('go', m.idle && !m.weigh); say('sails', m.sails ? 'Sails down' : 'Sails up'); hide(e.sails, m.stopped || m.weigh);
+    say('stop', m.weigh ? 'Leaving…' : m.idle ? 'Let’s go' : 'Stop here'); cls(e.stop, 'go', m.idle && !m.weigh); cls(e.stop, 'alt', m.idle && !m.weigh); cls(e.sails, 'alt', !m.sails); say('sails', m.sails ? 'Sails down' : 'Sails up'); hide(e.sails, m.stopped || m.weigh);
     say('jump', this.leap > 0 ? 'Stopping…' : n ? 'Everybody back' : 'Jump in'); attr(e.music, 'aria-pressed', String(!!G.party.on));
   }
   // free mode leaves nobody behind: who is far off for a while turns up on deck again

@@ -5,12 +5,12 @@ const FAST = [1, 4, 10], HOLD = 0.22; // seconds before a tap on a line becomes 
 
 export class Input {
   constructor(el) {
-    this.el = el; this.enabled = false; this.round = null; this.act = () => {}; this.report = null; this.centre = false; this.alive = 0;
+    this.el = el; this.enabled = false; this.round = null; this.act = () => {}; this.report = null; this.centre = false; this.keep = false; this.swing = false; this.course = null; this.swung = 0; this.alive = 0;
     this.state = { fast: 1, canFast: false, held: {}, pad: false }; this.keys = new Map(); this.held = this.state.held; this.press = {}; this.mid = false; this.scan = 0; this.quiet = 0; this.pads = false; this.was = [];
     addEventListener('keydown', e => this.down(e)); addEventListener('keyup', e => this.up(e)); addEventListener('blur', () => this.release()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); });
     addEventListener('gamepadconnected', () => { this.pads = true; }); addEventListener('gamepaddisconnected', () => { this.pads = false; this.state.pad = false; });
   }
-  attach(round, act) { this.release(); this.round = round; this.act = act || (() => {}); this.state.fast = 1; this.mid = false; this.moved = false; }
+  attach(round, act) { this.release(); this.round = round; this.act = act || (() => {}); this.state.fast = 1; this.mid = false; this.moved = false; this.course = null; this.swung = 0; }
   release() { this.pov?.keys.clear(); for (const id in this.press) this.lineUp(id); this.keys.clear(); for (const k in this.held) delete this.held[k]; const s = this.round && this.round.sim; if (s) { if (this.enabled) s.ctl.thruster = 0; if (s.anchor) s.anchor.haul = 0; } }
   get c() { return this.round.sim.ctl; }
   tell(n, v) { this.report && this.report(n, v); }
@@ -55,8 +55,16 @@ export class Input {
     if (!this.enabled || !this.round) return; const c = this.c, h = this.held; this.gamepad(dt); for (const id in this.press) { const p = this.press[id]; p.t += dt; if (p.how === 'haul' && p.t >= HOLD) this.round.crew.haul(id, 1); }
     const up = this.on('KeyW', 'ArrowUp') - this.on('KeyS', 'ArrowDown'); if (up && !(this.stop && this.stop === up)) { const o = c.lever, n = clamp(o + up * dt * (Math.abs(o) < 0.12 ? 0.35 : 0.62), -1, 1); if (o && Math.sign(n) !== Math.sign(o) || Math.abs(n) < IDLE * 0.98 && Math.sign(o) !== up) { c.lever = 0; this.stop = up; } else c.lever = n; } if (!up) this.stop = 0;
     const turn = this.on('KeyD', 'ArrowRight') - this.on('KeyA', 'ArrowLeft'); if (turn) { this.mid = false; this.moved = true; const back = c.wheel * turn < 0; c.wheel = clamp(c.wheel + turn * dt * (back ? 2.4 : 1.15), -1, 1); } else if (this.mid || this.centre && !h.helm && !this.round.mate) { const q = dt * 2.2; c.wheel = Math.abs(c.wheel) <= q ? 0 : c.wheel - Math.sign(c.wheel) * q; if (!c.wheel) this.mid = false; }
-    const sw = (this.on('KeyE') || h.right ? 1 : 0) - (this.on('KeyQ') || h.left ? 1 : 0) + (this.padSwing || 0) + (this.handSwing || 0); c.thruster = clamp(sw, -1, 1);
+    const sw = (this.on('KeyE') || h.right ? 1 : 0) - (this.on('KeyQ') || h.left ? 1 : 0) + (this.padSwing || 0) + (this.handSwing || 0); c.thruster = clamp(sw, -1, 1); if (!this.round.mate) this.helper(dt, sw);
     const sh = this.on('Period') - this.on('Comma'); if (sh) this.sheet(c.sheet + sh * dt * 0.42);
+  }
+  // What a second pair of hands does, for thumbs above all. keep: let go of the helm and she holds her course in open water, or goes to midships near the quay.
+  // swing: the outboard turns with the helm while she is slow, which is what gets her round in a marina
+  helper(dt, sw) {
+    const c = this.c, sim = this.round.sim, s = sim.s; if (this.swing && sim.b.outboard) { if (!sw) c.thruster = this.swung = s.gear && Math.abs(s.u) < 2.4 ? c.wheel : 0; }
+    if (!this.keep || this.steering) { this.course = null; return; } if (this.mid || this.centre) return;
+    const open = this.clear > 25 && s.u > 0.7 && !sim.lines.length, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)); if (!open) this.course = null; else if (this.course == null) { if (Math.abs(s.r) < 0.06 || !c.wheel) this.course = s.h; }
+    const want = this.course == null ? 0 : clamp(wrap(this.course - s.h) * 1.8 - s.r * 2.2, -0.7, 0.7), q = dt * (this.course == null ? 2.2 : 1.2); c.wheel += clamp(want - c.wheel, -q, q); if (this.course == null && Math.abs(c.wheel) < 0.004) c.wheel = 0;
   }
   // Fast-forward is for open water. Called every frame, also while the demo skipper drives
   watch(dt) {
