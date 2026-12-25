@@ -6,6 +6,7 @@ import { Seakeeping } from './seakeeping.js';
 import { dropAnchor, stepAnchor } from './anchor.js';
 import { USUAL } from './workshop.js';
 import { Wreck } from './wreck.js';
+import { Airflow, mainLimit, jibLimit } from './aero.js';
 import { shape, newShape } from './trim.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -15,7 +16,7 @@ export const FENDER = 0.27;
 // Force on a symmetric foil whose chord is turned by delta from the centreline.
 // (a, b): velocity of the foil through the water. Returns force per 0.5*rho*area in f[0], f[1].
 const f = [0, 0];
-function foil(a, b, delta, CLa) {
+function foil(a, b, delta, CLa, suck = 0) { // suck: share of the pull at the leading edge a long thin blade gets back, so that leaning on the water costs less speed
   const V2 = a * a + b * b;
   if (V2 < 1e-9) { f[0] = f[1] = 0; return f; }
   const V = Math.sqrt(V2), sd = Math.sin(delta), cd = Math.cos(delta);
@@ -23,14 +24,10 @@ function foil(a, b, delta, CLa) {
   const sa = vn / V, ca = Math.abs(vc / V), al = Math.asin(Math.min(1, Math.abs(sa)));
   const stall = al < 0.3 ? 1 : al < 0.62 ? 1 - (al - 0.3) / 0.32 * 0.55 : 0.45;
   const cn = CLa * Math.abs(sa) * ca * stall + 1.25 * sa * sa;
-  const n = -sgn(vn) * cn * V2, t = -0.012 * vc * V;
+  const n = -sgn(vn) * cn * V2, t = -0.012 * vc * V + sgn(vc) * suck * CLa * sa * sa * V2 * clamp((0.36 - al) / 0.12, 0, 1);
   f[0] = n * sd + t * cd; f[1] = n * cd - t * sd;
   return f;
 }
-
-// Lift and drag of a soft sail against angle of attack, degrees
-const SA = [0, 6, 14, 24, 34, 48, 65, 90], SL = [0, 0.35, 1.05, 1.42, 1.25, 0.95, 0.6, 0.05], SD = [0.1, 0.09, 0.14, 0.28, 0.5, 0.82, 1.08, 1.22];
-function lut(X, Y, x) { if (x <= X[0]) return Y[0]; for (let i = 1; i < X.length; i++) if (x <= X[i]) { const k = (x - X[i - 1]) / (X[i] - X[i - 1]); return Y[i - 1] + (Y[i] - Y[i - 1]) * k; } return Y[Y.length - 1]; }
 
 export function centroid(p) { let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } return [x / p.length, z / p.length]; }
 
@@ -70,7 +67,7 @@ export class Sim {
     this.damage = 0; this.hits = []; this.maxImpact = 0; this.worstLine = 0;
     this.hv = this.outline.map(() => [0, 0]); this.hv.moving = true; this.near = []; this.nearT = 0;
     this.q = { d: 0, nx: 0, nz: 0, cx: 0, cz: 0 }; this.depth = 99; this.shoal = null; this.agT = -9;
-    this.X = this.Y = this.N = this.K = 0; this.shape = newShape();
+    this.X = this.Y = this.N = this.K = 0; this.shape = newShape(); this.flow = new Airflow(this); // the cut of the sails, trim.js, and the wind on them, aero.js
     this.light = false; this.sea = null; this.ride = new Seakeeping(this.b); this.flat = false; this.swing = null; this.wreck = new Wreck(this);
     const c = [0, 0]; env.streamAt(start.x, start.z, c); // start speed is through the water
     const fx = Math.sin(this.s.h), fz = -Math.cos(this.s.h);
@@ -124,9 +121,9 @@ export class Sim {
     const u = s.u - uc, v = s.v - vc, r = s.r;
 
     // Hull resistance ahead: friction, prop drag, wave-making near hull speed
-    const wall = Math.pow(Math.abs(u) / this.vHull, 6) * b.mass * 0.16, skim = Math.max(0, Math.abs(u) / this.vHull - 1.6), wave = b.plane ? wall / (1 + wall / (b.mass * G * b.plane * (1 + 0.5 * skim * skim))) : wall; // a light hull climbs over her own bow wave and planes
+    const wall = Math.pow(Math.abs(u) / this.vHull, b.waveN ?? 6) * b.mass * (b.wave ?? 0.16), skim = Math.max(0, Math.abs(u) / this.vHull - 1.6), wave = b.plane ? wall / (1 + wall / (b.mass * G * b.plane * (1 + 0.5 * skim * skim))) : wall; // a light hull climbs over her own bow wave and planes
     const Ap = Math.PI * b.propD * b.propD / 4;
-    let X = -0.5 * RHO * 0.0062 * this.wet * (0.03 + 0.97 * wet) * (u < 0 ? 1.5 : 1) * u * Math.abs(u) - 14 * u - sgn(u) * wave * wet * wet;
+    let X = -0.5 * RHO * (b.skin ?? 0.0062) * this.wet * (0.03 + 0.97 * wet) * (u < 0 ? 1.5 : 1) * u * Math.abs(u) - (b.lazy ?? 14) * u - sgn(u) * wave * wet * wet;
     if (s.gear === 0) X -= 0.5 * RHO * b.propDrag * Ap * u * Math.abs(u);
     // Side resistance, integrated along the hull so that yaw and sway damp each other properly
     let Y = 0, N = 0; const NS = 10, dx = b.loa * 0.92 / NS;
@@ -138,7 +135,7 @@ export class Sim {
     // Keel. No way on means no lift, so she slides sideways until she moves.
     let ky = 0;
     for (const k of b.keel) {
-      foil(u, v + r * k.x, 0, b.keelCLa); const q = 0.5 * RHO * k.a;
+      foil(u, v + r * k.x, 0, b.keelCLa, b.keelSuck ?? 0.35); const q = 0.5 * RHO * k.a;
       X += f[0] * q; Y += f[1] * q; N += f[1] * q * k.x; ky += f[1] * q;
     }
     F.keel = ky; if (b.foil) X -= this.wings(dt, u);
@@ -188,30 +185,22 @@ export class Sim {
     X += wfx; Y += wfy; N += wfy * ce; this.K += wfy * b.ceH; F.wind = wfy; F.windX = wfx; F.ce = ce;
 
     // Sails
-    shape(this, dt);
+    if (!this.light) shape(this, dt);
     s.main += c.mainAt != null ? clamp(c.mainAt - s.main, -dt / 1.1, dt / 1.4) : clamp((c.mainUp ? 1 : 0) - s.main, -dt / 4, dt / 7); s.jib += c.jibAt != null ? clamp(c.jibAt - s.jib, -dt / 0.9, dt / 1.2) : clamp((c.jibOut ? 1 : 0) - s.jib, -dt / 4, dt / 4);
     const A = Math.abs(s.awa) * 57.2958, side = sgn(s.awa); F.sail = 0; F.sailX = 0;
-    if (Math.abs(s.awa) > 0.05 && (side === s.side || Math.abs(s.awa) < 2.92)) { if (side !== s.side && !this.light && s.main > 0.5) this.swing = { from: s.boom, down: A > 90, V, t: 0 }; s.side = side; } // by the lee she holds on for a while, then the boom comes over all at once
-    const mLim = 5 + (1 - c.sheet) * 77, jLim = 11 + (1 - (c.jibSheet ?? c.sheet)) * 62;
-    s.boom += (Math.min(mLim, Math.min(A, 82)) * s.side - s.boom) * Math.min(1, dt * (this.swing?.down ? 1.6 + V * 0.45 : 2.6)); if (this.swing) this.boomOver(dt, V);
-    s.clew += (Math.min(Math.max(jLim, b.jibMin || 11), Math.min(A, 80)) * s.side - s.clew) * Math.min(1, dt * 3.2);
-    s.mainAoa = Math.max(0, A - Math.abs(s.boom)); s.jibAoa = Math.max(0, A - Math.abs(s.clew));
-    const swingK = A > 145 ? 0.8 - (A - 145) / 35 * 1.7 : 0.8; // reaching, the sails damp the rolling; dead downwind they feed it
-    const lay = Math.cos(s.roll) ** 2; // laid over, she shows less sail to the wind
-    const sail = (area, aoa, xce, zce) => {
-      if (area < 0.3 || V < 0.05) return;
-      let a = Math.abs(s.awa), V2 = V * V; if (!this.light) { const y = wy - s.p * zce * swingK, q = Math.atan2(-y, -wx) * side; V2 = wx * wx + y * y; if (q > 0) { aoa = Math.max(0, aoa + (q - a) * 57.2958); a = q; } } // the rig swings through the air as she rolls
-      const q = 0.5 * RHOA * V2 * area * lay, L = lut(SA, SL, aoa) * q, D = lut(SA, SD, aoa) * q;
-      const fx = L * Math.sin(a) - D * Math.cos(a), fy = -side * (L * Math.cos(a) + D * Math.sin(a));
-      X += fx; Y += fy; N += fy * xce; this.K += fy * zce; F.sail += fy; F.sailX += fx;
-    };
-    // The jib is blanketed by the main dead downwind
-    sail(b.mainA * this.parts.main * s.main * s.main, s.mainAoa, b.mastX - b.loa * 0.126 + (b.ceShift || 0), b.zMain || b.loa * 0.52);
-    sail(b.jibA * this.parts.jib * s.jib * (A > 150 ? 1 - (A - 150) / 30 * 0.7 : 1), s.jibAoa, b.mastX + b.loa * 0.152 + (b.ceShift || 0), b.zJib || b.loa * 0.45);
+    // the boom comes over once the wind gets behind the leech: by the lee she holds on for a while when it is right out, hardly at all when it is sheeted in
+    if (Math.abs(s.awa) > 0.05 && (side === s.side || A < 179 - 14 * Math.min(1, Math.abs(s.boom) / 82))) { if (side !== s.side && !this.light && s.main > 0.5) this.swing = { from: s.boom, down: A > 90, V, t: 0 }; s.side = side; }
+    s.boom += (Math.min(mainLimit(c, b), Math.min(A, 82)) * s.side - s.boom) * Math.min(1, dt * (this.swing?.down ? 1.6 + V * 0.45 : 2.6)); if (this.swing) this.boomOver(dt, V);
+    s.clew += (Math.min(jibLimit(c, b), Math.min(A, 80)) * s.side - s.clew) * Math.min(1, dt * 3.2);
+    this.flow.air(w[0] * S - w[1] * C, w[0] * C + w[1] * S);
+    const sail = (k, area, xce, zce) => { const q = this.flow.force(k, area, zce); X += q.X; Y += q.Y; N += q.Y * xce; this.K += q.K; F.sail += q.Y; F.sailX += q.X; };
+    sail('main', b.mainA * this.parts.main * s.main * s.main, b.mastX - b.loa * 0.126 + (b.ceShift || 0), b.zMain || b.loa * 0.52);
+    sail('jib', b.jibA * this.parts.jib * s.jib, b.mastX + b.loa * 0.152 + (b.ceShift || 0), b.zJib || b.loa * 0.45);
+    if (!this.light) { s.mainAoa = Math.max(0, this.flow.main.aoa); s.jibAoa = Math.max(0, this.flow.jib.aoa); }
 
     // caught head to wind: the crew holds the jib out and it pushes the bow round, to starboard for +1
     if (c.backJib && s.jib > 0.5) { const fy = c.backJib * 0.5 * RHOA * V * V * b.jibA * 1.1; Y += fy; N += fy * b.loa * 0.34; X -= Math.abs(fy) * 0.25; s.clew += (c.backJib * 24 - s.clew) * Math.min(1, dt * 5); }
-    N -= F.sailX * b.loa * 0.42 * Math.sin(s.roll); // heeled over, the drive acts out to leeward and rounds her up
+    N -= F.sailX * b.loa * (b.roundUp ?? 0.42) * Math.sin(s.roll); // heeled over, the drive acts out to leeward and rounds her up
 
     this.X += X; this.Y += Y; this.N += N;
     if (!this.light) { this.doLines(dt); stepAnchor(this, dt); this.doContacts(dt); this.wreck.step(dt); } else if (this.touch) this.touch(dt); // the skipper's own forecast knows about fenders
