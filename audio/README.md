@@ -4,16 +4,17 @@ The game loads the files in [manifest.json](manifest.json) after a user gesture.
 
 ## Music
 
-All nine tracks use the game's 122 BPM clock. The sad track feels half as fast. The music files include four milliseconds of overlap for the crossfade in `Clips.prepare`.
+All ten tracks use the game's 122 BPM clock. The sad track feels half as fast. The music files include four milliseconds of overlap for the crossfade in `Clips.prepare`.
 
 | Scene | Tracks | Bars |
 | --- | --- | --- |
 | Title | `music/menu_loop` | 24 |
-| Sailing party | `music/party_1_loop`, `music/party_2_loop` | 32, 24 |
+| Sailing party | `music/terrace_loop`, `music/saltwater_loop` | 24, 24 |
 | Sad crew | `music/sad_lads_loop` | 24 |
-| Golden hour | `music/sunset_loop` | 24 |
+| Golden hour on board | `music/sunset_loop`, `music/saltwater_loop` | 24, 24 |
 | Heavy weather | `music/storm_loop` | 24 |
 | Drive and Alaya | `club/club_1_loop`, `club/club_2_loop`, `club/club_3_loop` | 40, 24, 24 |
+| Alaya dance floor only | `club/club_4_loop` | 32 |
 
 ## Effects and voices
 
