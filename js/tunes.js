@@ -27,7 +27,12 @@ export class Tunes {
     if (bar % 16 > 3) for (const [b, k, m, l] of WEEP) if (b === b8 && k === i) { const d = l * 0.123 + 0.25; this.note('triangle', hz(m), T, d, 0.2); this.note('sawtooth', hz(m) * 1.004, T, d, 0.03, 1700); }
   }
   // the recordings that suit the moment. scene: { menu, storm, dusk }, see Stage.scene()
-  tracks(party, scene) { return scene.menu ? [scene.dusk ? 'music/sunset_loop' : 'music/menu_loop', 'music/menu_loop'].filter((n, i, a) => a.indexOf(n) === i) : party.tune === 'blue' ? ['music/sad_lads_loop'] : scene.storm ? ['music/storm_loop'] : scene.dusk ? ['music/sunset_loop', 'music/party_2_loop'] : ['music/party_1_loop', 'music/party_2_loop']; }
+  tracks(party, scene) {
+    if (scene.menu) return scene.dusk ? ['music/sunset_loop', 'music/menu_loop'] : ['music/menu_loop'];
+    if (party.tune === 'blue') return ['music/sad_lads_loop'];
+    if (scene.storm) return ['music/storm_loop'];
+    return [scene.dusk ? 'music/sunset_loop' : 'music/terrace_loop', 'music/saltwater_loop'];
+  }
   frame(dt, party, { quiet, dist = 10, stage = null, scene = {} }) { // called every frame; notes are laid out a tenth of a second ahead
     const S = this.s, sfx = party.sfx.splice(0); if (!S.c || !S.on || !this.bus()) return; if (!quiet) for (const e of sfx) { const play = () => this.sfx(e, stage?.on ? 0.8 : clamp(9 / Math.max(5, e.d ?? dist), 0.12, 1.2)); stage ? stage.voice(e, play) : play(); } const want = party.on && !quiet ? 0.44 * (this.gain ?? 1) * clamp(15 / Math.max(8, dist), 0.09, 1.1) : 0; if (Math.abs(want - this.vol) > 0.002) { this.vol = want; this.g.gain.setTargetAtTime(want, S.c.currentTime, 0.12); this.lp.frequency.setTargetAtTime(clamp(130000 / Math.max(8, dist), 1300, 10500), S.c.currentTime, 0.2); }
     const front = scene.menu; /* in the menu it is the music of the game and not that of the boat */ if (this.score.play(dt, this.tracks(party, scene), want && (front ? 0.5 * (this.gain ?? 1) : FILE), front ? S.master : this.g, party.beat) || !want) { this.step = null; return; } const bps = BPM / 60, ahead = party.beat * 4 + 0.1 * bps * 4; if (this.step === null || ahead - this.step > 12) this.step = Math.ceil(party.beat * 4); while (this.step < ahead) { (party.tune === 'blue' ? this.weep : this.play).call(this, this.step, S.c.currentTime + Math.max(0, (this.step / 4 - party.beat) / bps) + 0.01); this.step++; }

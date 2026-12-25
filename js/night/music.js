@@ -5,7 +5,11 @@ export { BPM };
 export class ClubMusic extends Tunes {
   constructor(sound) { super(sound); this.from = 0; this.at = 0; }
   bus() { const had = this.g, g = super.bus(); if (!had && g) { g.disconnect(); this.lp.disconnect(); /* the boat plays from its own speakers */ const c = this.s.c, lo = c.createBiquadFilter(); lo.type = 'lowshelf'; lo.frequency.value = 110; lo.gain.value = 5; g.connect(lo).connect(this.lp).connect(this.s.master); } return g; }
-  tracks() { return ['club/club_1_loop', 'club/club_2_loop', 'club/club_3_loop']; }
+  tracks(party, scene) {
+    const tracks = ['club/club_1_loop', 'club/club_2_loop', 'club/club_3_loop'];
+    if (scene?.phase === 'club') tracks.push('club/club_4_loop');
+    return tracks;
+  }
   // jump to the bar where everything comes back in; with recordings, to the next track
   drop() { this.from = 'drop'; this.score.skip(); }
   part(n) { const bar = Math.floor((n - this.from) / 16) % 40; return bar < 8 ? 'drop' : bar < 16 ? 'roll' : bar < 24 ? 'hook' : bar < 32 ? 'roll' : bar < 36 ? 'air' : 'rise'; }
