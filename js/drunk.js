@@ -19,6 +19,9 @@ const GRAMS = { beer: 2.2, can: 2.2, havana: 3.4, rum: 9, wine: 3.4, spritz: 2, 
 const STRENGTH = 2, WATER = 53 /* litres of a body that alcohol spreads through */, ABSORB = 1 / 22, BURN = 0.0024, FULL = 2.4 /* g/l at level 1 */, OUT = 6.5 /* seconds the lights are out */;
 export const STAGES = ['sober', 'tipsy', 'merry', 'drunk', 'wasted'], AT = [0, 0.1, 0.32, 0.58, 0.82];
 
+// The crew and the club use a continuous level instead of the player's stage.
+export const DRUNK_LEVEL = AT[3];
+
 export class Drunk {
   constructor({ calm = false, random = Math.random } = {}) {
     this.calm = calm; this.random = random; this.t = random() * 100; this.stomach = 0; this.blood = 0; this.clear = 0; this.level = 0; this.stage = 0; this.hicT = 20; this.hic = 0; this.lurch = [0, 0]; this.lurchT = 3; this.out = 0; this.blink = 0; this.blinkT = 6; this.warned = false; this.events = [];

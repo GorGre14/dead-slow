@@ -36,6 +36,11 @@ export class Mix {
     // the outboard: two recordings, and the revs carry one into the other
     if (b.outboard) { const on = sim.engineOk && sim.ctl.run, r = clamp((s.rpm - b.idle) / (b.maxRpm - b.idle)), full = S(0.12, 0.45, r); if (this.sim === sim && on !== this.ran) { const t = this.s.from(o.where?.('gear'), () => this.shot(on ? 'boat/outboard_start' : 'boat/outboard_stop', 0.7, { vary: 0 }), 2.4); this.hold = on ? Math.min(1.6, t * 0.65) : 0; } this.ran = on; this.hold = Math.max(0, (this.hold || 0) - dt);
       const v = on ? (0.5 + 0.75 * Math.abs(sim.ctl.lever)) * (o.helm ? 1.15 : 0.8) * (this.hold ? 0.02 : 1) : 0; out.engine = C.blend(H.bus('engine'), v, [['boat/outboard_idle_loop', 1 - full, 0.95 + 0.5 * r], ['boat/outboard_full_loop', full, 0.72 + 0.36 * r]], 0.12); }
+    else {
+      const rev = clamp((s.rpm - b.idle) / (b.maxRpm - b.idle));
+      out.engine = L('boat/diesel_loop', 'engine', sim.engineOk && sim.ctl.run ? .46 + .65 * rev : 0, .68 + .78 * rev, .12);
+    }
+    L('rescue/pump_loop', 'rescue', n.pumping ? .52 : 0, 1, .2);
     this.sim = sim; const wreck = sim.wreck; L('boat/water_pouring_in_loop', 'flood', wreck?.state === 'afloat' ? 0.9 * clamp((wreck.in || 0) / 6) : 0, 1, 0.4);
 
     // what is close by
@@ -54,20 +59,45 @@ export class Mix {
   }
   dipped(k) { return this.clips.layer('sea/underwater_loop', this.s.inner).set(k * this.s.vol * 1.1, 1, 0.12); }
 
+  // The text carries the words. These are brief, indistinct voices at the speaker's position.
+  talk(fem, v, out) {
+    return this.shot(fem ? 'crew/talk_f' : 'crew/talk_m', v, { gap: .9, vary: .08, out });
+  }
+
   // ---- things that happen. True when a file has played
   event(e, v) {
     const p = (n, q, o) => !!this.shot(n, q, o), t = e.t;
+    if (t === 'gear') return p('boat/gear', .3);
+    if (t === 'fast') return p('sails/fast', .32);
+    if (t === 'part') return p('sails/line_snap', .68);
+    if (t === 'knockdown') return p('boat/knockdown', .85);
+    if (t === 'bite') return p('boat/anchor_bite', .34);
+    if (t === 'dragging') return p('boat/drag', .38, { gap: 1.8 });
+    if (t === 'missed') return p('crew/small_splash', .4);
+    if (t === 'hole') return p('boat/hole', .65, { gap: .4 });
+    if (t === 'rip') return p('sails/rip', .58);
+    if (t === 'keel') return p('boat/keel', .95);
+    if (t === 'capsize') return p('boat/capsize', .81);
+    if (t === 'sinking') return p('boat/sinking', .65);
+    if (t === 'sunk') return p('boat/sunk', .52);
+    if (t === 'drowned') return p('boat/drowned', .57);
+    if (t === 'step') return p('ui/step', .23, { vary: 0 });
     if (t === 'fender') { if (e.v > 0.08) this.shot('boat/fender_squeak', 0.3 + 0.4 * v, { gap: 0.8 }); return p('boat/dock_bump', 0.2 + 0.5 * v, { gap: 0.15 }); }
-    if (t === 'hull') return p('boat/dock_bump', 0.45 + 0.6 * v, { rate: 1.06 }); if (t === 'crash' || t === 'pound' || t === 'hole') return p('boat/rock_crunch', t === 'crash' ? clamp(0.5 + e.v / 6, 0.6, 1.2) : 0.35 + 0.5 * v, { gap: 0.25 });
+    if (t === 'hull') return p('boat/dock_bump', 0.45 + 0.6 * v, { rate: 1.06 }); if (t === 'crash' || t === 'pound') return p('boat/rock_crunch', t === 'crash' ? clamp(0.5 + e.v / 6, 0.6, 1.2) : 0.35 + 0.5 * v, { gap: 0.25 });
     if (t === 'slam') { const ok = p('sea/bow_slam', 0.25 + 0.85 * v, { gap: 0.2 }); if (ok && v > 0.35) this.shot('sea/spray', 0.5 * v, { delay: 0.16 }); return ok; } if (t === 'surf') return !e.on || p('sea/spray', 0.5, { rate: 0.85 });
-    if (t === 'gybe') return p('sails/tack_snap', 0.4 + 0.6 * v, { rate: 0.9 }); if (t === 'tack') return p('sails/tack_snap', 0.45); if (t === 'letgo') { const ok = p('sails/rope_run', 0.35); if (ok) this.shot('crew/small_splash', 0.2, { delay: 0.35 }); return ok; }
+    if (t === 'gybe') return p('sails/gybe', 0.4 + 0.6 * v, { rate: 0.9 }); if (t === 'tack') return p('sails/tack_snap', 0.45); if (t === 'letgo') { const ok = p('sails/rope_run', 0.35); if (ok) this.shot('crew/small_splash', 0.2, { delay: 0.35 }); return ok; }
     if (t === 'anchor') return p('boat/anchor_splash', 0.8); if (t === 'mast') return p('boat/mast_break', 1.1); if (t === 'flare') return p('rescue/flare', 0.8);
-    if (t === 'horn') return p('coast/ship_horn', 0.9 / (1 + (e.d || 0) / 260), { rate: clamp(1.35 - e.v / 300, 0.85, 1.3), vary: 0.01 }); if (t === 'splash') { const k = v / (1 + (e.d || 0) / 25); return p(v > 0.8 ? 'crew/big_splash' : 'crew/small_splash', 0.9 * k); }
+    if (t === 'horn') return p(e.v > 100 ? 'coast/ship_horn' : 'coast/boat_horn', 0.9 / (1 + (e.d || 0) / 260), { rate: clamp(1.35 - e.v / 300, 0.85, 1.3), vary: 0.01 }); if (t === 'splash') { const k = v / (1 + (e.d || 0) / 25); return p(v > 0.8 ? 'crew/big_splash' : 'crew/small_splash', 0.9 * k); }
     return false;
   }
   // the noises people make; v falls with the distance
   person(t, v, { k = 1, fem = false, what = '' }) {
     const p = (n, q, o) => !!this.shot(n, q * v, o);
+    // Give the gulp time to finish. Everyone shares the gap, even in a group toast.
+    if (t === 'roar') return p('crew/roar', .76, { gap: 7, delay: .45, vary: .04 });
+    if (t === 'hic') return p('crew/hic', .32);
+    if (t === 'thud') return p('crew/fall', .46);
+    if (t === 'bucket') return p('rescue/bucket', .27, { gap: .52 });
     if (t === 'gulp') return p('drinks/gulp', 0.3); if (t === 'lighter') return p('drinks/lighter', 0.35); if (t === 'clink') return p('drinks/glass_clink', 0.45, { gap: 0.3 }); if (t === 'exhale') return p(what === 'vape' ? 'drinks/vape' : 'drinks/cigarette_inhale', 0.25);
     if (t === 'open') { if (what === 'can') return p('drinks/can_open', 0.4); if (what === 'wine') return p('drinks/pour', 0.35); if (what === 'havana' || what === 'spritz') { const a = p('drinks/ice_box', 0.35), b = p('drinks/pour', 0.3, { delay: a ? 0.7 : 0 }); return a || b; } return what === 'water' || p('drinks/bottle_open', 0.4); }
     if (t === 'splash') return p(k > 0.7 ? 'crew/big_splash' : 'crew/small_splash', 0.35 + 0.55 * k, { gap: 0.1 }); if (t === 'dab') return p('crew/small_splash', 0.18, { rate: 1.15 });

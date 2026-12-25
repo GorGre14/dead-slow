@@ -11,6 +11,7 @@
 //   tune, tally                                'party' or 'blue';  what has been done so far, for the goal of the 'lads' exercise
 // people are keyed by the post they fill (company.js); who they are is in person.o.id, and drinks, dances and dives go by that
 import * as THREE from 'three';
+import { DRUNK_LEVEL } from './drunk.js';
 import { DANCES } from './moves.js';
 import { Puffs, Foam, held, speaker, crate, ladder } from './party-fx.js';
 import { pourStream } from './drinks.js';
@@ -182,7 +183,9 @@ export class Party {
       const busy = kit.find(q => q.g > 0 || q.pour > 0), glass = kit.find(q => q.k === 'havana' && q.w > 0.95); for (const q of kit) {
         const side = spare.includes(q.pref) && !used.includes(q.pref) ? q.pref : [...spare].find(c => !used.includes(c)), on = !!side && (q.at || 'other') === (pose === 'recline' ? 'recline' : 'other') && (q.w > 0.05 && side !== q.side ? false : true); if (side && q.side !== side && q.w <= 0.05) { q.side = side; p.j['ha' + side].add(q.o); } if (on) used += side; q.w += ((on ? 1 : 0) - q.w) * Math.min(1, dt * (on ? 3.5 : 7)); if (!on && q.w < 0.02) { q.w = 0; q.pour = 0; if (q.lv < 0.5) q.lv = 1; } q.o.visible = q.w > 0.25; if (q.w <= 0) { q.g = 0; continue; }
         const cig = q.k === 'cig', puffs = cig || q.k === 'vape', sd = q.side, e = sd === 'L' ? -1 : 1, K = p.K, T = puffs ? 2.5 : 2.7, raise = !puffs && this.toast > 0.4 ? S(2.6, 2.1, this.toast) * S(0.4, 0.75, this.toast) : 0; q.t -= dt; if (q.k === 'rum' && glass) { if (q.pour > 0) { q.pour += dt / 3; if (q.pour >= 1) { q.pour = 0; q.t = 4; } } else if (glass.lv < 0.62 && glass.g === 0 && !raise && on && q.w > 0.95) { q.pour = 1e-4; glass.t = Math.max(glass.t, 5); } q.t = Math.max(q.t, 1); } else if (q.t <= 0 && q.k !== 'olives' && q.g === 0 && (!busy || busy === q) && on && !raise && p.say <= 0 && p.laugh <= 0) { q.g = 1e-4; if (!puffs) { this.lift(0.012); p.tipsy = Math.min(1, (p.tipsy || 0) + (STRONG[q.k] || 0)); if (p.tipsy > 0.6 && !this.lads && Math.random() < 0.15) this.say(this.lines?.tipsy); } }
-        if (q.g > 0) { q.g += dt / T; if (q.g >= 1) { q.g = 0; q.t = puffs ? rnd(6, 14) : rnd(5, 15); if (puffs) q.puff = 1.5; else if (q.k === 'havana') q.lv = Math.max(0.3, q.lv - 0.2); } } const m = q.g > 0 ? S(0, 0.28, q.g) * (1 - S(0.68, 1, q.g)) : 0, d = p.dim;
+        if (q.g > 0) { q.g += dt / T; if (q.g >= 1) {
+          if (STRONG[q.k] && p.tipsy >= DRUNK_LEVEL && !this.menu) this.sfx.push({ t: 'roar', id });
+          q.g = 0; q.t = puffs ? rnd(6, 14) : rnd(5, 15); if (puffs) q.puff = 1.5; else if (q.k === 'havana') q.lv = Math.max(0.3, q.lv - 0.2); } } const m = q.g > 0 ? S(0, 0.28, q.g) * (1 - S(0.68, 1, q.g)) : 0, d = p.dim;
         if (q.o.userData.level) q.o.userData.level(q.lv);
         if (!puffs) p.j.head.rotation.x += 0.2 * m; p.g.updateWorldMatrix(true, true); const ahead = o => { const f = V(0, 0, -1).transformDirection(o.matrixWorld); return Math.atan2(-f.x, -f.z); }, y0 = ahead(p.g), yaw = y0 + wrap(ahead(p.j.head) - y0) * m, up = pose === 'danceUp' || pose === 'cheer', lift = pose === 'recline' ? [0.36, 0.1, -0.3] : up ? [0.27, 0.5, -0.16] : pose === 'kneesUp' ? [0.25, 0.08, -0.36] : puffs ? [0.27, -0.04, -0.24] : [0.17, -0.06, -0.31];
         const hold = p.j.chest.localToWorld(V(e * lift[0] * K, lift[1] * K, lift[2] * K)), lips = p.j.head.localToWorld(V(e * (puffs ? 0.012 : 0), d.eye[1] - d.head[1] - 0.064 * K, d.eye[2] - d.head[2] - 0.018)), out = V(0, 0, -1).applyAxisAngle(Y, yaw), P = V(), o = q.o.userData;

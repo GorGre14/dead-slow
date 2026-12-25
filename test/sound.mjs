@@ -2,7 +2,7 @@
 // usage: node test/sound.mjs   Files that are missing are no fault: the synthesised sound plays in their place.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import { join } from 'node:path';
 globalThis.location = undefined; const root = join(fileURLToPath(import.meta.url), '../..'), { Clips } = await import('../js/clips.js');
-const code = ['mix', 'tunes', 'audio', 'night/music', 'night/night'].map(f => readFileSync(join(root, 'js', f + '.js'), 'utf8')).join('\n'), wanted = [...new Set(code.match(/(?<=')(?:sea|wind|sails|boat|crew|drinks|coast|rescue|club|ui|music)\/\w+(?=')/g))].sort();
+const code = ['mix', 'tunes', 'audio', 'night/music', 'night/night', 'night/fire', 'hands', 'senses', 'swimmer'].map(f => readFileSync(join(root, 'js', f + '.js'), 'utf8')).join('\n'), wanted = [...new Set(code.match(/(?<=')(?:sea|wind|sails|boat|crew|drinks|coast|rescue|club|ui|music)\/\w+(?=')/g))].sort();
 const list = join(root, 'audio/manifest.json'); if (!existsSync(list)) { console.log(`no audio/manifest.json yet; the game can play ${wanted.length} sounds`); process.exit(0); }
 const C = new Clips({}); C.read(JSON.parse(readFileSync(list, 'utf8'))); let bad = 0, size = 0; const used = new Set();
 for (const n of wanted) { const k = C.find(n); k.forEach(e => used.add(e.id)); if (!k.length) console.log('synthesised', n); }

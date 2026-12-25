@@ -5,7 +5,7 @@ const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 export class Sound {
   constructor() { this.on = false; this.vol = 0.8; this.next = { clank: 2, gull: 3, creak: 1, bell: 30, slap: 1 }; this.mix = new Mix(this); }
   start() { // only from a click or key press
-    if (this.c) { this.c.resume?.().catch(() => {}); this.on = true; this.master.gain.setTargetAtTime(this.vol, this.c.currentTime, 0.1); return; }
+    if (this.c) { this.c.resume?.().catch(() => {}); this.on = true; this.inner.gain.setTargetAtTime(1, this.c.currentTime, .02); this.master.gain.setTargetAtTime(this.vol, this.c.currentTime, 0.1); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* then the mute switch wins */ } let c; try { c = this.c = new AC(); } catch { return; } c.resume?.().catch(() => {}); this.on = true;
     const M = this.master = c.createGain(); M.gain.value = this.vol; const cp = c.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 5; const W = this.ears = c.createBiquadFilter(), I = this.inner = c.createGain(); W.type = 'lowpass'; W.frequency.value = 20000; W.Q.value = 0.3; I.gain.value = 1; /* water over the ears; what the body itself makes does not pass through it */ M.connect(W).connect(cp).connect(c.destination); I.connect(cp);
     const n = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = n;
@@ -19,7 +19,13 @@ export class Sound {
   wake() {
     const c = this.c; if (!c || !this.on) return; const now = performance.now(); if (c.state !== 'running') { c.resume?.().catch(() => {}); this.seen = null; return; } const was = this.seen; if (was && now - was[0] < 1200) return; this.seen = [now, c.currentTime]; if (was && now - was[0] < 60000 && c.currentTime - was[1] < 0.02) c.suspend().then(() => c.resume()).catch(() => {});
   }
-  stop() { this.on = false; if (this.c) this.master.gain.setTargetAtTime(0, this.c.currentTime, 0.08); }
+  stop() {
+    this.on = false;
+    if (!this.c) return;
+    this.mix.score.rest();
+    this.inner.gain.setTargetAtTime(0, this.c.currentTime, .02);
+    this.master.gain.setTargetAtTime(0, this.c.currentTime, .08);
+  }
   toggle() { this.on ? this.stop() : this.start(); return this.on; }
   hush(v) { this.quiet = v; if (this.c && this.on) this.master.gain.setTargetAtTime(v ? this.vol * 0.25 : this.vol, this.c.currentTime, 0.2); }
   tone(f0, f1, t, v, type = 'sine', delay = 0, a = 0.005) { const c = this.c; if (!c || !this.on) return; const o = c.createOscillator(), g = c.createGain(), T = c.currentTime + delay; o.type = type; o.frequency.setValueAtTime(f0, T); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), T + t); g.gain.setValueAtTime(0.0001, T); g.gain.exponentialRampToValueAtTime(v, T + a); g.gain.exponentialRampToValueAtTime(0.0001, T + t); o.connect(g).connect(this.to || this.master); o.start(T); o.stop(T + t + 0.05); }
@@ -35,20 +41,24 @@ export class Sound {
   // ---- in the water: under 0 .. 1, how far the ears are in; speed through the water in m/s; breath 1 .. 0
   sink(dt, under, speed, breath, paused) {
     const c = this.c; if (!c || !this.on) return; const T = c.currentTime, k = clamp(under), q = paused ? 0 : k; if (k !== this.sunk) { this.sunk = k; this.ears.frequency.setTargetAtTime(20000 * Math.pow(0.021, k), T, k ? 0.03 : 0.07); } this.deep.g.gain.setTargetAtTime(0.5 * q * (1 - this.mix.dipped(q)), T, 0.15); this.rush.g.gain.setTargetAtTime(0.09 * q * clamp(speed / 1.8), T, 0.12);
-    if (paused || !k) { this.beat = 0.4; return; } this.beat = (this.beat ?? 0.4) - dt; if (this.beat < 0 && breath < 0.62) { const v = 0.75 * clamp((0.62 - breath) / 0.5) ** 0.8; this.beat = 1.0 - 0.45 * clamp((0.5 - breath) * 2); this.own(() => { this.tone(62, 38, 0.16, v, 'sine', 0, 0.012); this.tone(54, 34, 0.18, v * 0.7, 'sine', 0.2, 0.012); }); }
+    if (paused || !k) { this.beat = 0.4; return; } this.beat = (this.beat ?? 0.4) - dt; if (this.beat < 0 && breath < 0.62) { const v = 0.75 * clamp((0.62 - breath) / 0.5) ** 0.8; this.beat = 1.0 - 0.45 * clamp((0.5 - breath) * 2); this.own(() => { if (this.mix.shot('crew/heartbeat', v * this.vol, { vary: 0, rate: 1 + .38 * v })) return; this.tone(62, 38, 0.16, v, 'sine', 0, 0.012); this.tone(54, 34, 0.18, v * 0.7, 'sine', 0.2, 0.012); }); }
   }
   own(f) { const was = this.to; this.to = this.inner; f(); this.to = was; } // straight to the ear, past the water
-  bubble(k = 1) { this.own(() => { for (let i = 0; i < 7 * k; i++) { const f = 260 + Math.random() * 520; this.tone(f, f * (1.5 + Math.random() * 0.5), 0.05 + Math.random() * 0.06, 0.075 * k, 'sine', i * 0.055 + Math.random() * 0.05); } }); }
+  bubble(k = 1) { if (this.mix.shot('crew/bubble', .31 * k * this.vol, { out: this.inner })) return; this.own(() => { for (let i = 0; i < 7 * k; i++) { const f = 260 + Math.random() * 520; this.tone(f, f * (1.5 + Math.random() * 0.5), 0.05 + Math.random() * 0.06, 0.075 * k, 'sine', i * 0.055 + Math.random() * 0.05); } }); }
   plunge(k = 1) { if (!this.mix.shot('crew/big_splash', 0.8 * k)) this.puff(900, 0.4, 0.5, 0.7 * k); this.own(() => { this.tone(95, 32, 0.5, 0.8 * k, 'sine'); this.puff(420, 0.5, 1.5, 0.55 * k, 'lowpass', 0.05, 0.05); for (let i = 0; i < 26 * k; i++) { const f = 180 + Math.random() * 700, d = 0.1 + Math.random() ** 1.6 * 1.7; this.tone(f, f * 1.6, 0.06, 0.05 * k * (1 - d / 2.2), 'sine', d); } }); }
-  whoosh(t) { this.own(() => this.puff(480, 0.8, t + 0.25, 0.13, 'bandpass', 0, t)); }
-  gasp(k = 1) { this.own(() => { this.puff(1500, 1.1, 0.55, 0.34 * k, 'bandpass', 0.05, 0.3); this.puff(700, 0.9, 0.7, 0.2 * k, 'bandpass', 0.75, 0.15); if (k > 0.75) { this.puff(1400, 1.1, 0.45, 0.26 * k, 'bandpass', 1.5, 0.25); this.puff(650, 0.9, 0.6, 0.16 * k, 'bandpass', 2.05, 0.12); } }); }
+  whoosh(t) { if (this.mix.shot('crew/whoosh', .23 * this.vol, { rate: clamp(.65 / t, .45, 1.9), out: this.inner })) return; this.own(() => this.puff(480, 0.8, t + 0.25, 0.13, 'bandpass', 0, t)); }
+  gasp(k = 1) { if (this.mix.shot('crew/gasp', .52 * k * this.vol, { out: this.inner })) return; this.own(() => { this.puff(1500, 1.1, 0.55, 0.34 * k, 'bandpass', 0.05, 0.3); this.puff(700, 0.9, 0.7, 0.2 * k, 'bandpass', 0.75, 0.15); if (k > 0.75) { this.puff(1400, 1.1, 0.45, 0.26 * k, 'bandpass', 1.5, 0.25); this.puff(650, 0.9, 0.6, 0.16 * k, 'bandpass', 2.05, 0.12); } }); }
   // play what fn plays at a place in the world; only the direction counts unless ref says at how many metres it is as loud as written
   from(at, fn, ref = 0, t = 8) { const H = this.hear; if (!H || !this.on) return; if (!H.on || !at) return fn(); const was = this.to; this.to = H.spot(at[0], at[1], at[2], ref, t); try { return fn(); } finally { this.to = was; } }
-  speak(text, at, o) { if (this.c && this.on && this.hear.on && at) murmur(this, this.hear.spot(at[0], at[1], at[2], 1.6, 9), text, o); }
+  speak(text, at, o) {
+    if (!this.c || !this.on || !this.hear.on || !at) return;
+    const out = this.hear.spot(at[0], at[1], at[2], 1.6, 9);
+    if (!this.mix.talk(o.fem, o.v * .67, out)) murmur(this, out, text, o);
+  }
   // bare feet: the side deck is solid, the coachroof and the cockpit floor are hollow
   foot(at, { v = 0.5, surface = 'deck', foot = 'L' } = {}) { if (this.from(at, () => this.mix.foot(clamp(v, 0.2, 1.2)), 1.7, 1)) return; const h = surface === 'roof' ? 1.25 : surface === 'cockpit' ? 0.9 : 1.6; this.from(at, () => { const k = clamp(v, 0.2, 1.2); this.tone(92 * h + (foot === 'L' ? 5 : 0), 52 * h, 0.11, 0.17 * k, 'sine'); this.puff(520 * h, 0.9, 0.06, 0.06 * k); this.puff(1900, 0.8, 0.035, 0.018 * k, 'bandpass', 0.03); }, 1.7, 1); }
   click() { this.puff(1800, 2, 0.03, 0.12); }
-  finish(stars) { [0, 0.17, 0.34].slice(0, Math.max(1, stars)).forEach((d, i) => { const f = [523, 659, 784][i]; this.tone(f, f, 1.6, 0.16, 'sine', d); this.tone(f * 2.76, f * 2.76, 0.7, 0.05, 'sine', d); }); }
+  finish(stars) { if (stars && this.mix.shot('ui/finish', .38, { rate: .85 + stars * .05, vary: 0 })) return; [0, 0.17, 0.34].slice(0, Math.max(1, stars)).forEach((d, i) => { const f = [523, 659, 784][i]; this.tone(f, f, 1.6, 0.16, 'sine', d); this.tone(f * 2.76, f * 2.76, 0.7, 0.05, 'sine', d); }); }
   // near: 0 far off, a long low roll, to 1 overhead, a crack first
   thunder(near) { if (this.mix.thunder(near)) return; if (near > 0.7) { this.puff(1500, 0.5, 0.5, 0.75 * near, 'bandpass'); this.puff(380, 0.5, 1.1, 0.9 * near, 'lowpass', 0.05); } for (let i = 0; i < 5; i++) this.puff(85 + 60 * near + Math.random() * 40, 0.6, 1.6 + Math.random() * 1.4, (0.9 - i * 0.14) * (0.45 + near * 0.6), 'lowpass', i * 0.55 + Math.random() * 0.3, 0.12); }
   gull(p) { if (this.mix.shot('coast/gulls', 0.3 * p, { vary: 0.08 })) return; const b = 1150 + Math.random() * 350, n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) this.tone(b * (1.25 - i * 0.04), b * 0.72, 0.24, 0.035 * p, 'sawtooth', i * 0.3 + Math.random() * 0.04, 0.05); }
@@ -62,6 +72,6 @@ export class Sound {
     set(this.mower.g.gain, !o.paused && o.mower < (inn ? 600 : 260) && !X.mower ? inn ? 0.05 : 0.09 / (1 + (o.mower / 22) ** 2) : 0, 0.3); set(this.mower.o.frequency, 57 + 4 * Math.sin(T * 0.7), 0.3);
     if (o.paused) return; const N = this.next, at = k => inn && o.where ? o.where(k) : null; for (const k in N) N[k] -= dt; if (N.clank < 0) { N.clank = 0.5 + Math.random() * (w > 6 ? 1.4 : 7); if (w > 2 && o.open < 0.5 && !X.halyard) { const f = 2100 + Math.random() * 1500, v = 0.02 * clamp(w / 10, 0.2, 1); this.from(at('halyard'), () => { this.tone(f, f * 0.98, 0.22, v, 'sine'); this.tone(f * 2.7, f * 2.65, 0.1, v * 0.6, 'sine'); }); } }
     if (N.gull < 0) { N.gull = 7 + Math.random() * 16; if (!o.night) this.from(at('gull'), () => this.gull(0.4 + Math.random() * 0.6)); } if (N.bell < 0) { N.bell = 170 + Math.random() * 120; if (o.open < 0.7) this.from(at('bell'), () => this.bell(3), 0, 12); } if (N.slap < 0) { N.slap = 0.5 + Math.random() * 1.8; if (X.slap < 0.5) this.from(at('slap'), () => this.puff(300 + Math.random() * 300, 1.2, 0.25, (0.03 + 0.05 * clamp(o.sea * 2)) * (inn ? 1.6 : 1), 'bandpass', 0, 0.05), 1.6, 2); }
-    let ten = 0, tight = null; for (const l of sim.lines) { const q = l.tension / (b.mass * 1.4); if (q > ten) { ten = q; tight = l; } } this.tight = tight; if (N.creak < 0) { N.creak = 0.35 + Math.random() * 1.6; if (ten > 0.25) this.from(at('line'), () => this.mix.shot('sails/hull_creak', 0.3 * clamp(ten), { gap: 0.8 }) || this.tone(170 + Math.random() * 90, 120, 0.3, 0.045 * clamp(ten), 'sawtooth', 0, 0.08), 2.5, 1); } if (sim.scraping > 0.05) { this._sc = (this._sc || 0) - dt; if (this._sc < 0) { this._sc = 0.12; this.from(at('scrape'), () => this.puff(700 + Math.random() * 500, 3, 0.16, 0.12 * clamp(sim.scraping), 'bandpass', 0, 0.03), 2, 1); } }
+    let ten = 0, tight = null; for (const l of sim.lines) { const q = l.tension / (b.mass * 1.4); if (q > ten) { ten = q; tight = l; } } this.tight = tight; if (N.creak < 0) { N.creak = 0.35 + Math.random() * 1.6; if (ten > 0.25) this.from(at('line'), () => this.mix.shot('sails/hull_creak', 0.3 * clamp(ten), { gap: 0.8 }) || this.tone(170 + Math.random() * 90, 120, 0.3, 0.045 * clamp(ten), 'sawtooth', 0, 0.08), 2.5, 1); } if (sim.scraping > 0.05) { this._sc = (this._sc || 0) - dt; if (this._sc < 0) { this._sc = 0.12; this.from(at('scrape'), () => this.mix.shot('boat/scrape', .31 * clamp(sim.scraping), { gap: 1.8 }) || this.puff(700 + Math.random() * 500, 3, 0.16, 0.12 * clamp(sim.scraping), 'bandpass', 0, 0.03), 2, 1); } }
   }
 }

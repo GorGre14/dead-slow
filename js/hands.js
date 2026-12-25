@@ -165,12 +165,12 @@ export class Hands {
     const from = (g.kind === 'main' ? P.mainLead : g.kind === 'jib' ? P.jibLead[this.lee] : g.kind === 'chain' ? P.bow : this.cleat(this.R.crew.def(g.id))).clone(), c = this.m.body.worldToLocal(g.one ? me.j['sh' + g.hand].getWorldPosition(V()) : me.j.chest.localToWorld(V(0, 0.02, 0))), f = V(from.x - c.x, 0, from.z - c.z), n = f.length() || 1, to = c.addScaledVector(f, Math.min(g.one ? 0.14 : 0.24, n * 0.5) / n);
     const d = to.sub(from), l = d.length(); d.normalize(); return [from.clone().addScaledVector(d, Math.max(0, l - 0.16 - STROKE)), d, from];
   }
-  tick(g, S) { const v = 0.05 + 0.08 * clamp(this.load, 0, 1); if (g.kind === 'chain') { S.puff(2700, 3, 0.07, 0.16); S.tone(900, 700, 0.05, 0.03, 'square'); } else if (g.kind === 'jib') for (let i = 0; i < 3; i++) S.puff(2300, 7, 0.03, 0.13, 'bandpass', i * 0.05); else S.puff(800, 1.4, 0.13, v, 'bandpass', 0, 0.03); if (this.load > 0.6) S.tone(190, 130, 0.22, 0.035, 'sawtooth', 0, 0.06); }
+  tick(g, S) { const v = 0.05 + 0.08 * clamp(this.load, 0, 1); if (g.kind !== 'chain' && g.kind !== 'jib' && S.mix.shot('sails/pull', v * 2, { gap: .11 })) return; if (g.kind === 'chain') { S.puff(2700, 3, 0.07, 0.16); S.tone(900, 700, 0.05, 0.03, 'square'); } else if (g.kind === 'jib') for (let i = 0; i < 3; i++) S.puff(2300, 7, 0.03, 0.13, 'bandpass', i * 0.05); else S.puff(800, 1.4, 0.13, v, 'bandpass', 0, 0.03); if (this.load > 0.6) S.tone(190, 130, 0.22, 0.035, 'sawtooth', 0, 0.06); }
 
   motor(g, dt, t) { if (!this.R.sim.ctl.run) return this.release(); const p = this.P.throttle(), k = this.R.sim.s.rpm / 4000; this.count(g); p.x += Math.sin(t * 170) * 0.0025 * (0.4 + k); p.y += 0.02 + Math.sin(t * 143) * 0.002; this.load = Math.abs(this.R.sim.ctl.lever); this.fist(g.hand, p, V(-Math.sin(this.m.ob.rotation.y), 0.18, -Math.cos(this.m.ob.rotation.y)).normalize(), 0.95, g.w, true); this.lean(g, p, dt); }
   cord(g, dt, t, S) {
     const from = this.P.motor.clone().add(V(0, 0, -0.06)), d = this.m.body.worldToLocal(this.pov.me.j.chest.localToWorld(V(0, 0, -0.1))).sub(from).normalize(); if (g.out < 0.05 && !g.v) g.v = 0;
-    if (g.out > 0.5 && !g.done) { g.done = true; const q = this.W.cord(g.v); if (q === 'weak') { S.puff(300, 1.5, 0.12, 0.14); S.tone(90, 60, 0.15, 0.08, 'triangle'); } if (q === 'on') return this.release(); } if (g.done || !g.down) { g.out -= dt * 2.2; if (g.out <= 0.04) { g.out = 0; g.v = 0; g.done = false; } }
+    if (g.out > 0.5 && !g.done) { g.done = true; const q = this.W.cord(g.v); if (q === 'weak' && !S.mix.shot('boat/weak', .25)) { S.puff(300, 1.5, 0.12, 0.14); S.tone(90, 60, 0.15, 0.08, 'triangle'); } if (q === 'on') return this.release(); } if (g.done || !g.down) { g.out -= dt * 2.2; if (g.out <= 0.04) { g.out = 0; g.v = 0; g.done = false; } }
     this.count(g); this.load = g.out; const p = from.clone().addScaledVector(d, 0.05 + g.out * 0.75); this.fist(g.hand, p, V(1, 0, 0), 1, g.w, true); this.lean(g, from, dt); this.tail.path((u, q) => q.lerpVectors(from, p, u)); this.tail.mesh.material.color.set('#22262a');
   }
   throw(g, dt, t) { // swinging the coil while the button is down
@@ -189,12 +189,14 @@ export class Hands {
   // the boom and your head share the same air
   head(dt) {
     const s = this.R.sim.s, b = this.P.boom, w = this.was; this.was = s.boom; if (w == null || s.main < 0.03 || this.pov.place === 'away') return; const p = this.m.body.worldToLocal(this.pov.eye.clone()), v = boomHit([p.x, p.y + 0.06, p.z], w, s.boom, dt, b); if (v < 0.7) return;
-    const k = clamp(v / 7, 0.12, 1); this.R.sim.events.push({ t: 'bonk', v: k }); this.release(); this.game.sound.tone(330, 180, 0.35, 0.5 * k + 0.1, 'triangle'); this.game.sound.puff(700, 2, 0.1, 0.5); this.say('bonk', 20);
+    const k = clamp(v / 7, 0.12, 1); this.R.sim.events.push({ t: 'bonk', v: k }); this.release(); if (this.game.sound.mix.shot('boat/bonk', .2 + k * .5)) return this.say('bonk', 20); this.game.sound.tone(330, 180, 0.35, 0.5 * k + 0.1, 'triangle'); this.game.sound.puff(700, 2, 0.1, 0.5); this.say('bonk', 20);
   }
   arc(dt) {
     const q = this.shot; if (!q) return this.cast.hide(); q.t += dt; if (q.t > 2.6) { this.shot = null; return this.cast.hide(); } const to = this.m.body.worldToLocal(V(q.to[0], 0, q.to[1])), k = clamp(q.t / 0.95, 0, 1), back = clamp((q.t - 1.5) / 1.1, 0, 1), len = k * (1 - back); this.cast.path((u, p) => { const w = u * len; p.lerpVectors(q.from, to, w); p.y += 5 * w * (1 - w) * (1 - ease(k)) + (k < 1 ? 0.6 * w * (1 - w) : 0); });
   }
   hear(e, S) {
+    if (e.t === 'cough' && S.mix.shot('boat/cough', .4)) return this.say('cough', 6);
+    if (e.t === 'burn' && S.mix.shot('sails/rope_burn', .25)) return this.say('burn', 30);
     if (e.t === 'whizz') { for (let i = 0; i < 5; i++) S.puff(1500 + i * 180, 1.4, 0.16, 0.2, 'bandpass', i * 0.09); } else if (e.t === 'cough') { for (let i = 0; i < 4; i++) S.tone(70 - i * 6, 45, 0.09, 0.32, 'sawtooth', i * 0.09); S.puff(400, 0.8, 0.5, 0.2, 'lowpass'); this.say('cough', 6); } else if (e.t === 'started') { for (let i = 0; i < 7; i++) S.tone(60 + i * 7, 50, 0.07, 0.3, 'sawtooth', i * 0.06); this.say('started', 60); } else if (e.t === 'stopped') S.tone(80, 30, 0.5, 0.25, 'sawtooth');
     else if (e.t === 'hoisted') { S.tone(240, 170, 0.18, 0.16, 'triangle'); S.puff(900, 2, 0.12, 0.3); this.say('hoisted', 120); } else if (e.t === 'burn') { S.puff(3200, 1, 0.35, 0.3); this.say('burn', 30); } else if (e.t === 'missed' && e.own) this.say('missed', 8);
   }

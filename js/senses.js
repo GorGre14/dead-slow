@@ -62,7 +62,7 @@ export class Senses {
       }`);
   }
   size(w, h) { if (this.w === w && this.h === h) return; this.w = w; this.h = h; this.soft.setSize(w >> 2, h >> 2); this.tmp.setSize(w >> 2, h >> 2); this.water.setSize(w >> 2, h >> 2); }
-  swap() { this.glasses = !this.worn; this.worn = this.glasses; this.sound?.puff(3000, 2, 0.03, 0.05); return this.glasses; }
+  swap() { this.glasses = !this.worn; this.worn = this.glasses; this.sound?.mix.shot('crew/glasses', .12) || this.sound?.puff(3000, 2, 0.03, 0.05); return this.glasses; }
   begin() { this.cut = true; this.sheet = null; this.drops.length = 0; this.film = this.lash = this.wet = this.lids = this.hold = 0; this.blinkT = 9; }
 
   // ---- water on the face

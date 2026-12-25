@@ -120,7 +120,7 @@ export class Swimmer {
   }
 
   // ---- back up the ladder
-  board() { const P = this.pov, me = P.me, p = this.pos; if (this.phase !== 'sea') return; if (this.sim.sog > 1.3) { this.party.say(this.party.lines?.fastJump); return; } if (p.distanceTo(this.ladderAt(0)) > 2.2) return; me.spin = 0; this.G.deep.dim = 0; this.w.mine = false; this.party.up(P.id, this.w); this.phase = 'climb'; this.t = 0; P.turnTo = wrap(-this.sim.s.h); this.claim(false); P.cut = false; this.sim.ctl.lever = 0; this.G.sound.gasp?.(0.5); }
+  board() { const P = this.pov, me = P.me, p = this.pos; if (this.phase !== 'sea') return; if (this.sim.sog > 1.3) { this.party.say(this.party.lines?.fastJump); return; } if (p.distanceTo(this.ladderAt(0)) > 2.2) return; me.spin = 0; this.G.deep.dim = 0; this.w.mine = false; this.party.up(P.id, this.w); this.G.sound.mix.shot('crew/ladder', .24); this.phase = 'climb'; this.t = 0; P.turnTo = wrap(-this.sim.s.h); this.claim(false); P.cut = false; this.sim.ctl.lever = 0; this.G.sound.gasp?.(0.5); }
   landed() { const P = this.pov; P.release('swim'); this.phase = null; this.w = null; this.under = -9; this.breath = 1; this.say(LINES.back); this.party.lift(0.05); }
 
   // where the head really is on the body, for hanging the body under the eye in the next frame
