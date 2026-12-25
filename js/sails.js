@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { std, canvasTex } from './kit.js';
 import { stickers } from './tales.js';
+import { loose } from './trim.js';
 
 // Backlit sailcloth: sun on the far side glows through
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
@@ -85,7 +86,7 @@ export class Sail {
     const dt = this.t == null ? 0 : clamp(t - this.t, 0, 0.05), cold = this.t == null || Math.abs(t - this.t) > 1.5; this.t = t; this.mesh.visible = raise > 0.03; if (!this.mesh.visible) { this.t = null; return; }
     const { kind, kite, nu, nv, rows } = this, main = kind === 'main', s = sim.s, h = sim.shape?.[kind] || PLAIN[kind], F = sim.flow, side = s.side || 1, near = Math.abs(s.awa || 0) * 57.2958;
     // what the wind does at a few heights, in between it is interpolated
-    let V = 0, luff = 0; for (let i = 0; i < 5; i++) { const o = this.probe[i]; if (F) F.at(kind, i / 4, o); else { o.aoa = s[kind + 'Aoa'] ?? 14; o.luff = 0; o.stall = 0; o.V = s.aws || 0; } V += o.V / 5; luff += o.luff / 5; }
+    let V = 0, luff = 0; for (let i = 0; i < 5; i++) { const o = this.probe[i]; if (F) F.at(kind, i / 4, o); else { o.aoa = s[kind + 'Aoa'] ?? 14; o.luff = 0; o.stall = 0; o.V = s.aws || 0; } V += o.V / 5; luff += loose(o.luff, o.aoa) / 5; }
     // The gennaker goes round the front of its own stay in a gybe, never through the mast. Other sails go where the foot goes
     if (kite) { let a = cold ? ang : this.ang ?? ang; if (cold) this.turn = 0; else if (!this.turn && a * ang < 0 && Math.abs(a) > 15 && Math.abs(ang) > 4) this.turn = Math.sign(a); if (this.turn) { a += this.turn * 115 * dt; if (a * this.turn >= 360 - Math.abs(ang) || a * ang > 0 && Math.abs(a) <= 180) { if (Math.abs(a) > 180) a -= this.turn * 360; this.turn = 0; } } else a += (ang - a) * Math.min(1, dt * 5); this.ang = ang = a; }
     // A loose sail waves like a flag: the wave runs aft with the wind, so a small sail in a strong wind shakes fast
@@ -96,7 +97,7 @@ export class Sail {
     const crush = main || kite || this.over <= 1 ? 1 : 1 / this.over + (1 - 1 / this.over) * ease(5, 14, Math.abs(ang)); // a big genoa bunches up in front of the mast on its way across
     const P = this.pos; let k = 0;
     for (let j = 0; j <= nv; j++) {
-      const v = j / nv, q = v * 4, i0 = Math.min(3, q | 0), f = q - i0, a = this.probe[i0], b = this.probe[i0 + 1], mix = n => a[n] + (b[n] - a[n]) * f, R = rows[j]; let l = mix('luff'); const aoa = mix('aoa'), st = mix('stall'), U = mix('V');
+      const v = j / nv, q = v * 4, i0 = Math.min(3, q | 0), f = q - i0, a = this.probe[i0], b = this.probe[i0 + 1], mix = n => a[n] + (b[n] - a[n]) * f, R = rows[j]; const aoa = mix('aoa'); let l = loose(mix('luff'), aoa); const st = mix('stall'), U = mix('V');
       // which way it bellies and how full: wind against the weight of the cloth, and a bit of swing. Battens hold the last shape until the wind really turns
       const air = side * Math.sign(aoa) * (1 - l) * Math.min(1, Math.abs(aoa) / 5), roll = sway * (0.3 + v), push = 0.8 * U * U * air + 0.8 * roll * Math.abs(roll) - lean + (main ? 0.7 * Math.sign(R.c || side) : 0), want = push / (Math.abs(push) + soft);
       if (cold) { R.c = want; R.d = 0; } else { const near = (rows[Math.max(0, j - 1)].c + rows[Math.min(nv, j + 1)].c) / 2; /* the cloth above and below pulls along */ R.d += ((want - R.c + 1.6 * (near - R.c)) * w * w - 1.4 * w * R.d) * dt; R.c = clamp(R.c + R.d * dt, -1.25, 1.25); } const c = R.c, C = Math.min(1, Math.abs(c));

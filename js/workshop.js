@@ -47,7 +47,7 @@ export const looks = k => { k = kitOf(k); return [k.sails, k.cloth, k.mast, k.fo
 
 export const MAST = 11.4; // metres above the deck: what 25 m2 of mainsail needs
 export function fitOut(base, kit) {
-  const b = { ...base, dry: base.mass, gm0: base.gm, zMain: base.loa * 0.52, zJib: base.loa * 0.45, jibMin: 11, strength: { mast: 27000 * Math.pow(base.mass / 2150, 4 / 3), sails: 28, foils: 0, hull: 1 } };
+  const b = { ...base, dry: base.mass, gm0: base.gm, zMain: base.zMain || base.loa * 0.52, zJib: base.zJib || base.loa * 0.45, jibMin: 11, strength: { mast: 27000 * Math.pow(base.mass / 2150, 4 / 3), sails: 28, foils: 0, hull: 1 } };
   const k = kitOf(kit); b.kit = k; if (base.id !== 'pi702') return b;
   const s = SAILS[k.sails], m = MASTS[k.mast], f = FOILS[k.foils], pw = s.power || 1, tall = m.k, rise = s.rise || 1;
   b.rig = { k: tall, len: MAST * tall, rise, boom: s.boom || 3.9, roach: s.roach ?? 0.2, top: s.top || 0, jibE: (s.jibE || 2.8) * (s.kite ? tall ** 0.5 : 1), jibK: s.jibK || 1, kite: !!s.kite, storm: !!s.storm, cloth: k.cloth, carbon: k.mast === 'tall' };

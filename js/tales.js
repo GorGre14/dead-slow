@@ -60,7 +60,7 @@ export class Tales {
       if (!o) { airAt(sim, r.p.y, this.air); V = this.air.V; good = 1; P.copy(r.p); T.set(-Math.sin(this.air.a), 0, Math.cos(this.air.a)); N.set(T.z, 0, -T.x); U.set(0, 1, 0); }
       else {
         const F = sim.flow ? sim.flow.at(r.sail, r.v, this.F) : STILL, w = s.side; V = F.V; luff = F.luff;
-        if (r.at === 'leech') { good = F.leech; r.chord ||= 1; P.fromArray(o.at(1, r.v, b)); a.fromArray(o.at(0.93, r.v, b)); T.copy(P).sub(a).normalize(); N.fromArray(o.normal(1, r.v, b)); N.multiplyScalar(-w); }
+        if (r.at === 'leech') { good = F.aoa > -25 ? Math.max(F.leech, F.luff) : F.leech; /* off a shaking edge it whips about, but nothing sucks it round */ r.chord ||= 1; P.fromArray(o.at(1, r.v, b)); a.fromArray(o.at(0.93, r.v, b)); T.copy(P).sub(a).normalize(); N.fromArray(o.normal(1, r.v, b)); N.multiplyScalar(-w); }
         else { const e = r.len / (r.chord ||= Math.max(0.4, P.fromArray(o.at(1, r.v, b)).distanceTo(a.fromArray(o.at(0, r.v, b))))); P.fromArray(o.at(r.u, r.v, b)); a.fromArray(o.at(Math.min(1, r.u + e), r.v, b)); T.copy(a).sub(P).normalize(); N.fromArray(o.normal(r.u + e / 2, r.v, b)); N.multiplyScalar(r.s);
           // further back on the cloth the leeward side lets go from the back edge forwards, and on the windward side the bubble behind the front edge closes again
           if (r.s === w) good = Math.min(1, F.wind + Math.max(0, r.u - 0.14) * 1.6) * (1 - 0.8 * F.luff); else good = r.u < 0.15 ? F.lee : Math.min(S(-0.12, 0.2, 1 - F.stall - r.u), F.lee + r.u * 0.6); }

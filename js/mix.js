@@ -2,6 +2,7 @@
 // know how much of their own to leave in: all of it as long as a file is missing. Loudness 1 is a short sound at full volume; see clips.js.
 import { Clips } from './clips.js';
 import { Score } from './score.js';
+import { flap } from './trim.js';
 
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, S = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const fade = (d, near) => 1 / (1 + (d / near) ** 2);
@@ -29,7 +30,7 @@ export class Mix {
     out.howl = L('wind/rigging_howl_loop', 'rig', 1.1 * S(9, 20, w), 0.85 + 0.25 * clamp(w / 24), 0.5); out.rain = L('wind/rain_loop', M, 0.9 * (o.rain || 0), 1, 0.6);
 
     // sails and ropes
-    const shake = clamp(w / 9), mainUp = s.main > 0.3 && s.mainAoa < 5 ? 1 : 0, jibUp = s.jib > 0.3 && s.jibAoa < 5 ? 1 : 0, gust = 0.85 + 0.2 * clamp(w / 12); out.main = L('sails/flap_loop', 'main', (inn ? mainUp : Math.max(mainUp, jibUp)) * shake * 1.1, gust, 0.07); out.jib = L('sails/flap_loop', 'jib', inn ? jibUp * shake : 0, gust * 1.12, 0.07);
+    const shake = clamp(w / 9), mainUp = s.main > 0.3 ? flap(sim, 'main') : 0, jibUp = s.jib > 0.3 ? flap(sim, 'jib') : 0, gust = 0.85 + 0.2 * clamp(w / 12); out.main = L('sails/flap_loop', 'main', (inn ? mainUp : Math.max(mainUp, jibUp)) * shake * 1.1, gust, 0.07); out.jib = L('sails/flap_loop', 'jib', inn ? jibUp * shake : 0, gust * 1.12, 0.07);
     out.halyard = L('sails/halyard_slap_loop', inn ? 'rig' : M, (1 - 0.8 * open) * 0.5 * S(1.5, 8, w), 1, 0.8);
     const run = sim.anchor && (sim.anchor.haul > 0 || sim.anchor.mode === 'free' && (sim.sog > 0.15 || !sim.anchor.set)); out.chain = L('boat/anchor_chain', 'bow', run ? 0.9 : 0, 1, 0.05); this.ropes(dt, sim, H, o);
 

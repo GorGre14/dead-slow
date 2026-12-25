@@ -59,7 +59,8 @@ export class Mate {
   steer(dt, w) {
     const { sim, c } = this, s = sim.s; if (this.busy() || this.R.hands?.auto) { this.course = null; return; } const sail = this.sails && (!c.lever || this.help); if (this.course?.sail !== sail) this.course = null;
     if (!this.course) { const h = s.h + s.r * 0.5; let a = wrap(h - w); a = (Math.sign(a) || 1) * clamp(Math.abs(a), 48 * D, 160 * D); this.course = { sail, h, a }; }
-    const h = sail ? w + this.course.a : this.course.h, k = s.stw < -0.1 || s.u < -0.1 ? -1 : 1, want = Math.abs(s.u) < 0.15 && !s.gear ? 0 : clamp(k * (2.2 * wrap(h - s.h) - 2.6 * s.r), -1, 1); c.wheel += clamp(want - c.wheel, -1.8 * dt, 1.8 * dt);
+    const low = clamp((1.9 - s.stw) * 14, 0, 16) * D, a = this.course.a, h = sail ? w + Math.sign(a) * Math.max(Math.abs(a), 48 * D + low) : this.course.h, // slow and close to the wind: bear away until she runs again
+      k = s.stw < -0.1 || s.u < -0.1 ? -1 : 1, want = Math.abs(s.u) < 0.15 && !s.gear ? 0 : clamp(k * (2.2 * wrap(h - s.h) - 2.6 * s.r), -1, 1); c.wheel += clamp(want - c.wheel, -1.8 * dt, 1.8 * dt);
   }
   // where there was still water under her, and whether she is getting anywhere
   look(dt) {
