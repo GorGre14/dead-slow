@@ -1,6 +1,7 @@
 // Time of day: sun, sky dome, clouds and haze. The dome is drawn once into a cube map that also lights the scene.
 import * as THREE from 'three';
 import { AIR } from './kit.js';
+import { DEV } from './device.js';
 
 export const TIMES = {
   morning: { az: 98, el: 17, sun: '#ffe2ba', sunI: 3.3, top: '#3f78bd', mid: '#a9c8dd', low: '#e9dcc6', glow: '#ffdca6', haze: '#a9c1d2', hazeK: 0.0004, env: 0.66, exp: 1.04, cloud: 0.34, cloudLit: '#fff3e2', cloudSh: '#aab6c6', scat: [0.006, 0.075, 0.085], abs: [0.42, 0.12, 0.11] },
@@ -80,7 +81,7 @@ export class Sky {
   }
   set(name, rot = 0) { // rot: how far the local frame is turned from true north
     if (this.name === name && this.rot === rot) return; this.name = name; this.rot = rot; const t = this.t = TIMES[name], u = this.u; u.top.value.set(t.top); u.mid.value.set(t.mid); u.low.value.set(t.low); u.glow.value.set(t.glow); u.sunC.value.set(t.sun); u.lit.value.set(t.cloudLit); u.sh.value.set(t.cloudSh); u.haze.value.set(t.haze); u.cover.value = t.cloud; u.sunI.value = t.sunI; u.stars.value = t.stars || 0; u.thick.value = t.thick || 1; u.rain.value = t.rain || 0; { const a = (55 - rot) * Math.PI / 180; u.bank.value.set(Math.sin(a), -Math.cos(a), t.bank || 0); } const d = sunVector(t, rot); u.sunD.value.copy(d); this.dir = d;
-    this.cam.update(this.r, this.dome); this.scene.background = this.rt.texture; const old = this.env; this.env = this.pm.fromCubemap(this.rt.texture); this.scene.environment = this.env.texture; this.scene.environmentIntensity = t.env; if (old) old.dispose();
+    this.cam.update(this.r, this.dome); this.scene.background = this.rt.texture; const old = this.env; { let c = this.rt; if (DEV.phone) { c = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); new THREE.CubeCamera(0.1, 50, c).update(this.r, this.dome); } /* what shines on things needs no more, and takes 6 MB instead of 25 */ this.env = this.pm.fromCubemap(c.texture); if (c !== this.rt) c.dispose(); } this.scene.environment = this.env.texture; this.scene.environmentIntensity = t.env; if (old) old.dispose();
     AIR.uHaze.value.set(t.haze); AIR.uHazeK.value = t.hazeK; AIR.uSunGlow.value.set(t.glow); AIR.uSunDir.value.copy(d); AIR.uScatter.value.setRGB(...t.scat); AIR.uAbs.value.set(...t.abs);
     this.sun.color.set(t.sun); this.sun.intensity = t.sunI; this.fill.intensity = 0.25 + (t.night ? 0.2 : 0);
   }

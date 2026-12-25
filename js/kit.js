@@ -65,19 +65,21 @@ export function initMats() {
 }
 
 // Boxes, bars and balls come by the thousand, mostly in a few sizes: each size is made once and then only put in its place
-const shapes = new Map(), M3 = new THREE.Matrix3(), shape = (key, make) => { let s = shapes.get(key); if (s) return s; const g = make().toNonIndexed(); s = { P: g.attributes.position.array, N: g.attributes.normal.array }; if (shapes.size > 1500) shapes.clear(); shapes.set(key, s); return s; };
+const shapes = new Map(), M3 = new THREE.Matrix3(), shape = (key, make) => { let s = shapes.get(key); if (s) return s; const o = make(), g = o.toNonIndexed(), A = o.attributes; s = { P: g.attributes.position.array, N: g.attributes.normal.array, Q: A.position.array, M: A.normal.array, I: o.index.array }; if (shapes.size > 1500) shapes.clear(); shapes.set(key, s); return s; };
 
 export class Builder {
-  constructor() { this.parts = {}; }
-  _p(m) { return this.parts[m] || (this.parts[m] = { pos: [], nor: [], col: [] }); }
+  // shared: corners that triangles have in common are kept once, a third to a half of the memory. The triangles are then in idx, so not for whoever takes them apart again
+  constructor(shared = false) { this.parts = {}; this.shared = shared; }
+  _p(m) { return this.parts[m] || (this.parts[m] = { pos: [], nor: [], col: [], idx: this.shared ? [] : null }); }
+  _i(p, I, n) { if (!p.idx) return; const o = p.pos.length / 3; for (let i = 0; i < n; i++) p.idx.push(o + (I ? I[i] : i)); } // call it before the corners go in
   geo(g, mat, color, mx) {
-    if (g.index) g = g.toNonIndexed(); else g = g.clone(); if (mx) g.applyMatrix4(mx); if (!g.attributes.normal) g.computeVertexNormals();
-    const p = this._p(mat), P = g.attributes.position.array, N = g.attributes.normal.array; C.set(color);
+    if (g.index && !(this.shared && g.attributes.normal)) g = g.toNonIndexed(); else g = g.clone(); if (mx) g.applyMatrix4(mx); if (!g.attributes.normal) g.computeVertexNormals();
+    const p = this._p(mat), P = g.attributes.position.array, N = g.attributes.normal.array; C.set(color); this._i(p, g.index?.array, g.index ? g.index.count : P.length / 3);
     for (let i = 0; i < P.length; i++) { p.pos.push(P[i]); p.nor.push(N[i]); } for (let i = 0; i < P.length / 3; i++) p.col.push(C.r, C.g, C.b); return this;
   }
   // the same for one of the shapes above; tall: stretched so far along its axis first
-  put({ P, N }, mat, color, mx, tall = 1) {
-    const { pos, nor, col } = this._p(mat), m = mx.elements, n = M3.getNormalMatrix(mx).elements; C.set(color);
+  put({ P, N, Q, M, I }, mat, color, mx, tall = 1) {
+    const p = this._p(mat), { pos, nor, col } = p, m = mx.elements, n = M3.getNormalMatrix(mx).elements; C.set(color); if (this.shared) { this._i(p, I, I.length); P = Q; N = M; }
     for (let i = 0; i < P.length; i += 3) {
       const x = P[i], y = P[i + 1] * tall, z = P[i + 2], a = N[i], b = N[i + 1], c = N[i + 2], u = n[0] * a + n[3] * b + n[6] * c, v = n[1] * a + n[4] * b + n[7] * c, w = n[2] * a + n[5] * b + n[8] * c, l = Math.sqrt(u * u + v * v + w * w) || 1;
       pos.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]); nor.push(u / l, v / l, w / l); col.push(C.r, C.g, C.b);
@@ -98,12 +100,12 @@ export class Builder {
   // one smooth skin through many rings, with a colour per segment
   skin(mat, rows, cols, sub = 1) {
     const g = sheetGeo(rows, 'ring').toNonIndexed(), m = rows[0].length - 1, p = this._p(mat), P = g.attributes.position.array, N = g.attributes.normal.array;
-    // close the seam of the ring so the normals match
+    this._i(p, null, P.length / 3); // close the seam of the ring so the normals match
     for (let i = 0; i < P.length; i++) { p.pos.push(P[i]); p.nor.push(N[i]); }
     for (let i = 0; i < rows.length - 1; i++) { C.set(cols[Math.min(cols.length - 1, Math.floor(i / sub))]); for (let q = 0; q < m * 6; q++) p.col.push(C.r, C.g, C.b); } return this;
   }
   quad(mat, color, a, b, c, d, ref) { if (ref) { const e = b.map((v, i) => v - a[i]), f = c.map((v, i) => v - a[i]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; if (n[0] * (a[0] - ref[0]) + n[1] * (a[1] - ref[1]) + n[2] * (a[2] - ref[2]) < 0) [b, d] = [d, b]; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)); g.computeVertexNormals(); return this.geo(g, mat, color); }
-  geometry(m) { const p = this.parts[m], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3)); return g; }
+  geometry(m) { const p = this.parts[m], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3)); if (p.idx) g.setIndex(p.idx); return g; }
   mesh({ cast = true, receive = true } = {}) { const G = new THREE.Group(); for (const m in this.parts) { const me = new THREE.Mesh(this.geometry(m), mats[m]); me.castShadow = cast; me.receiveShadow = receive; G.add(me); } return G; }
 }
 export function sheetGeo(rows, flip = false, uv = null) {

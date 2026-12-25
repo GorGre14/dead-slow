@@ -36,7 +36,7 @@ export const PLASTER = ['#efe2c4', '#e9c9a0', '#e6b98c', '#d99a78', '#f1ead8', '
 // ---- What changes from round to round: pontoons sized to the boat, neighbours, lines, buoys, marks
 export class Basin {
   constructor(H) {
-    this.H = H; const g = this.group = new THREE.Group(), B = new Builder(); this.pontoons(B, H); this.small = this.fittings(H); g.add(slim(B.mesh()), ...this.small.map(slim)); this.nb = new Neighbours(H.boats); g.add(this.nb.group); this.float = []; for (const b of H.buoys) this.buoy(b); for (const m of H.marks) this.mark(m);
+    this.H = H; const g = this.group = new THREE.Group(), B = new Builder(true); this.pontoons(B, H); this.small = this.fittings(H); g.add(slim(B.mesh()), ...this.small.map(slim)); this.nb = new Neighbours(H.boats); g.add(this.nb.group); this.float = []; for (const b of H.buoys) this.buoy(b); for (const m of H.marks) this.mark(m);
   }
   pontoons(B, H) {
     const D = '#cdbfa6', deck = (x0, z0, x1, z1, y) => { const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; B.box('plank', D, cx, y - 0.05, cz, w, 0.1, d); B.box('metal', '#8f979b', cx, y - 0.16, cz, w + 0.04, 0.13, d + 0.04); B.box('matte', '#23282b', cx, y - 0.16, cz, w + 0.1, 0.07, d + 0.1); };
@@ -48,7 +48,7 @@ export class Basin {
   }
   // cleats and ropes, thousands of them: a mesh to every 80 metres of coast, so that only those in view are drawn
   fittings(H) {
-    const cells = new Map(), at = b => { const k = Math.floor(b.x / 80) + ',' + Math.floor(b.z / 80); return cells.get(k) || cells.set(k, new Builder()).get(k); }; this.cleats(at, H); this.warps(at, H); const out = [];
+    const cells = new Map(), at = b => { const k = Math.floor(b.x / 80) + ',' + Math.floor(b.z / 80); return cells.get(k) || cells.set(k, new Builder(true)).get(k); }; this.cleats(at, H); this.warps(at, H); const out = [];
     for (const c of cells.values()) for (const k in c.parts) { const m = new THREE.Mesh(c.geometry(k), mats[k]); m.geometry.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; if (DEV.phone) m.layers.set(1); out.push(m); } return out;
   }
   cleats(at, H) { for (const c of H.cleats) { const B = at(c); if (c.kind === 'bollard') { B.bar('metal', '#3a4144', [c.x, 1.3, c.z], [c.x, 1.62, c.z], 0.13, 0.11, 10); B.bar('metal', '#3a4144', [c.x, 1.62, c.z], [c.x, 1.74, c.z], 0.19, 0.15, 10); } else { const al = String(c.group).includes('head') || c.group === 'river'; B.box('metal', '#aeb5b9', c.x, c.y - 0.03 + 0.03, c.z, al ? 0.05 : 0.3, 0.035, al ? 0.3 : 0.05); for (const e of [-0.06, 0.06]) B.box('metal', '#aeb5b9', c.x + (al ? 0 : e), c.y - 0.04, c.z + (al ? e : 0), 0.035, 0.07, 0.035); } } }
