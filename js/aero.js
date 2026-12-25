@@ -25,7 +25,7 @@ function lut(Y, x) { for (let i = 1; i < AOA.length; i++) if (x <= AOA[i]) retur
 
 // The widest angle the sheets allow at the foot, degrees from the centreline. dump: the crew eases the main a bit more in a gust
 export const mainLimit = (c, b) => Math.min(82, 4 + (1 - c.sheet) * 78 + (c.dump || 0));
-export const jibLimit = (c, b) => Math.max(b.jibMin || 11, 11 + (1 - (c.jibSheet ?? c.sheet)) * 69);
+export const jibLimit = (c, b) => Math.max(b.jibMin || 11, (b.rig?.kite ? 2 : 11) + (1 - (c.jibSheet ?? c.sheet)) * 69); // the balloon wants more wind on it than a jib
 
 // three slices of each sail: height, share of the area
 const CUT = { main: [[0.17, 0.44], [0.5, 0.35], [0.8, 0.21]], jib: [[0.17, 0.52], [0.5, 0.33], [0.8, 0.15]] }, MID = { main: 0.418, jib: 0.374 };
