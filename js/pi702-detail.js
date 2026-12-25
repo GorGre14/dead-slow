@@ -6,6 +6,7 @@
 //   new Trim(model, spec)   what hangs on mast and boom, and what moves: jib sheets, mainsheet blocks, ensign. Called last, and updated every frame
 //
 // The shape of the hull, sheer(), skin(), cabTop() and the heights people stand on belong to pi702.js and company.js. Nothing here may move them.
+import { Tales, airAt } from './tales.js';
 import * as THREE from 'three';
 import { Builder, sheetGeo, canvasTex, std, mats } from './kit.js';
 import { sheer, skin } from './pi702.js';
@@ -248,8 +249,8 @@ export class Trim {
     F.box('metal', '#8b9296', 0, by, mz + 0.072, 0.05, 0.1, 0.02); F.bar('metal', STEEL, [0, by - 0.06, mz + 0.095], [0, by + 0.06, mz + 0.095], 0.008, 0.008, 8);
     // rigging screws on the shrouds, with white tape over the split pins
     const cx = -0.45, hb = skin(spec, cx, 1); for (const s of [1, -1]) for (const [dz, T] of [[0, [s * 0.72, sheer(mx) + 4.73, mz + 0.62]], [0.05, [0, sheer(mx) + 4.6, mz]]]) { const a = V(s * (hb + 0.02), sheer(cx) - 0.02, -cx + dz), d = V(...T).sub(a).normalize(), at = t => a.clone().addScaledVector(d, t).toArray(); F.box('metal', STEEL, ...at(0.03), 0.02, 0.05, 0.016); F.bar('metal', STEEL, at(0.05), at(0.11), 0.0065, 0.0065, 7); F.bar('metal', '#dfe3e5', at(0.1), at(0.26), 0.0115, 0.0115, 8); F.bar('metal', STEEL, at(0.26), at(0.36), 0.0065, 0.0055, 7); F.bar('matte', '#eceae2', at(0.09), at(0.115), 0.0125, 0.0125, 8); F.bar('matte', '#eceae2', at(0.25), at(0.275), 0.0125, 0.0125, 8); }
-    // tell-tales on the shrouds, red to port and green to starboard; masthead lamp and radio aerial
-    this.tales = [1, -1].map(s => { const g = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.24).rotateX(-Math.PI / 2).rotateZ(Math.PI / 2).translate(0, 0, 0.12), std({ color: s > 0 ? '#1f9a55' : '#d8302c', side: THREE.DoubleSide, roughness: 0.9 })); const k = 0.22, a = [s * (hb + 0.02), sheer(cx), 0.5], b = [0, sheer(mx) + 4.6, mz]; g.position.set(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)); g.layers.set(1); up.add(g); return g; });
+    // tell-tales: on the sails, and on the shrouds red to port and green to starboard (js/tales.js); masthead lamp and radio aerial
+    this.tales = new Tales({ up, main: model.main, jib: model.jib, own: true, shrouds: [1, -1].map(s => { const k = 0.22; return [lerp(s * (hb + 0.02), 0, k), lerp(sheer(cx), sheer(mx) + 4.6, k), lerp(0.5, mz, k), s]; }) }); this.air = {};
     { const y = model.mastTop.y + 0.035, A = new Builder(); lathe(A, 'gloss', '#e9eef0', 0, y, mz + 0.1, [[0.026, 0], [0.028, 0.055], [0.02, 0.07], [0.001, 0.072]], 12); A.bar('gloss', '#f2f3f1', [0.04, y, mz + 0.02], [0.045, y + 0.9, mz + 0.06], 0.004, 0.002, 5); up.add(A.mesh({ cast: false })); }
     // on the boom: kicking strap to the mast foot (that end lies on the axis the boom turns about), reefing line, sheet blocks
     const gz = 0.02, drop = foot + 0.09 - by, k0 = [0, drop, gz], k1 = [0, -0.06, 0.95], mid = t => [0, lerp(k0[1], k1[1], t), lerp(k0[2], k1[2], t)]; Bm.box('metal', STEEL, 0, -0.055, 0.95, 0.03, 0.025, 0.05); block(Bm, mid(0.16), 0.02, [0, 0, 0]); block(Bm, mid(0.88), 0.02, [0, 0, 0]); for (const s of [1, -1]) Bl.rope('#2f3336', [[s * 0.008, ...mid(0.16).slice(1)], [s * 0.008, ...mid(0.88).slice(1)]], 0.0038, { seg: 1, rs: 5 }); Bl.rope('#d8722a', [k0, mid(0.16)], 0.005, { seg: 1, rs: 5 }); Bl.rope('#d8722a', [mid(0.88), k1], 0.005, { seg: 1, rs: 5 });
@@ -269,7 +270,7 @@ export class Trim {
   update(sim, dt, time) {
     const m = this.m, s = sim.s, J = m.jib, on = s.jib > 0.3 && !!J?.pos; for (const q of this.sheets) q.l.mesh.visible = on;
     if (on) { const i = J.nu * 3; this.clew.set(J.pos[i], J.pos[i + 1], J.pos[i + 2]); const work = this.clew.x >= 0 ? 1 : -1; for (const q of this.sheets) { const car = m.jibCar[q.s]; if (q.s === work) q.l.set(this.clew, null, car, 0.004 + 0.05 * Math.max(0, 1 - (s.aws || 0) / 3)); else { this.mid.set(q.s * 0.12, Math.max(m.cabTop(1.1) + 0.05, this.clew.y - 0.1), -m.mx - 0.36); q.l.set(this.clew, this.mid, car, 0.02); } } }
-    const w = s.aws || 0, fly = clamp((w - 0.6) / 4, 0, 1), yaw = -(s.awa || 0) + Math.sin(time * 1.7) * 0.08 * fly; for (const t of this.tales) { t.rotation.set((1 - fly) * 1.45 + 0.12 * Math.sin(time * 9 + t.position.x) * fly, yaw, 0, 'YXZ'); }
+    this.tales.update(sim, dt); const { V: w, a } = airAt(sim, 2.5, this.air), yaw = -a; // the flag feels the same wind as the vane
     const b = m.boom.rotation.y, c = Math.cos(b), n = Math.sin(b), U = this._u ||= V(0, 1, 0); this.falls.forEach((f, i) => { const z = this.fallZ[i >> 1], x = i % 2 ? 0.03 : -0.03, A = this._a ||= V(), B = this._b ||= V(); A.set(n * z + x * c, m.boomY - 0.145, -m.mx + 0.08 + c * z - x * n); B.set((i >> 1 ? -0.1 : 0.1) + x, SOLE + 0.13, 3.05); f.position.addVectors(A, B).multiplyScalar(0.5); A.sub(B); const l = A.length(); f.scale.set(1, l, 1); f.quaternion.setFromUnitVectors(U, A.divideScalar(l)); f.visible = m.sheets?.[0]?.visible !== false; });
     this.wave(time, w, yaw, dt);
   }

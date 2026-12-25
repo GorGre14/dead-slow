@@ -1,4 +1,5 @@
 // PI-702, built to the measurements in Navtika 2002 (see boats.js), the rest by eye from photographs. Local axes: x starboard, y up from the waterline, z aft (bow at -z).
+import { Tales, masthead, turnVane } from './tales.js';
 import * as THREE from 'three';
 import { Builder, sheetGeo, canvasTex, std, mats } from './kit.js';
 import { halfBreadth } from './boats.js';
@@ -108,7 +109,7 @@ export class PI702 {
     for (const [y, c] of [[0.03, '#c8372d'], [-0.03, '#3355a8']]) B.bar('rope', c, [y, foot, -mx + 0.09], [y, top - 0.3, -mx + 0.07], 0.004, 0.004, 4);
     up.add(B.mesh()); this.mastTop = new THREE.Vector3(0, top, -mx);
     // wind vane
-    this.vane = new THREE.Group(); this.vane.position.set(0, top + 0.12, -mx); const V = new Builder(); V.bar('matte', '#111', [0, 0, -0.22], [0, 0, 0.16], 0.006); for (const s of [1, -1]) { V.bar('matte', '#111', [0, 0, 0], [s * 0.1, 0, 0.2], 0.004); V.box('matte', '#d2232a', s * 0.1, 0.01, 0.21, 0.006, 0.05, 0.06); } V.bar('matte', '#111', [0, -0.12, 0], [0, 0, 0], 0.005); this.vane.add(V.mesh({ cast: false })); up.add(this.vane);
+    this.vane = masthead(); this.vane.position.set(0, top + 0.12, -mx); up.add(this.vane);
     // boom, swinging about the mast
     this.boom = new THREE.Group(); this.boom.position.set(0, this.boomY, -mx + 0.08); const Bm = new Builder(); const E = this.E = Q.boom;
     Bm.bar(spar[0], Q.carbon ? spar[1] : '#878f95', [0, 0, 0], [0, 0, E + 0.06], 0.052, 0.047, 12); Bm.ball('matte', '#d8dbdb', 0, 0, E + 0.06, 0.05, 1, 12); this.boom.add(Bm.mesh()); up.add(this.boom);
@@ -166,7 +167,7 @@ export class PI702 {
 
   update(sim, dt, time) {
     const s = sim.s, side = s.side; this.rudder.rotation.y = -s.rudder * -1; this.ob.rotation.y = (s.ob || 0); this.prop.rotation.z += s.gear * s.rpm / 60 / 2.08 * 6.28 * dt; const up = !this.low && (s.gear === 0 && !sim.engineOk || (s.main > 0.5 && s.gear === 0 && sim.sog > 1)); /* low: somebody has a hand on it */ this._t = (this._t || 0) + ((up ? 1 : 0) - (this._t || 0)) * Math.min(1, dt * 1.2); this.ob.rotation.x = -this._t * 1.05;
-    this.vane.rotation.y = -s.awa; if (this.balls) for (const g of this.balls) { g.rotation.z = -this.body.rotation.z * 0.9; g.rotation.x = Math.max(-0.02, -this.body.rotation.x) + 0.02 * Math.sin(time * 1.3 + g.position.x); }
+    turnVane(this.vane, sim, dt, this.mastTop.y); if (this.balls) for (const g of this.balls) { g.rotation.z = -this.body.rotation.z * 0.9; g.rotation.x = Math.max(-0.02, -this.body.rotation.x) + 0.02 * Math.sin(time * 1.3 + g.position.x); }
     for (const g of this.arms) { const k = s.wings || 0; g.rotation.z = g.userData.side * 2.55 * (1 - k * k * (3 - 2 * k)); }
     const st = s.main < 0.03; this.boom.rotation.y = (st ? 0 : s.boom / 57.2958) * -1; this.flake.visible = s.main < 0.55; this.flake.scale.y = Math.max(0.2, 1 - s.main * 1.4); this.jibBag.visible = s.jib < 0.3;
     this.main.update(s.main, st ? 0 : s.boom, s.mainAoa || 0, side, s.aws || 0, time); this.jib.update(s.jib, s.clew, s.jibAoa || 0, side, s.aws || 0, time);

@@ -1,4 +1,5 @@
 // Every other boat in the harbour: a parametric yacht used for three playable boats and, in low detail, for the neighbours.
+import { Tales, masthead, turnVane } from './tales.js';
 import * as THREE from 'three';
 import { Builder, mats, std } from './kit.js';
 import { halfBreadth, BOATS } from './boats.js';
@@ -70,11 +71,11 @@ export function furled(B, rig, uv = '#2b4d86', lo = false) { // a rolled sail: w
 export class Yacht {
   constructor(spec) {
     this.spec = spec; this.group = new THREE.Group(); this.body = new THREE.Group(); this.group.add(this.body); const B = new Builder(), q = this.q = yachtBody(spec, B, { hood: spec.id === 'galeb' ? '#7b2f2a' : spec.id === 'maestral' ? '#2b2f36' : '#23395d', noHood: spec.id === 'galeb' }); const rig = this.r = yachtRig(spec, q, B); this.body.add(B.mesh()); const { sheer, H, L } = q; this.mx = rig.mx; this.mastTop = new THREE.Vector3(0, rig.top, -rig.mx);
-    this.vane = new THREE.Group(); this.vane.position.set(0, rig.top + 0.2, -rig.mx); const V = new Builder(); V.bar('matte', '#111', [0, 0, -0.3], [0, 0, 0.2], 0.008); V.box('matte', '#d2232a', 0, 0.03, 0.22, 0.008, 0.11, 0.13); V.bar('matte', '#111', [0, -0.2, 0], [0, 0, 0], 0.006); this.vane.add(V.mesh({ cast: false })); this.body.add(this.vane);
+    this.vane = masthead(1.4); this.vane.position.set(0, rig.top + 0.2, -rig.mx); this.body.add(this.vane);
     const P = (rig.top - rig.foot) * 0.86, E = this.E = Math.min(spec.mainA * 1.78 / P, (spec.mastX + H) * 0.86); this.boomY = rig.foot + 0.72; this.boom = new THREE.Group(); this.boom.position.set(0, this.boomY, -rig.mx + 0.12); const Bm = new Builder(); Bm.bar(q.old ? 'gloss' : 'metal', q.old ? '#c89a5e' : '#c9ced2', [0, 0, 0], [0, 0, E + 0.1], 0.07, 0.06, 10); this.boom.add(Bm.mesh()); this.body.add(this.boom);
     const F = new Builder(), bag = spec.id === 'galeb' ? '#7b2f2a' : '#24406e', rows = []; for (let i = 0; i <= 14; i++) { const z = 0.05 + i / 14 * (E - 0.1), w = 0.15 * (1 - i / 14 * 0.45), h = 0.42 * (1 - i / 14 * 0.6), r = []; for (let j = 0; j <= 10; j++) { const a = Math.PI * j / 10; r.push([w * Math.cos(a), 0.02 + h * Math.sin(a), z]); } rows.push(r); } F.sheet('matte', bag, rows, [0, -5, E / 2]); this.flake = F.mesh(); this.boom.add(this.flake);
     const J = new Builder(); furled(J, rig, bag); this.jibBag = J.mesh(); this.body.add(this.jibBag);
-    this.main = new Sail({ kind: 'main', tack: [rig.mx - 0.1, this.boomY + 0.08], P, E: E - 0.05, mat: sailMaterial('main', true), number: null }); this.jib = new Sail({ kind: 'jib', tack: [H * 0.95, rig.bow[1] + 0.35], head: [rig.mx + 0.1, rig.hound - 0.3], E: Math.min(spec.jibA * 2.05 / (rig.hound - rig.bow[1]), (H - rig.mx) * 1.2), mat: sailMaterial('main', true), number: null }); this.body.add(this.main.mesh, this.jib.mesh);
+    this.main = new Sail({ kind: 'main', tack: [rig.mx - 0.1, this.boomY + 0.08], P, E: E - 0.05, mat: sailMaterial('main', true), number: null }); this.jib = new Sail({ kind: 'jib', tack: [H * 0.95, rig.bow[1] + 0.35], head: [rig.mx + 0.1, rig.hound - 0.3], E: Math.min(spec.jibA * 2.05 / (rig.hound - rig.bow[1]), (H - rig.mx) * 1.2), mat: sailMaterial('main', true), number: null }); this.body.add(this.main.mesh, this.jib.mesh); this.tales = new Tales({ up: this.body, main: this.main, jib: this.jib });
     this.sheets = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1, 5), std({ color: '#e8e6df', roughness: 0.9 })); this.body.add(m); return m; });
     // rudder(s) and propeller
     this.rudders = []; const nR = spec.rudders; for (const s of nR > 1 ? [1, -1] : [0]) { const g = new THREE.Group(), R = new Builder(), hh = spec.rudA / 0.45; g.position.set(s * spec.beam * 0.27, 0, -spec.rudX - (q.old ? 0.3 : 0)); R.box('matte', '#22272c', 0, -0.15 - hh / 2, 0.08, 0.05, hh, 0.46); g.add(R.mesh()); this.rudders.push(g); this.body.add(g); }
@@ -91,8 +92,8 @@ export class Yacht {
     this.till.updateWorldMatrix(true, false); p.reach(side, this.body.worldToLocal(this.till.localToWorld(new THREE.Vector3(0, 0.15, -1.38))));
   }
   update(sim, dt, time) {
-    const s = sim.s, st = s.main < 0.03; for (const r of this.rudders) r.rotation.y = s.rudder; if (this.till) this.till.rotation.y = s.rudder; for (const w of this.wheels) w.g.rotation.z = -s.rudder * 4.2; this.prop.rotation.z += s.gear * s.rpm / 60 / 2.08 * 6.28 * dt; this.vane.rotation.y = -s.awa;
-    this.boom.rotation.y = (st ? 0 : s.boom / 57.2958) * -1; this.flake.visible = s.main < 0.6; this.flake.scale.y = Math.max(0.3, 1 - s.main); this.jibBag.visible = s.jib < 0.35; this.main.update(s.main, st ? 0 : s.boom, s.mainAoa || 0, s.side, s.aws || 0, time); this.jib.update(s.jib, s.clew, s.jibAoa || 0, s.side, s.aws || 0, time);
+    const s = sim.s, st = s.main < 0.03; for (const r of this.rudders) r.rotation.y = s.rudder; if (this.till) this.till.rotation.y = s.rudder; for (const w of this.wheels) w.g.rotation.z = -s.rudder * 4.2; this.prop.rotation.z += s.gear * s.rpm / 60 / 2.08 * 6.28 * dt; turnVane(this.vane, sim, dt, this.mastTop.y);
+    this.boom.rotation.y = (st ? 0 : s.boom / 57.2958) * -1; this.flake.visible = s.main < 0.6; this.flake.scale.y = Math.max(0.3, 1 - s.main); this.jibBag.visible = s.jib < 0.35; this.main.update(s.main, st ? 0 : s.boom, s.mainAoa || 0, s.side, s.aws || 0, time); this.jib.update(s.jib, s.clew, s.jibAoa || 0, s.side, s.aws || 0, time); this.tales.update(sim, dt);
     const a = this.boom.rotation.y, E = this.q.old ? this.E - 0.4 : this.E * 0.45, top = new THREE.Vector3(Math.sin(a) * E, this.boomY - 0.06, -this.mx + 0.12 + Math.cos(a) * E); this.sheets.forEach((m, i) => { const b = new THREE.Vector3(i ? 0.25 : -0.25, this.sheetY, this.sheetZ), d = top.clone().sub(b), l = d.length(); m.position.copy(b).addScaledVector(d, 0.5); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); });
   }
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { std, canvasTex } from './kit.js';
+import { stickers } from './tales.js';
 
 // Backlit sailcloth: sun on the far side glows through
 const glow = s => { s.fragmentShader = s.fragmentShader.replace('gl_FragColor.rgb = airy(gl_FragColor.rgb);', 'vec3 wn = normalize(normal) * mat3(viewMatrix); gl_FragColor.rgb += diffuseColor.rgb * uSunGlow * max(0.0, -dot(wn, uSunDir)) * 0.5; gl_FragColor.rgb = airy(gl_FragColor.rgb);'); };
@@ -17,7 +18,7 @@ function paint(c, W, H, name, main) {
 }
 export function sailMaterial(kind, plain = false, cloth = 'white', kite = false) { // white: the sails the real boat has
   const map = canvasTex(1024, 2048, (c, W, H) => {
-    const main = kind === 'main'; if (DYE[cloth]) return paint(c, W, H, cloth, main); c.fillStyle = main ? '#e9ecee' : kite ? '#f0e6cc' : '#ddd3b8'; c.fillRect(0, 0, W, H);
+    const main = kind === 'main'; if (DYE[cloth]) { paint(c, W, H, cloth, main); if (!kite && !plain) stickers(c, W, H, main); return; } c.fillStyle = main ? '#e9ecee' : kite ? '#f0e6cc' : '#ddd3b8'; c.fillRect(0, 0, W, H);
     const X = u => u * W, Y = v => (1 - v) * H; c.lineCap = 'round';
     // fine scrim of the laminate
     c.globalAlpha = main ? 0.10 : 0.3; c.strokeStyle = main ? '#8f9aa3' : '#7d7458'; c.lineWidth = 1; for (let i = 0; i < 260; i++) { c.beginPath(); c.moveTo(0, i * 8); c.lineTo(W, i * 8 + (main ? 22 : -30)); c.stroke(); } for (let i = 0; i < 110; i++) { c.beginPath(); c.moveTo(i * 10, 0); c.lineTo(i * 10 + 24, H); c.stroke(); } c.globalAlpha = 1;
@@ -31,14 +32,13 @@ export function sailMaterial(kind, plain = false, cloth = 'white', kite = false)
       for (const v of [0.125, 0.29]) { tape(v, 26, 'rgba(250,251,250,.9)'); for (const u of [0.14, 0.32, 0.5, 0.68, 0.84]) dot(u, v - 0.004, 3, '#7e868c'); patch(0, v, 60, 'rgba(250,251,250,.8)'); patch(1, v + 0.005, 125, 'rgba(250,251,250,.8)'); fan(1, v + 0.005, 125, 7, Math.PI * 0.6, Math.PI * 1.4, 'rgba(120,130,140,.5)'); }
       // five battens running in from the leech, a little downhill
       for (const v of [0.17, 0.35, 0.56, 0.7, 0.85]) { const l = 0.4 + 0.12 * v; for (const [w, col] of [[26, 'rgba(120,130,138,.35)'], [21, '#fafbf9']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(X(1), Y(v + 0.012)); c.lineTo(X(1 - l), Y(v - 0.012)); c.stroke(); } dot(1 - l, v - 0.012, 17, '#fafbf9'); }
-      for (const v of [0.262, 0.52, 0.752]) { tape(v, 10, blue); for (const u of [0.2, 0.47, 0.7]) { const y = v - 0.024; dot(u, y, 6, '#b3202c'); c.strokeStyle = '#c4303a'; c.lineWidth = 3; c.beginPath(); c.moveTo(X(u), Y(y)); c.lineTo(X(u + 0.055), Y(y) - 8); c.stroke(); } }
+      for (const v of [0.262, 0.52, 0.752]) tape(v, 10, blue); stickers(c, W, H, true);
     } else if (kite) {
       // panels that fan out from the three corners
       const seam = 'rgba(190,122,52,.6)'; fan(0, 0, 900, 6, 0.12, 1.5, seam, 3); fan(1, 0, 900, 6, Math.PI - 1.5, Math.PI - 0.12, seam, 3); fan(0.5, 1, 900, 6, -Math.PI * 0.72, -Math.PI * 0.28, seam, 3); for (const v of [0.22, 0.4, 0.56, 0.74]) tape(v, 4, seam);
     } else {
       for (const v of [0.23, 0.475, 0.74]) { tape(v + 0.018, 26, cream); tape(v, 9, blue); } c.strokeStyle = cream; c.lineWidth = 26; c.beginPath(); c.moveTo(X(0.52), Y(0.235)); c.lineTo(X(0.5), Y(0)); c.stroke();
-      for (const [u, v] of [[0.1, 0.212], [0.3, 0.208], [0.46, 0.204]]) for (const d of [0, 0.008]) dot(u, v - d, 6, blue);
-      dot(0.17, 0.18, 34, '#c79b4b'); dot(0.17, 0.18, 28, '#cfe0ea'); // the window the helmsman looks through
+      dot(0.17, 0.18, 34, '#c79b4b'); dot(0.17, 0.18, 28, '#cfe0ea'); stickers(c, W, H, false); // the window the helmsman looks through
       dot(0.88, 0.25, 24, 'rgba(214,178,98,.75)'); c.save(); c.translate(X(0.68), Y(0.262)); c.scale(1.7, 1); c.fillStyle = blue; c.font = '700 44px "Barlow Condensed", "Arial Narrow", sans-serif'; c.textAlign = 'center'; c.fillText('H1', 0, 0); c.restore();
     }
     // corner patches and edge tapes
@@ -76,6 +76,8 @@ export class Sail {
     const camber = c * (kind === 'main' ? 0.105 : this.kite ? 0.27 : 0.12) * Math.sin(Math.PI * Math.pow(u, 0.72)) * o.fill, fl = (1 - o.fill) * Math.min(1, o.wind / 7), fw = c * 0.085 * fl * u * Math.sin(u * 7.5 - o.t * 13 + v * 6) + c * 0.05 * fl * u * Math.sin(u * 13 - o.t * 21 - v * 9);
     const d = camber + fw, fwd = lx - c * u * cb + d * sb, lat = -S * (c * u * sb) - S * d * cb; return [lat, ly + (kind === 'jib' ? 0.1 * u * (1 - v) : 0), -fwd];
   }
+  at(u, v, o) { const { nu, nv, pos } = this, a = u * nu, b = v * nv, i = Math.min(nu - 1, a | 0), j = Math.min(nv - 1, b | 0), f = a - i, g = b - j, w = nu + 1, r = []; for (let k = 0; k < 3; k++) { const q = (x, y) => pos[(y * w + x) * 3 + k]; r.push((q(i, j) * (1 - f) + q(i + 1, j) * f) * (1 - g) + (q(i, j + 1) * (1 - f) + q(i + 1, j + 1) * f) * g); } return o.set(...r); }
+  normal(u, v, o) { const A = this.geo.attributes.normal.array, i = (Math.round(v * this.nv) * (this.nu + 1) + Math.round(u * this.nu)) * 3; o.set(A[i], A[i + 1], A[i + 2]); return o.x < 0 ? o.negate() : o; }
   update(raise, ang, aoa, side, wind, t) {
     this.mesh.visible = raise > 0.03; if (!this.mesh.visible) return; const o = { raise, ang, side, wind, t, fill: Math.min(1, Math.max(0.0, (aoa - 1) / 11)) }; this.fill = (this.fill ?? 0) + (o.fill - (this.fill ?? 0)) * 0.12; o.fill = this.fill;
     let k = 0; for (let j = 0; j <= this.nv; j++) for (let i = 0; i <= this.nu; i++) { const p = this.point(i / this.nu, j / this.nv, o); this.pos[k++] = p[0]; this.pos[k++] = p[1]; this.pos[k++] = p[2]; }
