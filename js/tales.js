@@ -11,14 +11,14 @@ const JIB = [[0.1, 0.212], [0.3, 0.208], [0.46, 0.204], [0.12, 0.178], [0.1, 0.4
 // the round stickers that hold them, painted on the cloth
 export function stickers(c, W, H, main) { c.fillStyle = main ? '#b3202c' : '#23408f'; for (const [u, v] of main ? MAIN : JIB) for (const s of main ? [0] : [1, -1]) { c.beginPath(); c.ellipse(u * W, (1 - v - s * UP) * H, main ? 11 : 8, 6, 0, 0, 7); c.fill(); } }
 
-// The wind that a thing on the rig feels, y metres above the water, in the boat's leaning axes. The masthead swings when she rolls and pitches, and that is wind too
+// The wind that a thing on the rig feels, y metres above the water, in the boat's leaning axes. The speed and direction aloft come from js/aero.js, the swing of the mast included
 export function airAt(sim, y, out = {}) {
-  const s = sim.s, V = s.aws || 0, A = s.awa || 0, ahead = V * Math.cos(A) - (s.vPitch || 0) * y, right = (V * Math.sin(A) + (s.p || 0) * y) * Math.cos(s.roll || 0);
-  out.V = Math.hypot(ahead, right); out.a = Math.atan2(right, ahead); return out; // a: where it comes from, positive from starboard
+  const s = sim.s; if (sim.flow?.aloft) sim.flow.aloft(y, out); else { out.V = s.aws || 0; out.awa = s.awa || 0; }
+  const ahead = out.V * Math.cos(out.awa) - (s.vPitch || 0) * y, right = out.V * Math.sin(out.awa) * Math.cos(s.roll || 0); out.V = Math.hypot(ahead, right); out.a = Math.atan2(right, ahead); return out; // a: where it comes from, positive from starboard
 }
 
 // The vane: an arrow that turns freely, over two fixed red tabs. Close-hauled, its tail stands over one of them
-export const TAB = 30 / D;
+export const TAB = 28 / D; // her best angle to windward in a breeze, felt on board
 export function masthead(k = 1) {
   const g = new THREE.Group(), F = new Builder(), A = new Builder(), arm = g.arm = new THREE.Group(); F.bar('matte', '#111', [0, -0.12 * k, 0], [0, 0.02 * k, 0], 0.005 * k);
   for (const s of [1, -1]) { const x = s * Math.sin(TAB) * 0.21 * k, z = Math.cos(TAB) * 0.21 * k; F.bar('matte', '#111', [0, -0.03 * k, 0], [x, -0.03 * k, z], 0.0035 * k); F.box('matte', '#e0242c', x, -0.03 * k, z, 0.045 * k, 0.006 * k, 0.045 * k, -s * TAB); }
@@ -40,10 +40,10 @@ export class Tales {
     if (main) for (const v of LEECH) add({ sail: 'main', cloth: main, at: 'leech', u: 1, v }, ORANGE, 0.24, 0.02);
     for (const [x, y, z, s] of shrouds) add({ at: 'wire', p: new THREE.Vector3(x, y, z), s }, s > 0 ? STARBOARD : PORT, 0.24, 0.01);
     const n = this.L.length, per = (SEG + 1) * 2, g = this.geo = new THREE.BufferGeometry(), I = [], C = new Float32Array(n * per * 4), c = new THREE.Color(); this.pos = new Float32Array(n * per * 3); this.nor = new Float32Array(n * per * 3);
-    this.L.forEach((r, k) => { c.set(r.col); for (let i = 0; i < per; i++) { const q = (k * per + i) * 4; C[q] = c.r; C[q + 1] = c.g; C[q + 2] = c.b; C[q + 3] = r.ghost ? 0.55 : 1; } for (let i = 0; i < SEG; i++) { const a = k * per + i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
+    this.L.forEach((r, k) => { c.set(r.col); for (let i = 0; i < per; i++) { const q = (k * per + i) * 4; C[q] = c.r; C[q + 1] = c.g; C[q + 2] = c.b; C[q + 3] = r.ghost ? 0.7 : 1; } for (let i = 0; i < SEG; i++) { const a = k * per + i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(this.nor, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(C, 4)); g.setIndex(I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 5, 0), 12); this.count = I.length;
-    const m = this.mesh = new THREE.Mesh(g, std({ vertexColors: true, transparent: true, side: THREE.DoubleSide, roughness: 0.85 })); m.layers.set(1); m.frustumCulled = false; up.add(m); const w = V3(), c1 = V3(); m.onBeforeRender = (_, scene, cam) => { this.dist = w.setFromMatrixPosition(m.matrixWorld).distanceTo(c1.setFromMatrixPosition(cam.matrixWorld)); }; // from the boat's waterline: near enough
-    this.air = {}; this.q = new THREE.Quaternion(); this.g = V3(); this.T = V3(); this.N = V3(); this.U = V3(); this.P = V3(); this.a = V3(); this.b = [0, 0, 0];
+    const m = this.mesh = new THREE.Mesh(g, std({ vertexColors: true, transparent: true, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.4 })); m.layers.set(1); m.frustumCulled = false; up.add(m); const w = V3(), c1 = V3(); m.onBeforeRender = (_, scene, cam) => { this.dist = w.setFromMatrixPosition(m.matrixWorld).distanceTo(c1.setFromMatrixPosition(cam.matrixWorld)); }; // from the boat's waterline: near enough
+    this.air = {}; this.q = new THREE.Quaternion(); this.g = V3(); this.T = V3(); this.N = V3(); this.U = V3(); this.P = V3(); this.a = V3(); this.b = [0, 0, 0]; this.F = {};
   }
   // a yarn between two states does not stop halfway, it jumps from one to the other. f: share of the time in the good one
   flick(r, f, dt, pace) {
@@ -51,7 +51,7 @@ export class Tales {
     if ((r.hold -= dt) < 0) { r.on = !r.on; r.hold = pace * 2 * (r.on ? f : 1 - f) * (0.35 + 1.3 * Math.random()); } return r.on;
   }
   update(sim, dt) {
-    const far = this.dist > 32; this.geo.setDrawRange(0, far ? 0 : this.count); if (far) return; const s = sim.s, { T, N, U, P, a, b, g } = this, wide = clamp(this.dist * 0.0011, 0, 0.02); this.t += dt; const t = this.t;
+    const far = this.dist > 32; this.geo.setDrawRange(0, far ? 0 : this.count); if (far) return; const s = sim.s, { T, N, U, P, a, b, g } = this, wide = clamp(this.dist * 0.0014, 0, 0.02); this.t += dt; const t = this.t;
     g.set(0, -1, 0).applyQuaternion(this.up.getWorldQuaternion(this.q).invert()); let k = 0;
     for (const r of this.L) {
       const o = r.cloth; if (o ? !o.mesh.visible || s[r.sail] < 0.25 || (o.torn || 0) > (r.at === 'leech' ? 0 : 1) : false) { this.pos.fill(0, k, k + (SEG + 1) * 6); k += (SEG + 1) * 6; continue; } // no cloth there: folded into a point
@@ -59,7 +59,7 @@ export class Tales {
       // the place it hangs from, and three directions there: T with the flow, N off the cloth, U up along it
       if (!o) { airAt(sim, r.p.y, this.air); V = this.air.V; good = 1; P.copy(r.p); T.set(-Math.sin(this.air.a), 0, Math.cos(this.air.a)); N.set(T.z, 0, -T.x); U.set(0, 1, 0); }
       else {
-        const F = sim.flow ? sim.flow.at(r.sail, r.v) : STILL, w = s.side; V = F.V; luff = F.luff;
+        const F = sim.flow ? sim.flow.at(r.sail, r.v, this.F) : STILL, w = s.side; V = F.V; luff = F.luff;
         if (r.at === 'leech') { good = F.leech; r.chord ||= 1; P.fromArray(o.at(1, r.v, b)); a.fromArray(o.at(0.93, r.v, b)); T.copy(P).sub(a).normalize(); N.fromArray(o.normal(1, r.v, b)); N.multiplyScalar(-w); }
         else { const e = r.len / (r.chord ||= Math.max(0.4, P.fromArray(o.at(1, r.v, b)).distanceTo(a.fromArray(o.at(0, r.v, b))))); P.fromArray(o.at(r.u, r.v, b)); a.fromArray(o.at(Math.min(1, r.u + e), r.v, b)); T.copy(a).sub(P).normalize(); N.fromArray(o.normal(r.u + e / 2, r.v, b)); N.multiplyScalar(r.s);
           // further back on the cloth the leeward side lets go from the back edge forwards, and on the windward side the bubble behind the front edge closes again
