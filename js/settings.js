@@ -3,7 +3,7 @@
 import { DEV } from './device.js';
 import { esc } from './ui-kit.js';
 
-export const USUAL = { quality: 'auto', hud: 'all', view: 'out', shake: true, sound: true, volume: 8, music: 8, menuMusic: true, look: 5, invert: false, ghost: true, vectors: false, clean: false, hints: true, centre: false };
+export const USUAL = { quality: 'auto', hud: 'all', view: 'out', shake: true, sound: true, volume: 8, music: 8, menuMusic: true, look: 5, invert: false, ghost: true, vectors: false, clean: false, hints: true, centre: false, keep: DEV.phone, swing: DEV.phone };
 
 const pick = (k, t, o, note = '') => ({ k, t, o, note }), sw = (k, t, note = '', flip = false) => ({ k, t, sw: true, note, flip }), dial = (k, t, note = '') => ({ k, t, dial: true, note });
 export const SETTINGS = {
@@ -18,7 +18,7 @@ export const SETTINGS = {
     sw('hints', 'Hints', 'What to press next, when it matters.'), sw('ghost', 'Show where she will drift', 'The white outlines ahead of the boat.'),
     sw('clean', 'Mark the berth and the cleats', '', true), sw('vectors', 'Show the forces on the hull', 'Arrows for the curious.'), sw('centre', 'Helm returns to the middle by itself'),
   ],
-  Controls: [dial('look', 'Look around speed'), sw('invert', 'Look up and down the other way')],
+  Controls: [sw('keep', 'She holds her course', 'Let go of the helm and she goes straight on.'), sw('swing', 'The motor turns with the helm', 'Tight turns at low speed.'), dial('look', 'Look around speed'), sw('invert', 'Look up and down the other way')],
 };
 export const TABS = [...Object.keys(SETTINGS), 'About'];
 
@@ -29,7 +29,7 @@ const KEYS = {
 };
 // free mode needs only these
 const EASY = { 'Just sail': [['W S', 'Motor'], ['A D', 'Steer'], ['G', 'Stop, or go on'], ['U', 'Sails up and down'], ['T', 'Go somewhere else'], ['K', 'Jump in'], ['M', 'Music'], ['C', 'Next camera'], ['I', 'First person and back'], ['Esc', 'Pause']] };
-const TOUCH = { 'With your thumbs': [['Helm and lever', 'Drag them. The helm stays where you leave it'], ['Left stick', 'Walk or swim. Push past the rim to run'], ['Drag the picture', 'Look around. Two fingers zoom from outside'], ['Big button', 'Do what it says: sit, talk, take the rope you look at'], ['With a rope in hand', 'Drag down to pull, arm over arm'], ['Eye', 'First person and back'], ['Gauge', 'Instruments, sails, lines and anchor in first person'], ['More', 'Drinks, smokes, dancing and music']] };
+const TOUCH = { 'With your thumbs': [['Left thumb', 'Steer: put it on the left or right half of the strip, or slide'], ['Right thumb', 'The motor: up is ahead, down is astern. Without one, the sheets'], ['Row of pictures', 'Sails, anchor, lines, crew. Tap the water to put them away'], ['Small map', 'Tap it to make it big'], ['Left stick', 'Walk or swim. Push past the rim to run'], ['Drag the picture', 'Look around. Two fingers zoom, two quick taps look ahead again'], ['Big button', 'Do what it says: sit, talk, take the rope you look at'], ['With a rope in hand', 'Drag down to pull, arm over arm'], ['Eye', 'First person and back'], ['Gauge', 'Instruments, sails, lines and anchor in first person'], ['More', 'Drinks, smokes, dancing and music']] };
 const kbd = s => s.split(' ').map(k => k === 'to' || k === '+' ? k : `<kbd>${esc(k)}</kbd>`).join(' ');
 const keys = easy => Object.entries(DEV.phone ? TOUCH : easy ? EASY : KEYS).map(([h, L]) => `<h3>${h}</h3><dl class="keys">${L.map(([k, t]) => `<div><dt>${DEV.phone ? esc(k) : kbd(k)}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>`).join('');
 

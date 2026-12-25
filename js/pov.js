@@ -53,7 +53,7 @@ export class Pov {
     const done = !!this.R?.done; if (done && !this.done) this.unlock(); this.done = done; // the result has buttons
     const v = play && this.cams.mode === 'eyes' && !!this.C; if (v === this.on) return; if (!v) return this.leave();
     this.on = true; const id = this.id = this.C.people[this.want] ? this.want : 'tony', me = this.me = this.C.people[id]; this.place = me.free ? 'away' : this.C.helmsman === id ? 'helm' : 'stand'; this.world = me.free; this.C.player = { id, free: this.place !== 'helm', step: dt => this.step(dt) }; const lies = me.pose === 'recline'; if (this.place === 'stand') this.up(); if (lies) { this.C.player.free = true; this.sit([...this.C.bed.slice(0, 4), 'bask', 0]); } /* the captain was having a rest */
-    this.yaw = this.place === 'helm' ? 0 : me.face; this.pitch = -0.08; this.cut = true; this.behead(me, true); this.ui.hidden = false; document.documentElement.classList.add('eyes'); this.emit('enter');
+    if (this.place === 'helm') { this.C.plan(0); this.C.apply(true); } /* whoever stood in the way has already moved over */ this.yaw = this.place === 'helm' ? 0 : me.face; this.pitch = -0.08; this.cut = true; this.behead(me, true); this.ui.hidden = false; document.documentElement.classList.add('eyes'); this.emit('enter');
   }
   leave() {
     if (!this.on) return; this.emit('exit'); const me = this.me; this.on = false; this.behead(me, false); me.drive = null; if (this.C.player) { this.C.player = null; this.C.key[this.id] = null; this.C.scan = 0; } if (!me.path.length && !me.spot && !me.free) me.spot = [me.pos.x, me.pos.y, me.pos.z, -me.face, 'stand', 0];

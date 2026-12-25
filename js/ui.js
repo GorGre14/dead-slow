@@ -59,7 +59,7 @@ export class UI {
   layout() {
     const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight, z = { left: 0, right: 0, top: 0, bottom: 0 }; this.play.resize(W, H);
     if (!$('menu').hidden) { const r = $('menu').firstElementChild.getBoundingClientRect(); if (W > H) z.left = Math.min(W * 0.62, r.width * 0.9); else z.bottom = Math.min(H * 0.6, r.height * 0.92); }
-    else if (!$('done').hidden) { if (W > 980 && H > 600) z.right = $('done').firstElementChild.offsetWidth + 24; this.replay(this.rp ?? 1); } else if (this.play.compact && H >= 520) { z.top = 90; z.bottom = 190; } this.inset = z;
+    else if (!$('done').hidden) { if (W > 980 && H > 600) z.right = $('done').firstElementChild.offsetWidth + 24; this.replay(this.rp ?? 1); } else if (this.play.compact && H >= 520) { z.top = this.play.thumbs ? 60 : 90; z.bottom = 190; } else if (this.play.thumbs) z.left = Math.min(260, W * 0.3); this.inset = z;
   }
   // arrows walk between the buttons, Escape goes back
   key(e) {
