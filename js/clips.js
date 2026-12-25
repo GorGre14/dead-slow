@@ -12,8 +12,9 @@
 import { DEV } from './device.js';
 
 const ROOT = new URL('../audio/', import.meta.url), BUDGET = (DEV.phone ? 110 : 300) * 1e6, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// TEXTURE: sounds without a rhythm of their own. The recordings are short, so these run twice at once, at two speeds: the same moment does not come round again for minutes.
 // all files are brought to one loudness, so that the levels in mix.js and score.js mean the same for each: loops and music over their whole length, short sounds at their loudest moment
-const LEVEL = { loop: 0.063, music: 0.15, shot: 0.22 };
+const TEXTURE = /^(sea\/(?!hull)|wind\/(?!rigging)|coast\/(harbour|marina|cicadas|beach)|crew\/party|club\/crowd)/, LEVEL = { loop: 0.063, music: 0.15, shot: 0.22 };
 // where the name of the file was not settled beforehand
 const ALIAS = { 'crew/help': /^crew\/.*(help|upomo)/, 'crew/na_zdravje': /^crew\/.*zdravj/ };
 
@@ -51,12 +52,17 @@ export class Clips {
   prepare(e, b) {
     const ch = Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i)), n = b.length, r = b.sampleRate, lim = Math.min(n >> 2, Math.round(r * (e.kind === 'shot' ? 1 : 0.07))), loud = i => ch.some(d => Math.abs(d[i]) > 0.0015); let a = 0, z = n;
     while (a < lim && !loud(a)) a++; while (n - z < lim && !loud(z - 1)) z--; if (a >= lim) a = 0; if (n - z >= lim) z = n;
+    if (e.kind === 'loop') { // a recording that swells up or dies away would breathe at every round: begin and end where it has reached its usual strength
+      const w = Math.round(r * 0.05), k = Math.floor((z - a) / w), p = Array.from({ length: k }, (_, i) => { let s = 0; for (let j = a + i * w, end = j + w; j < end; j += 5) s += ch[0][j] ** 2; return s; }), usual = [...p].sort((x, y) => x - y)[k >> 1] * 0.18, most = Math.floor(k * 0.16); let i = 0, o = 0; while (i < most && p[i] < usual) i++; while (o < most && p[k - 1 - o] < usual) o++; z = a + (k - o) * w; a += i * w;
+    } else if (e.kind === 'music' && e.bpm) { // whole bars, or it would stumble
+      const bar = r * 240 / e.bpm, m = Math.round((n - r * 0.004) / bar) * bar + r * 0.004; if (Math.abs(n - m) < r * 0.03) { a = 0; z = Math.min(n, Math.round(m)); }
+    }
     if (e.kind !== 'shot') { // equal power, and for music only long enough not to click, or it would lose the beat
       const x = Math.min((z - a) >> 2, Math.round(r * (e.kind === 'music' ? 0.004 : 0.35))); for (const d of ch) for (let i = 0; i < x; i++) { const u = i / x * Math.PI / 2; d[a + i] = d[a + i] * Math.sin(u) + d[z - x + i] * Math.cos(u); } z -= x;
     }
     e.from = a / r; e.to = z / r; e.len = e.to - e.from;
     const win = e.kind === 'shot' ? Math.round(r * 0.06) : z - a, step = e.kind === 'shot' ? 3 : 11; let best = 0, top = 0; for (let i = a; i < z; i += win) { let s = 0, m = 0; const end = Math.min(z, i + win); for (let j = i; j < end; j += step) for (const d of ch) { const v = d[j]; s += v * v; m++; if (v > top) top = v; else if (-v > top) top = -v; } if (m) best = Math.max(best, s / m); }
-    e.norm = Math.min(clamp(LEVEL[e.kind] / Math.sqrt(best || 1), 0.2, 5), 1.4 / (top || 1));
+    e.norm = Math.min(clamp(LEVEL[e.kind] / Math.sqrt(best || 1), 0.2, 5), (e.kind === 'loop' ? 0.6 : 1.4) / (top || 1)); // a loop of quiet with knocks in it must not become a loop of loud knocks
   }
   // let go of what has been silent for longest
   trim(keep) { if (this.bytes <= BUDGET) return; for (const e of [...this.all.values()].filter(q => q.buf && q !== keep && !q.live).sort((p, q) => (p.kind === 'shot') - (q.kind === 'shot') || p.used - q.used)) { if (this.bytes <= BUDGET) break; e.buf = null; e.state = ''; this.bytes -= e.size; } }
@@ -82,9 +88,14 @@ let uid = 0;
 
 class Layer {
   constructor(clips, name, out) { this.c = clips; this.name = name; this.out = out; this.on = null; this.quiet = 0; this.seen = false; }
+  open(e, rate) {
+    const C = this.c, c = C.s.c, at = Math.random() * e.len * 0.9; if (!TEXTURE.test(e.id)) return { e, ...C.source(e, this.out, 0, true, 0, at, rate) };
+    const g = c.createGain(), side = x => { if (this.out !== C.s.master || !c.createStereoPanner || e.buf.numberOfChannels > 1) return g; const p = c.createStereoPanner(); p.pan.value = x; p.connect(g); return p; }; g.gain.value = 0; g.connect(this.out); // all around when it has no place of its own
+    const one = C.source(e, side(-0.65), 0.71, true, 0, at, rate), two = C.source(e, side(0.65), 0.71, true, 0, (at + e.len / 2) % (e.len * 0.95), rate * 0.89); return { e, src: one.src, g, two };
+  }
   set(v, rate = 1, tau = 0.25) {
     this.seen = true; const C = this.c, T = C.s.c.currentTime, q = this.on;
-    if (v > (q ? 0.006 : 0.02)) { /* what nobody would hear is not worth fetching */ const e = q ? q.e : C.get(C.find(this.name)[0]); if (!e) return 0; if (!q) { this.on = { e, ...C.source(e, this.out, 0, true, 0, Math.random() * e.len * 0.9, rate) }; } this.quiet = 0; this.on.g.gain.setTargetAtTime(v * e.norm, T, tau); this.on.src.playbackRate.setTargetAtTime(rate, T, 0.1); return 1; }
-    if (q) { if (!this.quiet) { this.quiet = T + 5; q.g.gain.setTargetAtTime(0, T, tau); } else if (T > this.quiet) { q.src.stop(); this.on = null; } } return q ? 1 : 0;
+    if (v > (q ? 0.006 : 0.02)) { /* what nobody would hear is not worth fetching */ const e = q ? q.e : C.get(C.find(this.name)[0]); if (!e) return 0; if (!q) this.on = this.open(e, rate); this.quiet = 0; this.on.g.gain.setTargetAtTime(v * e.norm, T, tau); this.on.src.playbackRate.setTargetAtTime(rate, T, 0.1); this.on.two?.src.playbackRate.setTargetAtTime(rate * 0.89, T, 0.1); return 1; }
+    if (q) { if (!this.quiet) { this.quiet = T + 5; q.g.gain.setTargetAtTime(0, T, tau); } else if (T > this.quiet) { q.src.stop(); q.two?.src.stop(); this.on = null; } } return q ? 1 : 0;
   }
 }
