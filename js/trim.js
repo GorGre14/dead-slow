@@ -29,3 +29,7 @@ export function shape(sim, dt) {
   else { to(J, 'twist', 6 + 4 * load + 2 * calm + jOpen * 20 * (1 - 0.5 * J.set.car), quick); to(J, 'depth', clamp(0.115 - 0.03 * J.set.flat + 0.045 * jOpen * (0.5 + 0.5 * J.set.car) - 0.015 * calm - (rig?.storm ? 0.03 : 0), 0.06, 0.17), quick); to(J, 'draft', 0.4 + 0.02 * load - 0.07 * J.set.flat, quick); }
   return h;
 }
+// A sail shakes when the wind runs along it. Held against the wind, like a backed jib, it is full again, the other way round
+export const loose = (luff, aoa) => luff * (1 - ease(8, 25, -aoa));
+// how hard a sail shakes, 0..1: the same luffing that sails.js draws, so that you hear what you see
+export const flap = (sim, sail) => { const f = sim.flow?.[sail]; return f ? ease(0.3, 0.95, loose(f.luff, f.aoa)) : 0; };
