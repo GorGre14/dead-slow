@@ -54,8 +54,8 @@ export class Sim {
     this.R = boat.loa / 2 + 1;
     if (boat.dry) this.b = { ...boat }; // a boat from the workshop: her weight changes with who is on board, so every sim has its own record
     this.people = 5; this.water = 0; this.weigh();
-    this.wet = boat.loa * boat.beam * 0.72;
-    this.vHull = 1.25 * Math.sqrt(boat.loa * 0.92);
+    this.wet = boat.wet || boat.loa * boat.beam * 0.72;
+    this.vHull = 1.25 * Math.sqrt(boat.lwl || boat.loa * 0.92);
     this.s = {
       x: start.x, z: start.z, h: start.h * Math.PI / 180, u: (start.kn || 0) * KN, v: 0, r: 0, roll: 0, p: 0,
       rpm: boat.idle, gear: 0, gearT: 0, rudder: 0, thr: 0, main: start.main || 0, jib: start.jib || 0, boom: 0, clew: 0, side: 1, awa: 0, aws: 0, mainAoa: 0, jibAoa: 0, stw: 0, leeway: 0, ob: 0,

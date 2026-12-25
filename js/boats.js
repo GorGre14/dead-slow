@@ -9,22 +9,24 @@ const base = {
 };
 
 export const BOATS = {
-  // Proportions of PI-702 estimated by eye. Length, weight and sail area are estimates read off the pictures.
+  // Measured and test-sailed by the magazine Navtika, 2002, page 67: 7.70 m long, 6.69 on the waterline, 2.60 wide, draws 1.80, 870 kg with 380 of it in the keel,
+  // main 25.0 m2, jib 12.4. In 10 to 20 knots she made 6.2 upwind, 7.8 with the wind abeam, 10.5 downwind under the runner, and a full circle took 28 s.
+  // mass: those 870 kg and a crew of nine. Everything not in the table is an estimate, tuned until she sails like that (test/navtika.mjs).
   pi702: {
-    ...base, id: 'pi702', name: 'Blue Balls', type: 'Elan Express, PI-702. Light sport boat, fin keel, outboard on the port quarter',
+    ...base, id: 'pi702', name: 'Blue Balls', type: 'PI-702. Light sport boat, bulb keel, outboard on the port quarter',
     blurb: 'Light and quick. She stops and starts easily, but skids sideways the moment she loses way, and the outboard pushes from the port quarter so she never backs straight.',
-    loa: 8.0, beam: 2.5, draft: 1.45, mass: 2150, gm: 0.95, // Elan Express: 7.77 x 2.50 m, draws 1.45, 1800 kg and a crew of five
+    loa: 7.7, lwl: 6.69, beam: 2.6, draft: 1.8, mass: 1545, gm: 1.6, wet: 11.5,
     freeStern: 0.82, freeBow: 1.02, sternW: 0.82, maxAt: 0.4, bowPow: 2.0, rudOver: 0.32,
-    wheelRate: 60 * Math.PI / 180, rudderMax: 40 * Math.PI / 180,
+    wheelRate: 60 * Math.PI / 180, rudderMax: 26 * Math.PI / 180,
     addX: 0.06, addY: 0.75, addR: 0.5, gyr: 0.26,
-    canoe: 0.3, cdCross: 0.75,
+    canoe: 0.24, cdCross: 0.75,
     keel: [{ x: 0.3, a: 0.95 }], keelCLa: 3.9,
-    rudders: 1, rudX: -4.1, rudA: 0.36, rudCLa: 3.4, wash: 0.1, rudAstern: 0.85, jet: 0.06,
-    propX: -3.9, propY: -0.72, propD: 0.25, maxRpm: 4000, idle: 1050, gearRatio: 2.08, asternEff: 0.6, walk: 0.06, propDrag: 0.3,
+    rudders: 1, rudX: -3.95, rudA: 0.42, rudCLa: 3.4, wash: 0.1, rudAstern: 0.85, jet: 0.06,
+    propX: -3.75, propY: -0.72, propD: 0.25, maxRpm: 4000, idle: 1050, gearRatio: 2.08, asternEff: 0.6, walk: 0.06, propDrag: 0.3,
     thruster: 0, thrX: 0,
-    ceShift: -0.95,
-    cx: 2.8, cy: 10, ceX: 0.2, ceK: 0.13, ceH: 2.4,
-    plane: 0.105, mastX: 0.7, mainA: 16.5, jibA: 13, hull: '#0b7fcb', stripe: '#f7f9fa', boot: '#131d33', teak: false, wheel: false, outboard: true,
+    ceShift: -0.65,
+    cx: 2.0, cy: 8.5, ceX: 0.2, ceK: 0.13, ceH: 2.4,
+    plane: 0.145, mastX: 0.7, mainA: 25, jibA: 12.4, hull: '#0b7fcb', stripe: '#f7f9fa', boot: '#131d33', teak: false, wheel: false, outboard: true,
   },
   galeb: {
     ...base, id: 'galeb', name: 'Galeb 28', type: 'Long-keeled classic, 1974',

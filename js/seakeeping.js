@@ -23,7 +23,7 @@ export class Seakeeping {
     this.mz = b.mass * 2; this.Iy = b.mass * (0.25 * b.loa) ** 2 * 1.9;
     const kp = w.reduce((s, c) => s + c.a * c.x * c.x, 0) * this.k;
     this.cz = 2 * 0.38 * Math.sqrt(this.k * A * this.mz); this.cp = 2 * 0.34 * Math.sqrt(kp * this.Iy); this.kp = kp;
-    this.vh = 1.25 * Math.sqrt(b.loa * 0.92); this.eta = null; this.bow = 0; this.air = 0; this.slamT = 0; this.surfT = 0; this.stall = 0; this.h = new Float64Array(N * 2);
+    this.vh = 1.25 * Math.sqrt(b.lwl || b.loa * 0.92); this.eta = null; this.bow = 0; this.air = 0; this.slamT = 0; this.surfT = 0; this.stall = 0; this.h = new Float64Array(N * 2);
     this.out = { X: 0, Y: 0, N: 0, roll: 0, stern: 1 };
   }
 
