@@ -110,7 +110,7 @@ export class Mix {
   // ---- the night: the road, the car, and the people in front of the speakers
   night(o) { // { ph, paused, v, left, hype, cop }
     const C = this.clips, M = this.s.master, E = {}; if (!C.all.size) return E; C.warm('club', 'crew', 'drinks'); if (o.paused) return E;
-    if (o.ph === 'drive') { E.engine = C.layer('club/car_drive_loop', M).set(0.4 + 0.45 * clamp(o.v / 18), 0.75 + 0.45 * clamp(o.v / 20), 0.15); C.layer('club/door_muffled_loop', M).set(0.8 * (1 - S(20, 170, o.left)), 1, 0.6); E.siren = o.cop < 1e3 ? C.layer('rescue/siren', M).set(0.5 * clamp(30 / Math.max(12, o.cop), 0.12, 1), 1, 0.3) : 0; } else if (o.ph === 'club') C.layer('club/crowd_loop', M).set(0.45 + 0.55 * clamp(o.hype), 1, 0.6);
+    if (o.ph === 'drive') { if (o.left < 500) C.get(C.find('club/club_1_loop')[0]); /* ready when the door opens */ E.engine = C.layer('club/car_drive_loop', M).set(0.4 + 0.45 * clamp(o.v / 18), 0.75 + 0.45 * clamp(o.v / 20), 0.15); C.layer('club/door_muffled_loop', M).set(0.8 * (1 - S(20, 170, o.left)), 1, 0.6); E.siren = o.cop < 1e3 ? C.layer('rescue/siren', M).set(0.5 * clamp(30 / Math.max(12, o.cop), 0.12, 1), 1, 0.3) : 0; } else if (o.ph === 'club') C.layer('club/crowd_loop', M).set(0.45 + 0.55 * clamp(o.hype), 1, 0.6);
     return E;
   }
 

@@ -6,9 +6,7 @@ export class ClubMusic extends Tunes {
   constructor(sound) { super(sound); this.from = 0; this.at = 0; }
   bus() { const had = this.g, g = super.bus(); if (!had && g) { g.disconnect(); this.lp.disconnect(); /* the boat plays from its own speakers */ const c = this.s.c, lo = c.createBiquadFilter(); lo.type = 'lowshelf'; lo.frequency.value = 110; lo.gain.value = 5; g.connect(lo).connect(this.lp).connect(this.s.master); } return g; }
   tracks(party, scene) {
-    const tracks = ['club/club_1_loop', 'club/club_2_loop', 'club/club_3_loop'];
-    if (scene?.phase === 'club') tracks.push('club/club_4_loop');
-    return tracks;
+    return scene?.phase === 'club' ? ['club/club_1_loop', 'club/club_2_loop', 'club/club_3_loop', 'club/club_4_loop'] : []; // in the car the original tune plays
   }
   // jump to the bar where everything comes back in; with recordings, to the next track
   drop() { this.from = 'drop'; this.score.skip(); }

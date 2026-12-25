@@ -4,21 +4,13 @@ The game loads the files in [manifest.json](manifest.json) after a user gesture.
 
 ## Music
 
-All ten tracks use the game's 122 BPM clock. The sad track feels half as fast. The music files include four milliseconds of overlap for the crossfade in `Clips.prepare`.
+Recorded music plays only at Alaya: `club/club_1_loop` to `club/club_4_loop` on the dance floor, 122 BPM in whole bars, and `club/door_muffled_loop` from outside as the car gets close. Everywhere else, in the menu, on the boat and during the drive, Gregor prefers the game's own music, which is made by code in `js/tunes.js` and `js/night/music.js`.
 
-| Scene | Tracks | Bars |
-| --- | --- | --- |
-| Title | `music/menu_loop` | 24 |
-| Sailing party | `music/terrace_loop`, `music/saltwater_loop` | 24, 24 |
-| Sad crew | `music/sad_lads_loop` | 24 |
-| Golden hour on board | `music/sunset_loop`, `music/saltwater_loop` | 24, 24 |
-| Heavy weather | `music/storm_loop` | 24 |
-| Drive and Alaya | `club/club_1_loop`, `club/club_2_loop`, `club/club_3_loop` | 40, 24, 24 |
-| Alaya dance floor only | `club/club_4_loop` | 32 |
+The six generated tracks for the menu and the boat are in the git history at commit 76e90f7. A track plays again as soon as its file and its line in the manifest are back.
 
 ## Effects and voices
 
-The audio was generated with OpenAI Sound, then trimmed, mixed and encoded for the game. The muffled sound outside Alaya comes from the first club track. Short sounds and ambience are mono so the game can position them.
+The audio was generated with OpenAI Sound, then trimmed, mixed and encoded for the game. Short sounds and ambience are mono so the game can position them.
 
 The numbered files in a family are alternatives. The game avoids repeating the last take when several are loaded. The two Slovenian calls use a fictional voice. Other conversations use indistinct chatter under the existing subtitles.
 

@@ -14,8 +14,7 @@ if (size > 12e6) { bad++; console.log('FAIL  more than 12 MB'); } console.log(`$
 const { Tunes } = await import('../js/tunes.js'), { ClubMusic } = await import('../js/night/music.js');
 const sound = { mix: {} }, deck = new Tunes(sound), dj = new ClubMusic(sound);
 const room = dj.tracks({}, { phase: 'club' }), drive = dj.tracks({}, { phase: 'drive' });
-const onlyAtAlaya = 'club/club_4_loop';
-if (!room.includes(onlyAtAlaya) || drive.includes(onlyAtAlaya)) throw Error('Track 4 belongs on the Alaya dance floor only');
+if (room.length !== 4 || drive.length) throw Error('Club recordings belong on the Alaya dance floor only');
 for (const scene of [{}, { dusk: true }, { storm: true }, { menu: true }, { menu: true, dusk: true }]) {
   for (const tune of ['party', 'blue']) {
     const tracks = deck.tracks({ tune }, scene);
