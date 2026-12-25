@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { std, Builder } from './kit.js';
+import { patch, Builder } from './kit.js';
 
 // Everything on board that shows the wind: yarns on the sails, ribbons on the back edge of the main, yarns on the shrouds, the vane at the masthead.
 // How well the air sticks to a sail comes from sim.flow (js/aero.js), so the indicators, the cloth and the speed always tell the same story. Here it only gets a look.
@@ -42,7 +42,7 @@ export class Tales {
     const n = this.L.length, per = (SEG + 1) * 2, g = this.geo = new THREE.BufferGeometry(), I = [], C = new Float32Array(n * per * 4), c = new THREE.Color(); this.pos = new Float32Array(n * per * 3); this.nor = new Float32Array(n * per * 3);
     this.L.forEach((r, k) => { c.set(r.col); for (let i = 0; i < per; i++) { const q = (k * per + i) * 4; C[q] = c.r; C[q + 1] = c.g; C[q + 2] = c.b; C[q + 3] = r.ghost ? 0.7 : 1; } for (let i = 0; i < SEG; i++) { const a = k * per + i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(this.nor, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(C, 4)); g.setIndex(I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 5, 0), 12); this.count = I.length;
-    const m = this.mesh = new THREE.Mesh(g, std({ vertexColors: true, transparent: true, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.4 })); m.layers.set(1); m.frustumCulled = false; up.add(m); const w = V3(), c1 = V3(); m.onBeforeRender = (_, scene, cam) => { this.dist = w.setFromMatrixPosition(m.matrixWorld).distanceTo(c1.setFromMatrixPosition(cam.matrixWorld)); }; // from the boat's waterline: near enough
+    const m = this.mesh = new THREE.Mesh(g, patch(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide }))); m.receiveShadow = true; m.layers.set(1); m.frustumCulled = false; up.add(m); const w = V3(), c1 = V3(); m.onBeforeRender = (_, scene, cam) => { this.dist = w.setFromMatrixPosition(m.matrixWorld).distanceTo(c1.setFromMatrixPosition(cam.matrixWorld)); }; // from the boat's waterline: near enough
     this.air = {}; this.q = new THREE.Quaternion(); this.g = V3(); this.T = V3(); this.N = V3(); this.U = V3(); this.P = V3(); this.a = V3(); this.b = [0, 0, 0]; this.F = {};
   }
   // a yarn between two states does not stop halfway, it jumps from one to the other. f: share of the time in the good one
